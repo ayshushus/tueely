@@ -3,6 +3,7 @@
 // click. They're only looked up when the site has no page at an address.
 import { redirect, type RouterContextProvider } from "react-router";
 import { safeLink, siteOrigin, slugify } from "../core/index.js";
+import { pageUrl } from "./address.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import type { Database } from "./database.js";
 import { missingPage } from "./missing.js";
@@ -63,8 +64,7 @@ export async function removeShortAddress(db: Database, name: string): Promise<vo
  */
 export async function nothingAt(context: Readonly<RouterContextProvider>, request: Request): Promise<Response> {
   const { site, db, waitUntil } = getTueely(context);
-  // Moving between pages in the browser asks for the page's data, at the same path with .data on the end.
-  const name = /^\/([a-z0-9-]{1,40})(?:\/|\.data)?$/i.exec(new URL(request.url).pathname)?.[1]?.toLowerCase();
+  const name = /^\/([a-z0-9-]{1,40})\/?$/i.exec(pageUrl(request).pathname)?.[1]?.toLowerCase();
   if (!name) return missingPage(site);
   const found = await db
     .prepare("SELECT target FROM core_short_addresses WHERE name = ?")

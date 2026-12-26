@@ -2,7 +2,7 @@
 // price, with structured data so search engines show it as a product.
 import { useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { listFormat, siteOrigin } from "../../../core/index.js";
-import { getPageMeta, getTueely } from "../../../server/index.js";
+import { getPageMeta, getTueely, pageUrl } from "../../../server/index.js";
 import { BackLink, Badge, buttonClass, formatPrice, IconExternalLink, JsonLd, PAGE_TOP, Photo, Price, usePageViewer } from "../../../ui/index.js";
 import { AddToCart, CartBar } from "../../ordering/ui.js";
 import { itemLayout } from "../layout.js";
@@ -15,7 +15,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   if (!page) throw new Response(site.t("catalog.notFound"), { status: 404 });
   const showPrices = (await settings.get<boolean>("catalog.showPrices")) ?? true;
   const { item, category, groups, sellers } = page;
-  const url = new URL(request.url);
+  const url = pageUrl(request);
   const ordering = await orderingExtras(context, [item]);
   const { currency, locale } = site.site;
   const isSoldHere = ordering !== null && item.isOrderable && !item.isSoldOut;

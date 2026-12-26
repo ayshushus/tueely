@@ -65,6 +65,12 @@ describe("getPageMeta", () => {
     expect(tags).toContainEqual({ tagName: "link", rel: "canonical", href: "https://demo.example/menu" });
   });
 
+  it("is the page's address, not its data's, for someone who came from another page of the site", () => {
+    const canonical = (path: string) => getPageMeta(contextFor(config), new Request(`https://demo.example${path}`), { title: "Menu" }).find((tag) => "rel" in tag && tag.rel === "canonical");
+    expect(canonical("/menu.data?_routes=catalog.index")).toMatchObject({ href: "https://demo.example/menu" });
+    expect(canonical("/_.data")).toMatchObject({ href: "https://demo.example/" });
+  });
+
   it("prefers the site's url to the address the request came in on", () => {
     const context = contextFor({ ...config, site: { ...config.site, url: "https://demo.example" } });
     const tags = getPageMeta(context, new Request("https://tueely-demo.workers.dev/visit"), { title: "Visit" });

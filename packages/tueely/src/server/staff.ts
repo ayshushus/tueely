@@ -12,6 +12,7 @@
  */
 import { redirect, type RouterContextProvider } from "react-router";
 import { checkRolePermissions, permissionsFor, type SignInMethod, type StaffRole } from "../core/index.js";
+import { pageUrl } from "./address.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import { hmac, randomToken, safeEqual, sha256 } from "./crypto.js";
 import { clientIp, isLimited, recordAttempt } from "./rate-limit.js";
@@ -125,7 +126,7 @@ export async function requireStaff(context: Readonly<RouterContextProvider>, req
   }
   const staff = await getStaff(context, request);
   if (!staff) {
-    const url = new URL(request.url);
+    const url = pageUrl(request);
     throw redirect(`${site.href("core.signIn")}?next=${encodeURIComponent(url.pathname + url.search)}`);
   }
   if (permission && !staff.permissions.has(permission)) {
@@ -297,10 +298,12 @@ export function isWeakPin(pin: string): boolean {
   return ["1212", "2580", "1004", "6969", "1122", "2000", "1313", "4321"].includes(pin);
 }
 
-/** A safe place to go after signing in: a path on this site, never another site. */
+/** A safe place to go after signing in: a page on this site, never another site, and never only a page's data. */
 export function safeNext(next: string | null, fallback: string): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
+  if (!/^[^?#]*\.data(?:[?#]|$)/.test(next)) return next;
+  const { pathname, search } = pageUrl({ url: `https://example.com${next}` });
+  return `${pathname}${search}`;
 }
 
 // ---------------------------------------------------------------------------

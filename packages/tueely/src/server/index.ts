@@ -2,6 +2,7 @@
 // Server only: Worker entry, loaders and actions.
 export { activityStatement, listActivity, logActivity } from "./activity.js";
 export type { ActivityEntry } from "./activity.js";
+export { pageUrl } from "./address.js";
 export { getPageMeta, getSiteData, getTueely, tueelyContext } from "./context.js";
 export type { SiteData, TueelyServerContext } from "./context.js";
 export { hmac, newId, randomToken, safeEqual, sha256 } from "./crypto.js";

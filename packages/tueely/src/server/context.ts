@@ -11,6 +11,7 @@ import {
   type PageMetaInput,
   type ResolvedSite,
 } from "../core/index.js";
+import { pageUrl } from "./address.js";
 import type { Database } from "./database.js";
 import { getSiteHours } from "./hours.js";
 import type { MailSender } from "./mail.js";
@@ -107,6 +108,6 @@ export function getPageMeta(
   page: Omit<PageMetaInput, "path"> & { readonly path?: string } = {},
 ): MetaTag[] {
   const { site } = getTueely(context);
-  const url = new URL(request.url);
+  const url = pageUrl(request);
   return pageMetaTags(site, siteOrigin(site, url.href), { ...page, path: page.path ?? url.pathname });
 }

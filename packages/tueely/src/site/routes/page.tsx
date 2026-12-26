@@ -3,7 +3,7 @@
 // to the root layout's ErrorBoundary, unless that's the package's: see
 // page-in-frame.tsx.
 import { matchRoutes, Outlet, type LoaderFunctionArgs } from "react-router";
-import { getTueely } from "../../server/index.js";
+import { getTueely, pageUrl } from "../../server/index.js";
 import { nowhere } from "../nowhere.js";
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
@@ -11,7 +11,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   if (site !== site.whole) {
     // The page's route is in the build whatever the owner chose, so work out which one this is.
     const routes = site.whole.routes.filter((route) => route.area === "site").map((route) => ({ id: route.id, path: `/${route.resolvedPath}` }));
-    const match = matchRoutes(routes, new URL(request.url).pathname)?.at(-1);
+    const match = matchRoutes(routes, pageUrl(request).pathname)?.at(-1);
     if (match?.route.id && !site.hasRoute(match.route.id)) throw await nowhere(context, request);
   }
   return null;

@@ -3,7 +3,7 @@
 import { Form, Link, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, adminTable, EmptyState, wordsFor } from "../../../admin/index.js";
 import { listPages } from "../../../admin/server.js";
-import { formText, getTueely, logActivity, requireStaff } from "../../../server/index.js";
+import { formText, getTueely, logActivity, pageUrl, requireStaff } from "../../../server/index.js";
 import { Badge, Button, buttonClass, Field, formatPrice, IconDownload, Input, Pager, Select } from "../../../ui/index.js";
 import { historyFilter, historyStatuses, RANGES, readHistoryQuery } from "../history.js";
 import { deleteTestOrders, listOrders, receiptLabel, statusText, whenText } from "../server.js";
@@ -33,7 +33,7 @@ const PAGE = 50;
 export async function loader({ context, request }: LoaderFunctionArgs) {
   await requireStaff(context, request, "ordering.history");
   const { db, site } = getTueely(context);
-  const url = new URL(request.url);
+  const url = pageUrl(request);
   const query = readHistoryQuery(url);
   const pages = listPages(context, request, PAGE);
   const [found, tests] = await Promise.all([

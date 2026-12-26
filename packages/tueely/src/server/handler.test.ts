@@ -202,7 +202,7 @@ describe("createTueelyHandler: a site that isn't for search engines yet", () => 
 });
 
 describe("createTueelyHandler: telling modules about visits", () => {
-  async function visits(request: Request, status = 200) {
+  async function visits(request: Request, status = 200, path = "/menu") {
     const seen: string[] = [];
     const waited: Promise<unknown>[] = [];
     const listener = defineModule({
@@ -214,13 +214,20 @@ describe("createTueelyHandler: telling modules about visits", () => {
       },
     });
     const { db } = testDatabase();
-    await worker({ config: { ...config, modules: [catalog, listener] }, build: () => page(status) }).fetch(request, { DB: db }, { waitUntil: (promise) => waited.push(promise) });
+    await worker({ config: { ...config, modules: [catalog, listener] }, build: () => page(status, path) }).fetch(request, { DB: db }, { waitUntil: (promise) => waited.push(promise) });
     await Promise.all(waited);
     return seen;
   }
 
   it("counts a page someone opened, after they have it", async () => {
     expect(await visits(new Request("https://demo.example/menu?utm_source=flyer"))).toEqual(["/menu"]);
+  });
+
+  it("counts one opened from another page of the site as the same page", async () => {
+    expect(await visits(new Request("https://demo.example/menu.data"))).toEqual(["/menu"]);
+    expect(await visits(new Request("https://demo.example/_.data"), 200, "/")).toEqual(["/"]);
+    // Only part of what's on it: they were there already.
+    expect(await visits(new Request("https://demo.example/menu.data?_routes=catalog.index"))).toEqual([]);
   });
 
   it("doesn't count one fetched ahead of a click, or one that isn't there", async () => {

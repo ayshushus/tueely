@@ -161,6 +161,9 @@ describe("a site made of the package's root and entry", () => {
     expect(status).toBe(404);
     expect(html).toContain("The page may have moved");
     expect(html).not.toContain("It began with an oven");
+    // A link to it that was still open somewhere asks only for the page's data.
+    expect((await open("/story.data")).status).toBe(200);
+    expect((await open("/story.data", { "core.features": ["pages"] })).status).toBe(404);
   });
 });
 
@@ -170,6 +173,8 @@ describe("the site's own address, when its home page is switched off", () => {
     const { response, status } = await open("/", { "core.features": ["front"] });
     expect(status).toBe(302);
     expect(response.headers.get("Location")).toBe("/story");
+    // From another page, the browser gets the redirect with the data it asked for.
+    expect((await open("/_.data", { "core.features": ["front"] })).html).toContain("/story");
     expect((await open("/", { "core.features": ["front", "pages"] })).status).toBe(404);
   });
 });

@@ -1,6 +1,6 @@
 // What answers an address the site has nothing at.
 import { redirect, type RouterContextProvider } from "react-router";
-import { getTueely, nothingAt } from "../server/index.js";
+import { getTueely, nothingAt, pageUrl } from "../server/index.js";
 
 /**
  * To throw in a loader: a short address's page, or "not found" in the
@@ -10,6 +10,6 @@ import { getTueely, nothingAt } from "../server/index.js";
  */
 export async function nowhere(context: Readonly<RouterContextProvider>, request: Request): Promise<Response> {
   const { site } = getTueely(context);
-  const first = new URL(request.url).pathname === "/" ? site.nav.find((link) => /^\/[^/]/.test(link.href) && link.place !== "footer") : undefined;
+  const first = pageUrl(request).pathname === "/" ? site.nav.find((link) => /^\/[^/]/.test(link.href) && link.place !== "footer") : undefined;
   return first ? redirect(first.href) : nothingAt(context, request);
 }

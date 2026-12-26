@@ -1,6 +1,7 @@
 // Tueely's Worker handler, for Cloudflare Workers. Use createTueelyHandler() in workers/app.ts.
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
 import { readBusiness, resolveSite, robotsTxt, siteOrigin, sitemapXml, webManifest, type ResolvedSite, type SiteConfig } from "../core/index.js";
+import { pageUrl } from "./address.js";
 import { tueelyContext } from "./context.js";
 import type { Database } from "./database.js";
 import type { MailSender } from "./mail.js";
@@ -147,10 +148,9 @@ function tellVisit(request: Request, response: Response, site: ResolvedSite, db:
   if (/prefetch/i.test(request.headers.get("Sec-Purpose") ?? request.headers.get("Purpose") ?? "")) return null;
   const type = response.headers.get("Content-Type") ?? "";
   const { pathname, searchParams } = new URL(request.url);
-  // Moving between pages in the browser asks for the page's data, at the same path with .data on the end.
-  const isData = pathname.endsWith(".data");
-  if (isData ? searchParams.has("_routes") : !type.startsWith("text/html")) return null;
-  const path = isData ? pathname.slice(0, -".data".length).replace(/^\/_root$/, "/") : pathname;
+  // Moving between pages in the browser asks for the page's data. For some of it only, somebody is on the page already.
+  if (pathname.endsWith(".data") ? searchParams.has("_routes") : !type.startsWith("text/html")) return null;
+  const path = pageUrl(request).pathname;
   return Promise.all(
     listeners.map((mod) =>
       mod.onVisit!({ db, site, path, request }).catch((error: unknown) => console.error(`The ${mod.name} module couldn't record a visit`, error)),

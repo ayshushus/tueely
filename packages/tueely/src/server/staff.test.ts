@@ -210,6 +210,15 @@ describe("requireStaff", () => {
     expect((answer as Response).headers.get("Location")).toBe("/admin/sign-in?next=%2Fadmin%2Fsettings%3Ftab%3Dhours");
   });
 
+  it("comes back to the page, not to its data, for someone who pressed a link to the admin", async () => {
+    const goes = async (path: string) => {
+      const answer = await requireStaff(setUp().context, request(path)).catch((error: unknown) => error);
+      return new URL((answer as Response).headers.get("Location") ?? "", "https://demo.example").searchParams.get("next");
+    };
+    expect(await goes("/admin.data")).toBe("/admin");
+    expect(await goes("/admin/orders.data?view=all&_routes=ordering.board")).toBe("/admin/orders?view=all");
+  });
+
   it("refuses, with 403, someone without the permission, and a form sent from another site", async () => {
     const cookies = cookiesOf(await signInWithCode(setUp().context, request(), "front-desk-2026"));
     await expect(requireStaff(setUp().context, request("/admin/team", { cookies }), "core.team")).rejects.toHaveProperty("status", 403);
@@ -283,6 +292,10 @@ describe("guards", () => {
 
   it("safeNext keeps the page after sign-in on this site", () => {
     expect(safeNext("/admin/orders?view=all", "/admin")).toBe("/admin/orders?view=all");
+    // An address like this was kept by a sign-in page that was open before.
+    expect(safeNext("/admin.data", "/admin")).toBe("/admin");
+    expect(safeNext("/admin/orders.data?view=all&_routes=ordering.board#paid", "/admin")).toBe("/admin/orders?view=all");
+    expect(safeNext("/admin/files?name=list.data", "/admin")).toBe("/admin/files?name=list.data");
     for (const next of [null, "", "admin", "//elsewhere.example/x", "/\\elsewhere.example", "https://elsewhere.example/"]) expect(safeNext(next, "/admin")).toBe("/admin");
   });
 

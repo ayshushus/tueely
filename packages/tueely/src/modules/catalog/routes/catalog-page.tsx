@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Form, Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { searchable, siteOrigin } from "../../../core/index.js";
-import { getPageMeta, getTueely } from "../../../server/index.js";
+import { getPageMeta, getTueely, pageUrl } from "../../../server/index.js";
 import { Button, IconSearch, Input, JsonLd, PageHeader, PAGE_TOP, SectionTabs } from "../../../ui/index.js";
 import { AddToCart, CartBar } from "../../ordering/ui.js";
 import { ItemCard } from "../item-card.js";
@@ -23,7 +23,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const categories = await listCatalog(db, { includeSoldOut: showSoldOut ?? true });
 
   // ?tag=vegetarian shows only items with that tag. An unknown tag shows everything.
-  const url = new URL(request.url);
+  const url = pageUrl(request);
   const tags = catalogTags(categories);
   const requested = url.searchParams.get("tag");
   const tag = requested !== null && tags.includes(requested) ? requested : null;
