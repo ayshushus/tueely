@@ -4,7 +4,7 @@ import type { RouterContextProvider } from "react-router";
 import { getTueely } from "../../server/index.js";
 import { listTopics } from "../blog/server.js";
 import { listForms } from "../forms/server.js";
-import { listPages, listPlaylists } from "../channels/server.js";
+import { listPages, listPlaylists, listTimes } from "../channels/server.js";
 import { getPlan } from "../giving/server.js";
 import { listServiceGroups } from "../services/server.js";
 import { listAllFlyers } from "../sharing/server.js";
@@ -23,7 +23,7 @@ export interface SectionChoice {
 export async function sectionSources(context: Readonly<RouterContextProvider>) {
   const { site, db } = getTueely(context);
   const has = (kind: SectionKind) => !SECTION_SOURCES[kind] || site.has(SECTION_SOURCES[kind]!);
-  const [links, people, faqs, forms, groups, topics, flyers, giving, channels, playlists] = await Promise.all([
+  const [links, people, faqs, forms, groups, topics, flyers, giving, channels, playlists, times] = await Promise.all([
     allLinks(context),
     listPeople(db, { includeHidden: true }),
     listFaqs(db, { includeHidden: true }),
@@ -34,8 +34,10 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     has("giving") ? getPlan(db) : null,
     has("channels") ? listPages(db, { look: "posts" }) : [],
     has("channels") ? listPlaylists(db) : [],
+    has("live") ? listTimes(db) : null,
   ]);
   const named = (names: readonly string[]): SectionChoice[] => [...new Set(names)].filter(Boolean).map((name) => ({ value: name, label: name }));
+  const timed = channels.filter((page) => times?.has(page.id));
   const [teams, about] = [named(people.map((person) => person.team)), named(faqs.map((faq) => faq.topic))];
   const choices: Partial<Record<SectionKind, readonly SectionChoice[]>> = {
     services: groups.map((group) => ({ value: group.id, label: group.name })),
@@ -45,6 +47,8 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     faq: about,
     form: forms.map((form) => ({ value: form.id, label: form.title })),
     channels: channels.flatMap((page) => [page, ...playlists.filter((list) => list.parent?.id === page.id)]).map((page) => ({ value: page.id, label: page.parent ? `${page.parent.title}: ${page.title}` : page.title })),
+    // Only a choice when there's more than one that has times.
+    live: timed.length > 1 ? timed.map((page) => ({ value: page.id, label: page.title })) : [],
     giving: (giving?.goals ?? []).map((goal) => ({ value: goal.id, label: goal.title })),
     sharing: flyers.map((flyer) => ({ value: flyer.id, label: flyer.title })),
   };
@@ -65,6 +69,7 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
       faq: site.t("website.home.faq"),
       visit: site.t("website.home.visit"),
       channels: has("channels") ? site.t("channels.title") : "",
+      live: has("live") ? site.t("channels.live.title") : "",
       giving: has("giving") ? site.t("giving.title") : "",
       sharing: site.t("website.home.sharing"),
       people: site.t("website.people.title"),

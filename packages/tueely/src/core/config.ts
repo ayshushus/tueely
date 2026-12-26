@@ -344,7 +344,7 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
   const defaultSitemap = [
     "/",
     ...routes
-      .filter((route) => route.area === "site" && !route.private && !/[:*]/.test(route.resolvedPath))
+      .filter((route) => route.area === "site" && !route.private && route.listed !== false && !/[:*]/.test(route.resolvedPath))
       .map((route) => `/${route.resolvedPath}`),
   ];
   const sitemapPaths = [...new Set(config.sitemap ? config.sitemap(defaultSitemap) : defaultSitemap)];

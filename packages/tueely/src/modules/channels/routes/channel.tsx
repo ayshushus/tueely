@@ -9,7 +9,9 @@ import { buttonClass, EmbedBox, IconButton, IconExternalLink, IconSearch, Input,
 import { Sleeve } from "../head.js";
 import { countPosts, getPage, listPages, listPlaylists, listPosts, listSounds, listSources, type PostKind } from "../posts.js";
 import { CHANNEL_WORDS, FileRows, FollowButton, LiveStrip, playable, PlayButton, PostFeed, PostPhotos, PostVideo, ShelfSection, TrackList } from "../ui.js";
-import { joinView, liveViews, pageView, postsHref, postViews, shelfViews, tracksHref } from "../views.js";
+import { joinView, pageView, postsHref, postViews, shelfViews, tracksHref } from "../views.js";
+import { NextStrip } from "../week-ui.js";
+import { nextOf, readWeek } from "../week.js";
 import { refreshYouTube } from "../youtube.js";
 
 /** What a page can be narrowed down to, in this order. */
@@ -44,13 +46,14 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const size = tab === "sound" && page.sort !== "newest" ? WHOLE : SIZE[tab];
   // Every recording there is, in one list: then the page has all that plays.
   const hasAll = tab === "sound" && tag === null && text === "" && page.sounds <= size;
-  const [{ posts, total }, first, sources, others, playlists] = await Promise.all([
+  const [{ posts, total }, first, sources, others, playlists, week] = await Promise.all([
     listPosts(db, page, { kind: tab === "all" ? null : tab, tag, text, limit: size, offset: (asked - 1) * size }),
     page.sounds > 0 && !hasAll ? listSounds(db, page, { limit: 1 }) : [],
     listSources(db, page.parent?.id ?? page.id),
     page.shown === "all" && !page.parent ? listPages(db, { look: "posts" }) : [],
     // In front of everything, for whoever isn't looking for something in particular.
     page.parent || isNarrowed || asked > 1 ? [] : listPlaylists(db, { of: page.id }),
+    page.parent ? null : readWeek(db, site, { page }),
   ]);
   const pages = Math.max(1, Math.ceil(total / size));
   if (asked > pages) throw new Response(site.t("channels.notFound"), { status: 404 });
@@ -77,7 +80,8 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     // Lessons have a number of their own.
     numbered: page.sort !== "newest" && tab === "sound" && !isNarrowed && posts.length > 1 && page.series === "",
     shelf: playlists.length > 0 ? { title: site.t("channels.playlists"), pages: await shelfViews(db, site, playlists), after: site.t(page.sort === "newest" ? "channels.newest" : "channels.show.all") } : null,
-    live: liveViews(site, [page], sources),
+    live: week?.live ?? [],
+    upcoming: week && week.live.length === 0 ? nextOf(site, page, week) : null,
     join: joinView(site, page, sources),
     tabs: tabs.map((kind) => ({ key: kind, label: site.t(`channels.show.${kind}`), count: kind === "all" ? page.count : (kinds[kind] ?? 0), href: postsHref(site, page.slug, { kind: kind === "all" ? null : kind }), isCurrent: kind === tab })),
     tags: tags.length > 1 || tag ? tags.slice(0, TAGS).map((entry) => ({ name: entry.tag, isCurrent: entry.tag.toLowerCase() === tag?.toLowerCase(), href: go({ tag: entry.tag.toLowerCase() === tag?.toLowerCase() ? null : entry.tag }) })) : [],
@@ -102,7 +106,7 @@ export const handle = PAGE_TOP;
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => loaderData?.meta ?? [];
 
 export default function ChannelPage() {
-  const { page, posts, tracks, all, tab, from, numbered, shelf, live, join, tabs, tags, tagsLabel, search, found, empty, previous, next, pageLabel, back, feed, share, words } = useLoaderData<typeof loader>();
+  const { page, posts, tracks, all, tab, from, numbered, shelf, live, upcoming, join, tabs, tags, tagsLabel, search, found, empty, previous, next, pageLabel, back, feed, share, words } = useLoaderData<typeof loader>();
   const JoinIcon = join ? serviceIcon(join.href) : null;
   return (
     <main>
@@ -117,11 +121,12 @@ export default function ChannelPage() {
         <ShareButton share={share} size="lg" className="max-sm:flex-1 max-sm:px-4!" />
         {feed ? <FollowButton address={feed} words={words} className="max-sm:grow-2" /> : null}
       </Sleeve>
-      {live.length > 0 ? (
+      {live.length > 0 || upcoming ? (
         <div className="site-width grid gap-4 pt-8 lg:pt-12">
           {live.map((entry, index) => (
             <LiveStrip key={index} live={entry} />
           ))}
+          {upcoming ? <NextStrip next={upcoming} /> : null}
         </div>
       ) : null}
       {shelf ? <ShelfSection title={shelf.title} pages={shelf.pages} words={words} className="site-width section-pad" /> : null}

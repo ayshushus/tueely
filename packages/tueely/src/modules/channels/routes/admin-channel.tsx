@@ -20,7 +20,7 @@ import {
   useAdminWords,
   wordsUnder,
 } from "../../../admin/index.js";
-import { localDate, numberFormat, readEmbed, siteOrigin } from "../../../core/index.js";
+import { formatDate, formatTime, localDate, markdownText, numberFormat, parseJson, readEmbed, siteOrigin, WEEKDAYS, weekdayName } from "../../../core/index.js";
 import {
   editing,
   editingProblem,
@@ -35,6 +35,7 @@ import {
   requireStaff,
   staffPictures,
   takesBigFiles,
+  type TueelyServerContext,
 } from "../../../server/index.js";
 import { Badge, Button, buttonClass, Checkbox, Field, IconChevronDown, IconExternalLink, IconPlus, Input, Pager, PictureButton, Switch, TextArea } from "../../../ui/index.js";
 import { SourcesCard, TelegramCard, YouTubeCard } from "../connect.js";
@@ -62,11 +63,15 @@ import {
   showPost,
   showWaiting,
   titleFromFile,
+  type ChannelPage,
   type ChannelSource,
 } from "../posts.js";
+import { TimesCard } from "../times-card.js";
+import { followAgain, hideNews, listTimes, readTimes, saveTimes } from "../times.js";
 import { addingAddress, clearLive, connectedBot, connectTelegram, disconnect, dropSource, forwardingAddress, putOnSite, saveSource, telegramToken } from "../telegram.js";
 import { Uploads } from "../uploads.js";
 import { channelPicture, liveViews, postView } from "../views.js";
+import { breakSince, readWeek } from "../week.js";
 import { connectYouTube, nameAt, refreshYouTube } from "../youtube.js";
 
 export { AdminErrorBoundary as ErrorBoundary };
@@ -86,7 +91,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     page,
     lock: editing("channels.adminPage", page.id),
     address: page.shown === "none" ? null : site.href("channels.page", { page: page.slug }),
-    words: { delete: site.t("core.admin.delete"), ...wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.field.", "channels.telegram.", "channels.youtube.", "channels.source.", "channels.allPlaylists") } as Readonly<Record<string, string>>,
+    words: { delete: site.t("core.admin.delete"), ...wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.field.", "channels.telegram.", "channels.youtube.", "channels.source.", "channels.times.", "channels.allPlaylists") } as Readonly<Record<string, string>>,
   };
   if (page.parent) return { ...every, back: { href: site.href("channels.adminPage", { id: page.parent.id }), label: page.parent.title }, contents: await playlistContents(tueely, page) };
   tueely.waitUntil(refreshYouTube(tueely));
@@ -109,6 +114,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     ...every,
     contents: null,
     lists,
+    times: await timesView(tueely, page, sources),
     posts: posts.map((post) => {
       const view = postView(site, page, post);
       const sound = post.files.find((file) => file.kind === "sound");
@@ -287,6 +293,13 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     case "over":
       await clearLive(db, id);
       return null;
+    case "follow":
+      await followAgain(db, site.site, page.id);
+      await log("saved", { name: page.title });
+      return { ok: true as const };
+    case "news":
+      await hideNews(db, id);
+      return null;
     case "off": {
       const source = await getSource(db, id);
       await disconnect(db, id);
@@ -301,6 +314,9 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
 
   const problem = await isFree();
   if (problem) return refuse(problem);
+  const before = (await listTimes(db, [page.id])).get(page.id)!;
+  const times = form.has("times") ? readTimes(parseJson(formText(form, "times", 60_000))) : before.times;
+  if (!times) return refuse(site.t("channels.problem.times"), "times");
   const image = await readImageField(tueely, form, "image", page.imageUrl);
   if (!image.ok) return refuse(photoProblem(tueely, image.problem), "picture");
   const title = formText(form, "title", 120);
@@ -322,8 +338,33 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     names: page.names,
   });
   if (saved !== "ok") return refuse(site.t(`channels.problem.${saved}`), saved);
+  // Until there's a time there's nothing else to say about them, and nothing in the form.
+  const hasMore = form.has("times") && before.times.length > 0;
+  await saveTimes(db, page.id, { times, from: hasMore ? formText(form, "timesFrom", 10) : before.from, showsNews: hasMore ? formChecked(form, "showsNews") : before.showsNews });
   await log("saved", { name: title });
   return { ok: true as const };
+}
+
+/** When it's live, for its card. */
+async function timesView(tueely: TueelyServerContext, page: ChannelPage, sources: readonly ChannelSource[]) {
+  const { db, site } = tueely;
+  const { times, program, follows, from, showsNews } = (await listTimes(db, [page.id])).get(page.id)!;
+  const week = times.length > 0 ? await readWeek(db, site, { page }) : null;
+  const [news] = week?.news ?? [];
+  const last = times.length > 0 ? breakSince({ program, from }, sources, site.site, Date.now()) : null;
+  const on = program ? longDay(site, program.at) : "";
+  return {
+    times,
+    about: times.length > 0 ? site.t(follows && program ? "channels.times.read" : "channels.times.own", { date: on }) : site.t(program ? "channels.times.held" : "channels.times.none", { date: on }),
+    canFollow: program !== null && (!follows || times.length === 0),
+    from: from ?? "",
+    showsNews,
+    news: news ? { id: news.id, when: `${news.day}, ${news.posted.charAt(0).toLocaleLowerCase()}${news.posted.slice(1)}`, text: markdownText(news.text) } : null,
+    since: last ? site.t("channels.times.since", { date: formatDate(last, site.site.locale) }) : null,
+    href: times.length > 0 && page.shown === "all" ? site.href("channels.live") : null,
+    days: WEEKDAYS.map((day) => weekdayName(day, site.site.locale)),
+    said: times.map((time) => formatTime(time.startsAt, site.site.locale)),
+  };
 }
 
 type Loaded = Awaited<ReturnType<typeof loader>>;
@@ -361,7 +402,7 @@ function Playlist({ loaded: { page, contents, lock, address, back, words: w } }:
   );
 }
 
-function Channel({ loaded: { page, lock, lists, posts, pager, sources, telegram, forward, takesBig, address, back, words: w } }: { readonly loaded: PageLoaded }) {
+function Channel({ loaded: { page, lock, lists, times, posts, pager, sources, telegram, forward, takesBig, address, back, words: w } }: { readonly loaded: PageLoaded }) {
   const result = useActionData<typeof action>();
   const word = useAdminWords();
   const [isSending, setSending] = useState(false);
@@ -369,6 +410,8 @@ function Channel({ loaded: { page, lock, lists, posts, pager, sources, telegram,
   const errorFor = (name: string) => (wrong && !wrong.post && wrong.field === name ? { error: wrong.message } : {});
   const channels = sources.filter((source) => source.kind !== "person");
   const isConnected = channels.some((source) => source.isThere);
+  // With what's saved for a key: a new program that came in, or another day, is what's in it then.
+  const live = <TimesCard key={JSON.stringify([times.times, times.from, times.showsNews])} {...times} form={FORM} error={errorFor("times").error} words={w} />;
   const playlists = <PlaylistsCard lists={lists} makes={page.makesLists} error={errorFor("list").error} words={w} />;
   const connect = (
     <>
@@ -378,11 +421,12 @@ function Channel({ loaded: { page, lock, lists, posts, pager, sources, telegram,
   );
   return (
     <AdminPage title={page.title} back={back} actions={<SeeIt address={address} words={w} />}>
-      <ActionNotice result={wrong?.post || ["youtube", "link", "list"].includes(wrong?.field ?? "") ? null : (result ?? null)} saved={word("core.admin.saved")} />
+      <ActionNotice result={wrong?.post || ["youtube", "link", "list", "times"].includes(wrong?.field ?? "") ? null : (result ?? null)} saved={word("core.admin.saved")} />
       <UnsavedGuard form={FORM} busy={isSending ? w["channels.admin.sendingLeave"] : null} />
       <EditingLock editing={lock} form={FORM}>
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
           <div className="grid gap-6">
+            {times.times.length > 0 ? live : null}
             {lists.length > 0 ? playlists : null}
             <AdminSection
               title={w["channels.admin.posts"]!}
@@ -423,6 +467,7 @@ function Channel({ loaded: { page, lock, lists, posts, pager, sources, telegram,
               </div>
             </AdminSection>
             {lists.length === 0 && page.sounds > 0 ? playlists : null}
+            {times.times.length > 0 ? null : live}
           </div>
           <div className="grid gap-6">
             {channels.length > 0 ? <SourcesCard sources={sources} bot={telegram.bot} forward={forward} words={w} /> : null}

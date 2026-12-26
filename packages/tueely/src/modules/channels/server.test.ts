@@ -191,7 +191,7 @@ describe("what a visitor is given", () => {
 
   it("can join where it's posted", () => {
     const { site } = testContext(config).tueely;
-    const source = { id: "telegram:-1001", service: "telegram" as const, pageId: "p", kind: "channel" as const, title: "Evenings", username: "evenings", showsAtOnce: true, takes: [], liveAt: null, liveSince: null, isThere: true, lastAt: null, checkedAt: null };
+    const source = { id: "telegram:-1001", service: "telegram" as const, pageId: "p", kind: "channel" as const, title: "Evenings", username: "evenings", showsAtOnce: true, takes: [], liveAt: null, liveSince: null, liveLast: null, isThere: true, lastAt: null, checkedAt: null };
     expect(joinView(site, { joinUrl: null }, [source])).toEqual({ href: "https://t.me/evenings", label: "Follow us on Telegram" });
     expect(joinView(site, { joinUrl: null }, [{ ...source, username: null }])).toBeNull();
     expect(joinView(site, { joinUrl: "https://chat.whatsapp.com/abc" }, [source])).toEqual({ href: "https://chat.whatsapp.com/abc", label: "Follow us on WhatsApp" });

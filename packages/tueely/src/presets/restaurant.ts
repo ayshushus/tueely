@@ -56,6 +56,8 @@ export function restaurant(): PresetDefinition {
       "channels.about": "What you post on Telegram and YouTube, on your own site by itself: tonight's specials, photos, videos and notes.",
       "channels.intro": "What we're cooking, what the market had and what's gone already, as we post it.",
       "channels.back": "Everything from the kitchen",
+      "channels.live.title": "Live from the kitchen",
+      "channels.live.intro": "We cook, you ask. Here's when, and where to join.",
       "newsletter.intro": "New dishes, events and the odd recipe. Once or twice a month, and never anyone else's adverts.",
       "website.home.services": "Bring everyone",
       "website.home.featured": "What's good right now",

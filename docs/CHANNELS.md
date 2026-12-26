@@ -67,6 +67,7 @@ This works on the live site only, because Telegram can't reach one that's runnin
 | Anything bigger | Shown with its name and length, and a button that opens it on Telegram |
 | A link to a video or a post | The video or the post |
 | A live session, planned or running | "Live on Wednesday at 8:30 p.m." and then "Live now", with a button to join |
+| The week's program | The times of [the live page](#when-its-live) |
 | A post that's changed later | Changes here too, unless someone has changed it in the admin |
 | A poll | Its question and the choices, without the votes |
 | Stickers, and "Anna joined the group" | Left alone |
@@ -95,6 +96,34 @@ A voice message is an OGG file, which iPhones play [since iOS 18.4](https://deve
 A private channel's posts are only on the site if its owner puts them there, and the page can be kept for people who have its link. Under **Who finds it**, choose **Only people with its link**: it's then left out of the menu, the list, the sitemap and search engines. Everyone who has that link can open it, so it's a way to keep a class to its students and not a lock.
 
 Nobody can find a private channel on Telegram from the site either. If people should be able to join, put its invite link under **Where people can join**.
+
+## When it's live
+
+Whoever is live on Telegram every week has a page that says when, at `/live`: what's on next, the rest of the week, and a button to join. There's nothing to keep up to date. It goes by what's said on the channel, and it's in the menu as soon as there's something on it.
+
+![The live page: the next session with its day and time as big as a sign, and a button to join on Telegram. Under it, the rest of the week](images/live.webp)
+
+**The times come from the program.** When somebody posts it on the channel, the site reads it:
+
+> **Weekly program**\
+> Monday 8:30pm: Bread at home, with Sam Lee\
+> Thursday 8:30pm: Knife skills\
+> Friday 6pm: Soup
+
+It can be written the way people write one: with the day and the time beside what's on or over it, in English, French, Arabic or the site's own language, or in two of them in one post. A newer program takes the place of the last one, a change in the post changes the site, and one that's pinned counts however old it is. The times are the business's own, whatever the visitor's clock says, and the page names the time zone. Next to a class are its [playlists](#playlists), for whoever missed the last one.
+
+**What changes is said on the channel, as before.** "No class tonight" is shown over the times, in the words it was posted in, for as long as it's news: that evening, or until there's a session again when it says "until further notice". The site doesn't cross out a class because of it. It shows what was said, and people read it.
+
+**A break is noticed.** Telegram tells the site when a session begins. When there hasn't been one for over a week, the page says since when, and has the times as the usual ones, without dates, so nobody waits for a class that isn't on. The next session, a new program or a day to start from ends it.
+
+In the admin, all of this is on the channel's page, under **When it's live**:
+
+- **Each time** can be changed there, or written there in the first place. A new program then leaves them alone, until somebody presses **Use what's on the channel**.
+- **Nothing before** is the day it starts again after a break.
+- **Show what was said last** can be switched off, and one post can be taken off by itself. The page shows a post as it was written, so if somebody gives a private reason for calling off a class, that's on it too.
+- Where new posts wait until someone has looked at them, a new program waits as well, and nothing of what's said is shown.
+
+The [section](WEBSITE.md#sections) **When you're live** has the next few on the home page, or on any other.
 
 ## Playlists
 
@@ -133,6 +162,6 @@ A page shows the newest first, the oldest first, or everything in the order the 
 
 ## On other pages
 
-The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, one channel's, its playlists, or one playlist on the home page or any page the owner writes. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPlaylists`, `listPosts` and `getPost`.
+The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, one channel's, its playlists, or one playlist on the home page or any page the owner writes. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPlaylists`, `listPosts`, `getPost` and `readWeek`.
 
 Each post has a page of its own, with a button to share it and one to [save it as a picture](PICTURES.md).

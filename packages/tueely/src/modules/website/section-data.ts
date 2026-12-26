@@ -17,15 +17,17 @@ import {
   listSounds,
   pageView,
   postViews,
+  readWeek,
   refreshYouTube,
   shelfViews,
   tracksHref,
   type LiveView,
+  type LiveWeek,
   type PageView as ChannelPageView,
   type PostView as ChannelPostView,
   type ShelfPage,
 } from "../channels/server.js";
-import { CHANNEL_WORDS, playable, type ChannelWords, type PlayerTrack } from "../channels/ui.js";
+import { CHANNEL_WORDS, playable, WEEK_WORDS, type ChannelWords, type PlayerTrack, type WeekWords } from "../channels/ui.js";
 import { listPosts, postView, type PostView } from "../blog/server.js";
 import { itemLayout, listFeaturedItems, orderingExtras, tagLabel, type CatalogItem } from "../catalog/server.js";
 import type { FeaturedItemsProps } from "../catalog/ui.js";
@@ -105,6 +107,7 @@ export type SectionView = {
       readonly live: readonly LiveView[];
       readonly words: ChannelWords;
     } & Written)
+  | ({ readonly kind: "live"; readonly week: LiveWeek; readonly most: number; readonly words: WeekWords } & Written)
   | ({ readonly kind: "giving"; readonly giving: GivingView } & Written)
   | ({ readonly kind: "sharing"; readonly flyers: readonly FlyerView[] } & Written)
   | { readonly kind: "newsletter"; readonly text: string; readonly form: NewsletterFormData }
@@ -305,6 +308,14 @@ async function sectionView(context: Context, request: Request, section: PageSect
       const queue = sounds.length > 0 ? playable(posts) : [];
       // The first few are on the page, and the rest play after them.
       return { ...about, link: { href: page.href, label: page.size || site.t("channels.back") }, shelf: [], posts, queue, all: queue.length > 0 && found.sounds > queue.length ? tracksHref(site, found) : null };
+    }
+    case "live": {
+      const page = from ? await getChannelPage(db, { id: from }) : null;
+      if (from && page?.shown !== "all") return null;
+      const week = await readWeek(db, site, { page });
+      // Between two seasons there's nothing to come for.
+      if (week.live.length === 0 && week.news.length === 0 && week.sessions.length === 0) return null;
+      return { ...shown(site.t("channels.live.title"), "channels.live", "channels.live.all"), kind, week, most: count, words: wordsFor(site.t, WEEK_WORDS), ...written(site, section) };
     }
     case "giving": {
       const plan = await getPlan(db);

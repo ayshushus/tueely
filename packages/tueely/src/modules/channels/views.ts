@@ -8,14 +8,19 @@ import type { PlayerTrack } from "./player.js";
 import { clockLength, fileSize, firstSounds, listSources, longDay, postName, roughLength, type ChannelPage, type ChannelPost, type ChannelSource } from "./posts.js";
 import { initialOf, placeIn } from "./series.js";
 import { liveAddress, MAX_TELEGRAM_FILE } from "./telegram.js";
+import { listTimes, timeAt, type PageTimes } from "./times.js";
 import { youtubeAddress } from "./youtube.js";
 
 /** A live session that's going on, or the next one. */
 export interface LiveView {
   readonly isOn: boolean;
+  /** When one that's planned begins, in milliseconds. */
+  readonly at: number | null;
   /** "Live now", or when it is. */
   readonly text: string;
-  readonly page: { readonly title: string; readonly href: string };
+  /** What's on, when that's known: see week.ts. */
+  readonly what: string | null;
+  readonly page: { readonly id: string; readonly title: string; readonly href: string };
   readonly join: { readonly href: string; readonly label: string } | null;
 }
 
@@ -89,8 +94,14 @@ const LONGEST = 12 * 3_600_000;
 /** And one that's planned isn't waited for any longer than this. */
 const LATE = 2 * 3_600_000;
 
+export interface LiveQuery {
+  readonly now?: number;
+  /** The weekly times by page, to say what it is that's on. */
+  readonly times?: ReadonlyMap<string, PageTimes>;
+}
+
 /** What's live on these pages now, then what's coming, the soonest first. */
-export function liveViews(site: ResolvedSite, pages: readonly ChannelPage[], sources: readonly ChannelSource[], now = Date.now()): LiveView[] {
+export function liveViews(site: ResolvedSite, pages: readonly ChannelPage[], sources: readonly ChannelSource[], { now = Date.now(), times }: LiveQuery = {}): LiveView[] {
   const when = dateFormat(site.site.locale, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: site.site.timezone });
   return sources
     .flatMap((source) => {
@@ -106,8 +117,10 @@ export function liveViews(site: ResolvedSite, pages: readonly ChannelPage[], sou
           order: isOn ? 0 : at!,
           view: {
             isOn,
+            at: isOn ? null : at,
             text: isOn ? site.t("channels.liveNow") : site.t("channels.liveNext", { when: when.format(at!) }),
-            page: { title: page.title, href: site.href("channels.page", { page: page.slug }) },
+            what: timeAt(times?.get(page.id)?.times ?? [], isOn ? since : at!, site.site.timezone)?.title ?? null,
+            page: { id: page.id, title: page.title, href: site.href("channels.page", { page: page.slug }) },
             join: join ? { href: join, label: site.t("channels.liveJoin", { service: serviceOf(join) }) } : null,
           },
         },
@@ -119,7 +132,10 @@ export function liveViews(site: ResolvedSite, pages: readonly ChannelPage[], sou
 
 /** Everything that's live or planned on the pages for everybody. */
 export async function currentLive(db: Database, site: ResolvedSite, pages: readonly ChannelPage[], now = Date.now()): Promise<LiveView[]> {
-  return liveViews(site, pages, await listSources(db), now);
+  const sources = await listSources(db);
+  const live = liveViews(site, pages, sources, { now });
+  // What it's called is only looked up when something's on.
+  return live.length > 0 ? liveViews(site, pages, sources, { now, times: await listTimes(db, live.map((entry) => entry.page.id)) }) : live;
 }
 
 export interface PhotoView {

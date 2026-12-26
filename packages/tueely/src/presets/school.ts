@@ -68,6 +68,11 @@ export function school(): PresetDefinition {
       "channels.intro": "Recordings, notes and files from our classes, as they're posted. Missed one? It's here.",
       "channels.back": "All our classes",
       "channels.numbered": "Lesson {number}",
+      "channels.live.title": "Live classes",
+      "channels.live.intro": "This week's classes, and where to join them.",
+      "channels.live.none": "No live classes are planned right now.",
+      "channels.live.since": "There hasn't been a class since {date}. When they start again, you'll see it here.",
+      "channels.live.recorded": "Earlier lessons:",
       "newsletter.intro": "New programs, dates to keep and what's been going on. Once or twice a month, and never anyone else's adverts.",
 
       "website.home.featured": "From the shop",

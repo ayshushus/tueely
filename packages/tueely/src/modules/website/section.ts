@@ -12,7 +12,7 @@ import { isRecord, parseJson, readAddress, readText } from "../../core/index.js"
 /** What the owner writes in the section itself. */
 export const WRITTEN_SECTIONS = ["text", "call", "cards", "steps", "photos", "video"] as const;
 /** A part of the rest of the site. */
-export const SHOWN_SECTIONS = ["featured", "services", "timetable", "events", "blog", "reviews", "gallery", "people", "faq", "form", "channels", "giving", "sharing", "newsletter", "loyalty", "visit"] as const;
+export const SHOWN_SECTIONS = ["featured", "services", "timetable", "events", "blog", "reviews", "gallery", "people", "faq", "form", "channels", "live", "giving", "sharing", "newsletter", "loyalty", "visit"] as const;
 /** Only the home page has these. */
 export const HOME_ONLY_SECTIONS = ["today", "story"] as const;
 
@@ -30,6 +30,7 @@ export const SECTION_SOURCES: Partial<Record<SectionKind, string>> = {
   gallery: "gallery",
   form: "forms",
   channels: "channels",
+  live: "channels",
   giving: "giving",
   sharing: "sharing",
   newsletter: "newsletter",
@@ -86,7 +87,7 @@ export const MOST_SECTION_TEXT = 200_000;
 /** What each kind looks like until the owner says otherwise. */
 const TONES: Partial<Record<SectionKind, SectionTone>> = { call: "brand", events: "ink", reviews: "muted", form: "muted", channels: "ink", giving: "soft", loyalty: "soft", visit: "ink", newsletter: "soft" };
 /** How many, for the kinds that show a few of many. */
-export const SECTION_COUNTS: Partial<Record<SectionKind, number>> = { featured: 5, services: 5, events: 3, blog: 3, reviews: 3, gallery: 6, faq: 6, channels: 6, sharing: 3 };
+export const SECTION_COUNTS: Partial<Record<SectionKind, number>> = { featured: 5, services: 5, events: 3, blog: 3, reviews: 3, gallery: 6, faq: 6, channels: 6, live: 3, sharing: 3 };
 
 /** A new section, empty. */
 export function emptySection(kind: SectionKind, id: string): PageSection {

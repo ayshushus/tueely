@@ -4,11 +4,16 @@ import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/channels/routes/${file}.js`;
 
+/** A page for everyone that's live every week, now or soon, if there is one. */
+const HAS_LIVE = `SELECT p.id FROM channels_pages p WHERE p.shown = 'all' AND (EXISTS (SELECT 1 FROM channels_times t WHERE t.page_id = p.id)
+  OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND s.is_there = 1 AND (s.live_since IS NOT NULL OR s.live_at IS NOT NULL))) ORDER BY p.position LIMIT 1`;
+
 /**
  * What the business posts elsewhere, on its own site by itself: every photo,
  * recording, video, file and note from its channels and groups on Telegram,
  * the live sessions there, and new videos on YouTube. Each channel has a page
  * where it can be read, watched and listened to, looked through and passed on.
+ * What's live on them every week is read from the channel too, and has a page.
  *
  * Telegram needs a bot of the business's own, a TELEGRAM_BOT_TOKEN: see
  * modules/channels/telegram.ts. Nothing it brings is copied, so the site
@@ -31,6 +36,7 @@ export function channels() {
     permissions: { "channels.edit": { label: "channels.permission.edit", roles: ["manager", "editor"] } },
     routes: [
       { id: "channels.index", path: "channels", file: page("channels") },
+      { id: "channels.live", path: "live", file: page("live"), listed: false },
       { id: "channels.page", path: "channels/:page", file: page("channel") },
       { id: "channels.post", path: "channels/:page/:post", file: page("post") },
       { id: "channels.feed", path: "channels/:page/feed.xml", file: page("feed"), area: "api", private: false },
@@ -42,6 +48,8 @@ export function channels() {
       { id: "channels.adminPage", path: "admin/channels/:id", file: page("admin-channel"), area: "admin" },
     ],
     nav: [{ route: "channels.index", label: "channels.title" }],
+    // Only when something is on, or comes up.
+    menuLinks: async (db, href, t) => ((await db.prepare(HAS_LIVE).first()) ? [{ href: href("channels.live"), label: t("channels.live.title") }] : []),
     adminNav: [
       {
         route: "channels.admin",
@@ -60,11 +68,13 @@ export function channels() {
       "channels.index": { route: "channels.admin", permission: "channels.edit" },
       "channels.page": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
       "channels.post": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
+      // The times are with the channel they're of.
+      "channels.live": { route: "channels.adminPage", permission: "channels.edit", find: async (db) => (await db.prepare(HAS_LIVE).first<{ id: string }>())?.id ?? null },
     },
     migrations: "migrations/channels",
     vocabulary: CHANNELS_VOCABULARY,
     sitemapPaths: async (db, href) => {
-      const [{ results }, playlists] = await Promise.all([
+      const [{ results }, playlists, live] = await Promise.all([
         db
           .prepare(
             `SELECT c.slug, c.title, p.slug AS post, p.title AS name FROM channels_pages c JOIN channels_posts p ON p.page_id = c.id AND p.is_visible = 1
@@ -77,9 +87,11 @@ export function channels() {
              WHERE l.shown = 'all' AND EXISTS (SELECT 1 FROM channels_listed e JOIN channels_posts p ON p.id = e.post_id AND p.is_visible = 1 WHERE e.list_id = l.id AND e.how != 'out') ORDER BY up.position, l.position`,
           )
           .all<{ slug: string; title: string }>(),
+        db.prepare(HAS_LIVE).first(),
       ]);
       const pages = new Map([...results, ...playlists.results].map((row) => [row.slug, row.title]));
       return [
+        ...(live ? [href("channels.live")] : []),
         ...[...pages].map(([slug, title]) => ({ path: href("channels.page", { page: slug }), title })),
         // A few words without a title are a post to read there, not a page of their own to find.
         ...results.filter((row) => row.name).map((row) => ({ path: href("channels.post", { page: row.slug, post: row.post }), title: row.name })),
@@ -162,6 +174,21 @@ export const CHANNELS_VOCABULARY = {
   "channels.liveNow": "Live now",
   "channels.liveNext": "Live on {when}",
   "channels.liveJoin": "Join on {service}",
+
+  "channels.live.title": "Live",
+  "channels.live.intro": "What's on this week, and where to join.",
+  "channels.live.none": "Nothing is planned right now.",
+  "channels.live.today": "Today",
+  "channels.live.tomorrow": "Tomorrow",
+  "channels.live.yesterday": "Yesterday",
+  "channels.live.posted": "Posted at {time}",
+  "channels.live.starts": "Nothing is on before {date}.",
+  "channels.live.startsNamed": "Nothing from “{page}” is on before {date}.",
+  "channels.live.since": "Nothing has been live since {date}. When something is, you'll see it here.",
+  "channels.live.usual": "The usual times",
+  "channels.live.recorded": "Recordings:",
+  "channels.live.zone": "Times are in {zone}.",
+  "channels.live.all": "The whole week",
   // A recording that goes on where another one stopped, after the same words.
   "channels.nextPart": "{name} (part {number})",
   // What a post without words is called.
@@ -316,6 +343,26 @@ export const CHANNELS_VOCABULARY = {
   "channels.telegram.reply.hello": "I tell the site of {site} what's new on its channels. There's nothing to write to me here.",
   "channels.telegram.reply.nothing": "There's nothing in that for the site.",
 
+  "channels.times.title": "When it's live",
+  "channels.times.read": "Read from the program posted on {date}. When a new one is posted, these change by themselves.",
+  "channels.times.held": "A program was posted on {date}. Use it, or write the times here.",
+  "channels.times.own": "Written here, so a new program on the channel leaves them alone.",
+  "channels.times.none": "Post the week's program on the channel, with a day, a time and a name for each, and it comes here by itself. Or write it here. It gets a page on the site, with where to join.",
+  "channels.times.follow": "Use what's on the channel",
+  "channels.times.see": "See the live page",
+  "channels.times.since": "There hasn't been a live session since {date}, so the site shows these as the usual times, without dates. That changes with the next session, or with a day to start from.",
+  "channels.times.day": "Day",
+  "channels.times.time": "Time",
+  "channels.times.name": "What's on",
+  "channels.times.text": "Who it's by, or what else to say",
+  "channels.times.add": "Add a time",
+  "channels.times.edit": "Edit",
+  "channels.times.from": "Nothing before",
+  "channels.times.fromHint": "After a break: the first day it can be on again.",
+  "channels.times.news": "Show what was said last",
+  "channels.times.newsHint": "A post such as “no class tonight” is shown over the times, for as long as it's news.",
+  "channels.times.newsOff": "Take it off",
+
   "channels.youtube.title": "YouTube",
   "channels.youtube.about": "New videos of a channel or a playlist show up here within ten minutes. An unlisted playlist works too.",
   "channels.youtube.address": "The channel's or playlist's address",
@@ -353,6 +400,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.problem.link": "An address starts with https://.",
   "channels.problem.join": "An invite link starts with https://.",
   "channels.problem.date": "Choose a day.",
+  "channels.problem.times": "Each one needs a day, a time and a name.",
 
   "channels.activity.added": "Added the channel page “{name}”",
   "channels.activity.saved": "Changed the channel page “{name}”",

@@ -487,7 +487,7 @@ describe("a live session", () => {
   it("is announced, then on, then over", async () => {
     telegram();
     const { db, tueely, send, page } = await connected({ chat: { ...CHANNEL, username: "evening" } });
-    const live = async (now: string) => liveViews(tueely.site, [page], await listSources(db), Date.parse(now));
+    const live = async (now: string) => liveViews(tueely.site, [page], await listSources(db), { now: Date.parse(now) });
     const chat = { ...CHANNEL, username: "evening" };
     await send({ channel_post: message({ chat, video_chat_scheduled: { start_date: at("2026-03-06T00:00:00Z") } }) });
     expect(await live("2026-03-05T12:00:00Z")).toMatchObject([{ isOn: false, text: expect.stringMatching(/^Live on Thursday, March 5/), join: { href: "https://t.me/evening?livestream", label: "Join on Telegram" } }]);

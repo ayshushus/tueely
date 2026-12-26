@@ -60,6 +60,8 @@ export interface ChannelSource {
   readonly takes: readonly PostKind[];
   readonly liveAt: string | null;
   readonly liveSince: string | null;
+  /** When the last session began. */
+  readonly liveLast: string | null;
   /** false when the site was taken out of it, so nothing comes in any more. */
   readonly isThere: boolean;
   readonly lastAt: string | null;
@@ -141,6 +143,7 @@ interface SourceRow {
   takes: string;
   live_at: string | null;
   live_since: string | null;
+  live_last: string | null;
   is_there: number;
   last_at: string | null;
   checked_at: string | null;
@@ -221,6 +224,7 @@ const toSource = (row: SourceRow): ChannelSource => ({
   takes: TAKES.filter((kind) => row.takes.split(",").includes(kind)),
   liveAt: row.live_at,
   liveSince: row.live_since,
+  liveLast: row.live_last,
   isThere: row.is_there === 1,
   lastAt: row.last_at,
   checkedAt: row.checked_at,
@@ -277,12 +281,13 @@ const IN_ORDER = "ORDER BY p.position, p.created_at";
 
 /**
  * The pages, without their playlists, in the owner's order. Without `all`,
- * only those for everyone that have a post, or a live session coming.
+ * only those for everyone that have a post, or something live: now, planned
+ * or every week.
  * `look` is for those that look like that.
  */
 export async function listPages(db: Database, { all = false, look = null }: { readonly all?: boolean; readonly look?: ChannelLook | null } = {}): Promise<ChannelPage[]> {
   const isWanted = `p.parent_id IS NULL${look ? ` AND p.look = '${look}'` : ""}${all ? "" : " AND p.shown = 'all'"}`;
-  const hasSomething = "(COALESCE(c.count, 0) > 0 OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND (s.live_at IS NOT NULL OR s.live_since IS NOT NULL)))";
+  const hasSomething = "(COALESCE(c.count, 0) > 0 OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND (s.live_at IS NOT NULL OR s.live_since IS NOT NULL)) OR EXISTS (SELECT 1 FROM channels_times t WHERE t.page_id = p.id))";
   const { results } = await db.prepare(`${pages(isWanted)} ${all ? "" : `AND ${hasSomething}`} ${IN_ORDER}`).all<PageRow>();
   return results.map(toPage);
 }

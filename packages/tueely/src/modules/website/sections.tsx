@@ -27,7 +27,7 @@ import {
   SiteLink,
   usePageTops,
 } from "../../ui/index.js";
-import { Cover, LiveStrip, PlayButton, PostCards, Shelf, TrackList } from "../channels/ui.js";
+import { Cover, LiveStrip, PlayButton, PostCards, Shelf, TrackList, WholeWeek } from "../channels/ui.js";
 import { LeadPost, PostRows } from "../blog/ui.js";
 import { FeaturedItems } from "../catalog/ui.js";
 import { EventTicket } from "../events/ui.js";
@@ -198,6 +198,12 @@ function Section({ section }: { readonly section: SectionView }) {
         </Block>
       );
     }
+    case "live":
+      return (
+        <Block section={section} text={section.text}>
+          <WholeWeek week={section.week} words={section.words} most={section.most} />
+        </Block>
+      );
     case "giving": {
       const { giving } = section;
       const [goal] = giving.goals;

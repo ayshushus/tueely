@@ -34,6 +34,7 @@ import { everyTrack, HEARD, pause, play, usePlaces, usePlayer, type Places, type
 import type { DocumentView, LiveView, PageView, PhotoView, PostView, ShelfPage, VideoView } from "./views.js";
 
 export { pause, play, usePlaces, usePlayer, type PlayerTrack } from "./player.js";
+export { NextStrip, WEEK_WORDS, WholeWeek, type WeekWords } from "./week-ui.js";
 
 /** Words a page's loader gives: `wordsFor(site.t, CHANNEL_WORDS)`. */
 export const CHANNEL_WORDS = [
@@ -703,6 +704,11 @@ export function LiveStrip({ live, named = false, className }: { readonly live: L
     <div role="status" className={`flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-[min(var(--radius-card),1.5rem)] p-5 sm:px-7 ${live.isOn ? "tone-brand" : "border-2 border-border"} ${className ?? ""}`}>
       <p className="min-w-0">
         <span className={live.isOn ? "display-sm block" : "block text-lg font-bold leading-snug"}>{live.text}</span>
+        {live.what ? (
+          <span className="mt-1 block text-lg font-semibold leading-snug" dir="auto">
+            {live.what}
+          </span>
+        ) : null}
         {named ? (
           <Link to={live.page.href} className="mt-0.5 block font-medium underline-offset-4 hover:underline">
             {live.page.title}

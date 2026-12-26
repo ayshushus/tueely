@@ -6,6 +6,7 @@ import { renderPage, signedIn, testContext, testDatabase } from "../../testing/i
 import { catalog } from "../catalog/index.js";
 import { channels } from "../channels/index.js";
 import { addPage, addPost } from "../channels/posts.js";
+import { saveTimes } from "../channels/times.js";
 import { events } from "../events/index.js";
 import { forms } from "../forms/index.js";
 import { saveForm } from "../forms/server.js";
@@ -210,6 +211,18 @@ describe("a section about something else on the site", () => {
     expect(html).not.toContain("Chapter one");
   });
 
+  it("shows the next few of what's live, and nothing when that's nothing", async () => {
+    expect(await show("live")).not.toContain("<section");
+    const page = (await addPage(db, "Evening class"))!;
+    const times = [0, 1, 2, 3, 4, 5].map((weekday) => ({ weekday, startsAt: "20:30", title: `Class ${weekday}`, text: "" }));
+    await saveTimes(db, page, { times, from: null, showsNews: true });
+    const html = await show("live");
+    expect(html.match(/Class \d/g)).toHaveLength(3);
+    expect(html).toMatch(/>Live<\/span><\/h2>.*href="\/live"[^>]*>The whole week/s);
+    // The time zone is said where the whole week is.
+    expect(html).not.toContain("Times are in");
+  });
+
   it("leads from giving to what it doesn't show", async () => {
     const pay = { id: "p", on: true, kind: "link" as const, title: "PayPal", text: "", url: "https://paypal.me/examplehall", button: "", details: [] };
     const cash = { ...pay, id: "c", kind: "cash" as const, title: "Cash", url: "" };
@@ -320,6 +333,20 @@ describe("the preview of a section", () => {
       expect(topic?.of === "faqs" && [topic.note, topic.isFeatured, topic.topic, ...topic.faqs.map((entry) => entry.question)]).toEqual(["", false, "Getting here", "Is there parking?"]);
       const home = await asked("editor", { kind: "faq" });
       expect(home?.of === "faqs" && [home.note, home.isFeatured, ...home.faqs.map((entry) => entry.question)]).toEqual(["The ones with “Also on the home page” switched on.", true, "Are dogs welcome?"]);
+    });
+
+    it("leads to the channel whose times it shows, or to where they'd be written", async () => {
+      ({ db } = testDatabase("website", "channels"));
+      const names = async (from = "") => {
+        const contents = await asked("manager", { kind: "live", from }, [channels()]);
+        return contents?.of === "entries" ? contents.entries.map((entry) => entry.name) : contents;
+      };
+      const [evenings, walks] = [(await addPage(db, "Evenings"))!, (await addPage(db, "Walks"))!];
+      for (const id of [evenings, walks]) await addPost(db, id, { kind: "text", text: "Hello" });
+      expect(await names()).toEqual(["Evenings", "Walks"]);
+      await saveTimes(db, walks, { times: [{ weekday: 6, startsAt: "10:00", title: "The hill", text: "" }], from: null, showsNews: true });
+      expect(await names()).toEqual(["Walks"]);
+      expect(await names(evenings)).toEqual(["Evenings"]);
     });
 
     it("leads to a form's own editor, for whoever may change forms", async () => {

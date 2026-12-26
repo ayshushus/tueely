@@ -210,10 +210,11 @@ export function placeIn(title: string, series: string): { readonly number: numbe
 
 const SCRIPTS: Readonly<Record<string, string>> = { Hans: "Hani", Hant: "Hani", Kore: "Hang", Jpan: "Hira" };
 
-/** The letters a language is written in, as a pattern. */
-function lettersOf(locale: string): RegExp {
+/** Tells a line in the letters a language is written in from one in others. */
+export function lettersOf(locale: string): (line: string) => boolean {
   const script = new Intl.Locale(locale).maximize().script ?? "Latn";
-  return new RegExp(`\\p{Script=${SCRIPTS[script] ?? script}}`, "gu");
+  const letters = new RegExp(`\\p{Script=${SCRIPTS[script] ?? script}}`, "gu");
+  return (line) => (line.match(letters)?.length ?? 0) * 2 > (line.match(/\p{L}/gu)?.length ?? 0);
 }
 
 /** A name isn't longer than this. */
@@ -228,8 +229,7 @@ const LONGEST = 200;
 export function nameIn(text: string, locale: string): { readonly title: string; readonly text: string } | null {
   const lines = text.split("\n");
   const plain = lines.map((line) => markdownText(line).trim());
-  const letters = lettersOf(locale);
-  const isOurs = (line: string) => (line.match(letters)?.length ?? 0) * 2 > (line.match(/\p{L}/gu)?.length ?? 0);
+  const isOurs = lettersOf(locale);
   const ours = plain.findIndex((line) => line !== "" && isOurs(line));
   const at = ours === -1 ? plain.findIndex(Boolean) : ours;
   if (at === -1) return null;

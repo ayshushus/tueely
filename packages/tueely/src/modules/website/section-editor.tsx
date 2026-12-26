@@ -67,6 +67,7 @@ const ICONS: Readonly<Record<SectionKind, IconComponent>> = {
   faq: IconMessageHelp,
   form: IconClipboardPen,
   channels: IconBroadcast,
+  live: IconVideo,
   giving: IconHandHeart,
   sharing: IconMegaphone,
   newsletter: IconMail,
@@ -95,13 +96,15 @@ const PARTS: Readonly<Partial<Record<SectionKind, readonly ("text" | "photo" | "
   faq: ["from", "count"],
   form: ["from", "text"],
   channels: ["from", "text", "count"],
+  live: ["from", "text", "count"],
   giving: ["from", "text", "links"],
   sharing: ["from", "text", "count"],
   newsletter: ["text"],
 };
 
-/** Fields to fill in can't be read on a strong colour. */
-const tonesFor = (kind: SectionKind): readonly SectionTone[] => (kind === "form" || kind === "featured" ? ["plain", "muted", "soft"] : SECTION_TONES);
+/** Fields to fill in can't be read on a strong colour, and what's live is painted with the brand's own. */
+const tonesFor = (kind: SectionKind): readonly SectionTone[] =>
+  kind === "form" || kind === "featured" ? ["plain", "muted", "soft"] : kind === "live" ? SECTION_TONES.filter((tone) => tone !== "brand") : SECTION_TONES;
 
 export interface EditedSection extends PageSection {
   /** One every such page has, which can only be switched off. Its name when it has no heading. */
@@ -316,10 +319,10 @@ function Panel({ page, section, sources, linkList, onChange, onCopy, onRemove }:
           kind === "form" && choices.length === 0 ? (
             <p className="text-[0.9375rem]">{w["website.sections.noForms"]}</p>
           ) : choices.length > 0 ? (
-            <Field label={w[`website.sections.from.${kind as "services" | "timetable" | "blog" | "people" | "faq" | "form" | "channels" | "giving" | "sharing"}`]}>
+            <Field label={w[`website.sections.from.${kind as "services" | "timetable" | "blog" | "people" | "faq" | "form" | "channels" | "live" | "giving" | "sharing"}`]}>
               {(ids) => (
                 <Select {...ids} value={section.from} onChange={(event) => onChange({ from: event.target.value })} className="max-w-md">
-                  {kind === "form" ? null : <option value="">{w[`website.sections.all.${kind as "services" | "timetable" | "blog" | "people" | "faq" | "channels" | "giving" | "sharing"}`]}</option>}
+                  {kind === "form" ? null : <option value="">{w[`website.sections.all.${kind as "services" | "timetable" | "blog" | "people" | "faq" | "channels" | "live" | "giving" | "sharing"}`]}</option>}
                   {choices.map((choice) => (
                     <option key={choice.value} value={choice.value}>
                       {choice.label}

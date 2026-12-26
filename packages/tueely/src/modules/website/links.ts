@@ -9,7 +9,7 @@ import { menuPages } from "./server.js";
 /** Every link the menus can have, in the config's order: the features', what they have in the database, then the owner's pages. */
 export async function allLinks(context: Readonly<RouterContextProvider>): Promise<NavLink[]> {
   const { site, db } = getTueely(context);
-  const [written, own] = await Promise.all([site.has("website") ? menuPages(db) : null, Promise.all(site.modules.map((mod) => mod.menuLinks?.(db, site.href) ?? []))]);
+  const [written, own] = await Promise.all([site.has("website") ? menuPages(db) : null, Promise.all(site.modules.map((mod) => mod.menuLinks?.(db, site.href, site.t) ?? []))]);
   if (!written) return [...site.nav, ...own.flat()];
   const { pages, hasFaqs } = written;
   const faq = site.href("website.faq");

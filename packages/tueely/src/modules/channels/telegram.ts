@@ -17,6 +17,9 @@
  * a word. So one that comes without a name takes what was written right
  * before it. That's why posts have to arrive one at a time, in their order.
  *
+ * When something is live every week is read from the channel too, from the
+ * post that says so: see times.ts.
+ *
  * Telegram has three limits. A bot is told nothing from before it joined, so
  * older posts are forwarded to it. It only gets files of up to 20 MB, so a
  * bigger one is shown with a link to its post. And it isn't told when a post
@@ -31,6 +34,7 @@ import { addFile, addPage, addPost, getPage, getPost, getSource, titleFromFile, 
 import { nameIn } from "./series.js";
 import { mapAddress, readRich, type RichBlock } from "./telegram-rich.js";
 import { hashtags, markdownPlain, telegramMarkdown, withoutTagLines, type TextEntity } from "./telegram-text.js";
+import { followProgram } from "./times.js";
 
 const API = "https://api.telegram.org";
 /** The biggest file Telegram gives a bot. */
@@ -41,8 +45,9 @@ const UPDATES = ["message", "edited_message", "channel_post", "edited_channel_po
 const FOUND = 30;
 /** A recording without a word is what was written about at most this long before it. */
 const RIGHT_BEFORE = 15 * 60_000;
-/** How many days what was said in words is remembered. */
+/** What was said in words is remembered for a week, and the last of it for longer: it can say that there's a break until spring. */
 const REMEMBERED = 7;
+const LAST_SAID = 30;
 
 /** The bot's token, or null when there isn't one that looks right. */
 export function telegramToken({ env }: Pick<TueelyServerContext, "env">): string | null {
@@ -201,6 +206,9 @@ export interface TelegramMessage extends Content {
   readonly checklist?: { readonly title?: string; readonly tasks?: readonly { readonly text?: string }[] };
   readonly location?: { readonly latitude: number; readonly longitude: number };
   readonly venue?: { readonly title?: string; readonly address?: string; readonly location?: { readonly latitude: number; readonly longitude: number } };
+  /** Something that was put at the top of the chat. */
+  readonly pinned_message?: TelegramMessage;
+  readonly edit_date?: number;
   readonly video_chat_scheduled?: { readonly start_date?: number };
   readonly video_chat_started?: object;
   readonly video_chat_ended?: object;
@@ -390,7 +398,7 @@ export async function receive(tueely: TueelyServerContext, update: TelegramUpdat
   const { db } = tueely;
   const token = telegramToken(tueely);
   if (!token) return;
-  if (update.my_chat_member) return noteMembership(db, update.my_chat_member);
+  if (update.my_chat_member) return noteMembership(tueely, token, update.my_chat_member);
   const isEdit = update.edited_channel_post !== undefined || update.edited_message !== undefined;
   const message = update.channel_post ?? update.message ?? update.edited_channel_post ?? update.edited_message;
   if (!message?.chat) return;
@@ -406,9 +414,10 @@ export async function receive(tueely: TueelyServerContext, update: TelegramUpdat
     await db.prepare("UPDATE channels_sources SET title = ?, username = ?, is_there = 1 WHERE id = ?").bind(nameOf(message.chat), message.chat.username ?? null, source.id).run();
   if (await noteLive(db, source.id, message)) return;
   if (!source.pageId || !(await isForSite(token, message))) return;
+  if (message.pinned_message) return readPinned(tueely, source, message.pinned_message, message.date);
   // A channel's post in the group that goes with it is the channel's: the same one, whichever way it comes.
   const origin = message.is_automatic_forward ? originOf(message) : null;
-  if (isEdit) await changePost(tueely, origin ?? { chat: message.chat, id: message.message_id }, message);
+  if (isEdit) await changePost(tueely, source, origin ?? { chat: message.chat, id: message.message_id }, message);
   else await takePost(tueely, source, origin ?? { chat: message.chat, id: message.message_id }, message);
 }
 
@@ -422,10 +431,18 @@ function originOf({ forward_origin: from }: TelegramMessage): Origin | null {
 }
 
 /** The bot was added somewhere, or taken out. */
-async function noteMembership(db: Database, { chat, new_chat_member: now }: NonNullable<TelegramUpdate["my_chat_member"]>): Promise<void> {
+async function noteMembership(tueely: TueelyServerContext, token: string, { chat, new_chat_member: now }: NonNullable<TelegramUpdate["my_chat_member"]>): Promise<void> {
+  const { db } = tueely;
   if (chat.type === "private") return;
   const isIn = ["administrator", "member", "restricted"].includes(now?.status ?? "");
-  if (isIn) return noteFound(db, chat);
+  if (isIn) {
+    await noteFound(db, chat);
+    // One that had its place on the site already.
+    const source = await getSource(db, idOf(chat));
+    const about = source?.pageId ? await aboutChat(token, chat.id) : null;
+    if (source && about?.pinned_message) await readPinned(tueely, source, about.pinned_message, about.pinned_message.date);
+    return;
+  }
   await db.batch([
     db.prepare("DELETE FROM channels_sources WHERE id = ? AND page_id IS NULL").bind(idOf(chat)),
     db.prepare("UPDATE channels_sources SET is_there = 0, live_at = NULL, live_since = NULL WHERE id = ?").bind(idOf(chat)),
@@ -445,9 +462,24 @@ async function noteFound(db: Database, chat: Chat): Promise<void> {
   ]);
 }
 
+interface ChatInfo {
+  readonly description?: string;
+  readonly photo?: { readonly big_file_id?: string };
+  readonly pinned_message?: TelegramMessage;
+}
+
+/** What a chat says about itself. */
+const aboutChat = (token: string, chat: number) => ask<ChatInfo>(token, "getChat", { chat_id: chat }).catch(() => null);
+
+/** What's at the top of a channel can be the program of its week. */
+async function readPinned({ db, site }: TueelyServerContext, source: Pick<ChannelSource, "pageId" | "showsAtOnce">, message: TelegramMessage, since: number): Promise<void> {
+  const said = readMessage(message, site.site.locale);
+  if (said && source.pageId) await followProgram(db, site.site, source.pageId, { key: `${idOf(message.chat)}:${message.message_id}`, at: moment(since), text: noteText(said) }, { pinned: true, isHeld: !source.showsAtOnce });
+}
+
 /** Whether a message is about a live session, which is kept with where it is. */
 async function noteLive(db: Database, id: string, message: TelegramMessage): Promise<boolean> {
-  const set = (at: string | null, since: string | null) => db.prepare("UPDATE channels_sources SET live_at = ?, live_since = ? WHERE id = ?").bind(at, since, id).run();
+  const set = (at: string | null, since: string | null) => db.prepare("UPDATE channels_sources SET live_at = ?1, live_since = ?2, live_last = COALESCE(?2, live_last) WHERE id = ?3").bind(at, since, id).run();
   if (message.video_chat_scheduled?.start_date) await set(moment(message.video_chat_scheduled.start_date), null);
   else if (message.video_chat_started) await set(null, moment(message.date));
   else if (message.video_chat_ended) await set(null, null);
@@ -462,11 +494,16 @@ const kindOf = ({ files, link }: Said): PostKind => files[0]?.kind ?? (link && r
 const noteText = ({ title, text }: Said) => [title ? `**${markdownPlain(title)}**` : "", text].filter(Boolean).join("\n\n");
 const tagText = (tags: readonly string[]) => (tags.length > 0 ? `|${tags.join("|")}|` : "");
 
-/** Remembers it for a while, whether or not the page takes notes: it can be the name of the recording that comes next, or say that tonight's class is off. */
+/** Remembers it, whether or not the page takes notes: it can be the name of the recording that comes next, or say that tonight's class is off. */
 async function rememberNote(db: Database, key: string, chat: string, postedAt: string, said: Said): Promise<void> {
   await db.batch([
     db.prepare("INSERT INTO channels_notes (id, chat_id, text, tags, posted_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING").bind(key, chat, noteText(said), tagText(said.tags), postedAt),
-    db.prepare(`DELETE FROM channels_notes WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${REMEMBERED} days')`),
+    db
+      .prepare(
+        `DELETE FROM channels_notes WHERE chat_id = ?1 AND created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${REMEMBERED} days')
+           AND id NOT IN (SELECT id FROM channels_notes WHERE chat_id = ?1 ORDER BY posted_at DESC LIMIT ${LAST_SAID})`,
+      )
+      .bind(chat),
   ]);
 }
 
@@ -496,6 +533,7 @@ async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelS
   const key = `${idOf(from.chat)}:${from.id}`;
   const postedAt = moment(message.forward_origin?.date && (message.chat.type === "private" || message.is_automatic_forward) ? message.forward_origin.date : message.date);
   if (kind === "text") await rememberNote(db, key, idOf(from.chat), postedAt, said);
+  if (kind !== "sound") await followProgram(db, site.site, source.pageId, { key, at: postedAt, text: noteText(said) }, { isHeld: !source.showsAtOnce });
   if (!source.takes.includes(kind) && !(said.link && source.takes.includes("text"))) return "kept back";
   const isHere = await db.prepare("SELECT 1 AS found FROM channels_posts WHERE source = ?1 UNION ALL SELECT 1 FROM channels_files WHERE source = ?1").bind(key).first();
   if (isHere) {
@@ -583,10 +621,11 @@ const setFile = (db: Database, key: string, file: NewFile, when = "") =>
     .run();
 
 /** A post was changed there. Words someone has changed here stay as they are. One that isn't here isn't added: it may have been deleted. */
-async function changePost({ db, site }: TueelyServerContext, from: Origin, message: TelegramMessage): Promise<void> {
+async function changePost({ db, site }: TueelyServerContext, source: Pick<ChannelSource, "pageId" | "showsAtOnce">, from: Origin, message: TelegramMessage): Promise<void> {
   const said = readMessage(message, site.site.locale);
   if (!said) return;
   const key = `${idOf(from.chat)}:${from.id}`;
+  if (source.pageId && kindOf(said) !== "sound") await followProgram(db, site.site, source.pageId, { key, at: moment(message.edit_date ?? message.date), text: noteText(said) }, { isHeld: !source.showsAtOnce });
   if (kindOf(said) === "text") await db.prepare("UPDATE channels_notes SET text = ?, tags = ? WHERE id = ?").bind(noteText(said), tagText(said.tags), key).run();
   const post = await db
     .prepare("SELECT id, page_id, kind, source FROM channels_posts WHERE source = ?1 OR id = (SELECT post_id FROM channels_files WHERE source = ?1)")
@@ -659,17 +698,16 @@ export async function putOnSite(tueely: TueelyServerContext, id: string, pageId:
   const { db } = tueely;
   const source = await getSource(db, id);
   if (!source) return null;
+  const token = telegramToken(tueely);
+  const chat = token ? await aboutChat(token, Number(id.slice("telegram:".length))) : null;
   let to = pageId;
   if (!to) {
-    const token = telegramToken(tueely);
-    const chat = token
-      ? await ask<{ description?: string; photo?: { big_file_id?: string } }>(token, "getChat", { chat_id: Number(id.slice("telegram:".length)) }).catch(() => null)
-      : null;
     const picture = token && chat?.photo?.big_file_id ? await copyPicture(tueely, token, chat.photo.big_file_id).catch(() => null) : null;
     to = await addPage(db, source.title, { text: chat?.description ?? "", imageUrl: picture });
   }
   if (!to) return null;
   await db.prepare("UPDATE channels_sources SET page_id = ? WHERE id = ?").bind(to, id).run();
+  if (chat?.pinned_message) await readPinned(tueely, { ...source, pageId: to }, chat.pinned_message, chat.pinned_message.date);
   return to;
 }
 
@@ -686,7 +724,7 @@ export async function dropSource(tueely: TueelyServerContext, id: string): Promi
   const token = telegramToken(tueely);
   const chat = Number(/^telegram:(-\d+)$/.exec(id)?.[1] ?? 0);
   if (token && chat) await ask(token, "leaveChat", { chat_id: chat }).catch(() => {});
-  await tueely.db.prepare("DELETE FROM channels_sources WHERE id = ?").bind(id).run();
+  await tueely.db.batch([tueely.db.prepare("DELETE FROM channels_sources WHERE id = ?").bind(id), tueely.db.prepare("DELETE FROM channels_notes WHERE chat_id = ?").bind(id)]);
 }
 
 /** Stops bringing in posts. A chat on Telegram is found again if the bot is still in it, so it can be put back. */

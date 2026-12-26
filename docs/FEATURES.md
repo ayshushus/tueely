@@ -203,9 +203,9 @@ A contact form asks for a name and a message. This is for everything longer: reg
 
 ### channels
 
-A place that posts on Telegram or YouTube has it all on its own site without doing anything twice: every photo, video, recording, file and note, and the live sessions. Each channel gets a page where people can read, watch, listen and search, by topic or by kind. Lessons of the same class are put together in a playlist, by what they're called. A recording keeps playing while they look around, and the next time it carries on where they stopped. Posts on Instagram, Facebook, TikTok, X and LinkedIn, and files on Google Drive, are added by their address. [CHANNELS.md](CHANNELS.md) has how to connect one, and what comes from where.
+A place that posts on Telegram or YouTube has it all on its own site without doing anything twice: every photo, video, recording, file and note, and the live sessions. Each channel gets a page where people can read, watch, listen and search, by topic or by kind. Lessons of the same class are put together in a playlist, by what they're called. A recording keeps playing while they look around, and the next time it carries on where they stopped. When someone is live every week, a page says when and where to join, from the program they post. Posts on Instagram, Facebook, TikTok, X and LinkedIn, and files on Google Drive, are added by their address. [CHANNELS.md](CHANNELS.md) has how to connect one, and what comes from where.
 
-- **Pages:** `/channels`, `/channels/<channel>`, `/channels/<channel>/<post>`, and a podcast feed at `/channels/<channel>/feed.xml`. A school's are at `/classes`, and a restaurant's at `/kitchen`.
+- **Pages:** `/channels`, `/channels/<channel>`, `/channels/<channel>/<post>`, a podcast feed at `/channels/<channel>/feed.xml`, and [`/live`](CHANNELS.md#when-its-live) once there's something on it. A school's are at `/classes`, and a restaurant's at `/kitchen`.
 - **Needs:** for Telegram, a bot of the site's own, which is free. No storage: what's on Telegram and YouTube stays there.
 - **Tables:** `channels_pages`, `channels_sources`, `channels_posts`, `channels_files`, `channels_listed`, `channels_notes`, `channels_times`.
 

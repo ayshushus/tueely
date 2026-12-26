@@ -6,8 +6,9 @@ import { slugify } from "../core/index.js";
 import type { SampleClock } from "./clock.js";
 import type { SampleRow, SampleTable } from "./sql.js";
 
-/** The channel the notes come from. It's private and made up, so nothing here links to it. */
+/** The channel the notes come from. It's private and made up, so nothing here links to it: the button to join goes to Telegram's own front page. */
 const KITCHEN = "telegram:-1000000000001";
+const JOIN = "https://t.me/";
 
 interface Note {
   readonly at: string;
@@ -136,6 +137,7 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
           text: "What's coming out, what the market had, and answers to things people ask at the counter. We write it on Telegram as it happens, and it's here a second later.",
           image_url: "/photos/fire.webp",
           image_alt: "A wood fire burning inside the brick oven",
+          join_url: JOIN,
           sort: "newest",
           position: 1,
         },
@@ -151,6 +153,15 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
       ],
     },
     { table: "channels_sources", rows: [{ id: KITCHEN, page_id: "oven-notes", kind: "channel", title: "Sunday Oven, the kitchen", last_at: clock.minutes(-95), created_at: on(60, "10:00") }] },
+    // Every week, on days of their own: from Monday, 0.
+    {
+      table: "channels_times",
+      rows: [
+        { page_id: "oven-notes", weekday: 2, starts_at: "19:30", title: "Ask the baker", text: "Bring the loaf that went wrong, and we'll work out why." },
+        { page_id: "oven-notes", weekday: 5, starts_at: "10:00", title: "The market, before it's gone", text: "What's good this week, and what we'd do with it." },
+        { page_id: "oven-notes", weekday: 6, starts_at: "16:00", title: "Cook along", text: "One dish, start to finish. What you need is in the notes the day before." },
+      ],
+    },
     { table: "channels_posts", rows: posts },
     { table: "channels_files", rows: files },
     { table: "channels_listed", rows: playlists.flatMap((list) => tones.filter(([, title]) => title.startsWith(list.title)).map(([name], index) => ({ list_id: list.id, post_id: `tone-${name}`, position: index + 1 }))) },

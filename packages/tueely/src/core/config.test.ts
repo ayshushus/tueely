@@ -315,6 +315,13 @@ describe("resolveSite: admin", () => {
     expect(site.sitemapPaths).toEqual(["/"]);
   });
 
+  it("leaves a page to its module when that isn't always worth finding", () => {
+    const club = defineModule({ name: "club", package: "x", routes: [{ id: "club.index", path: "club", file: "a.js" }, { id: "club.tonight", path: "tonight", file: "b.js", listed: false }] });
+    const site = resolveSite({ site: { name: "T" }, modules: [club] });
+    expect(site.sitemapPaths).toEqual(["/", "/club"]);
+    expect(site.href("club.tonight")).toBe("/tonight");
+  });
+
   it("checks the sign-in methods and the access code's role", () => {
     expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { signIn: [] } })).toThrow("at least one way");
     expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { signIn: ["password" as never] } })).toThrow('not "password"');

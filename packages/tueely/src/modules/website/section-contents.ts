@@ -9,7 +9,7 @@ import type { RouterContextProvider } from "react-router";
 import type { NavLink } from "../../core/index.js";
 import { getTueely, type StaffMember } from "../../server/index.js";
 import { listPosts, postView } from "../blog/server.js";
-import { getPage as getChannelPage, listPages as listChannelPages, pageView } from "../channels/server.js";
+import { getPage as getChannelPage, listPages as listChannelPages, listTimes, pageView } from "../channels/server.js";
 import { listFeaturedItems } from "../catalog/server.js";
 import { eventCard, listEvents } from "../events/server.js";
 import { getForm } from "../forms/server.js";
@@ -140,6 +140,16 @@ export async function sectionContents(context: Context, staff: StaffMember, sect
         from ? "" : site.t("website.contents.newest"),
         everything("channels.admin", "channels.title"),
         pages.map((page) => ({ id: page.id, name: page.title, detail: pageView(site, page).size, photo: page.imageUrl, href: site.href("channels.adminPage", { id: page.id }) })),
+      );
+    }
+    case "live": {
+      if (!may("channels.edit")) return null;
+      const [pages, times] = await Promise.all([listChannelPages(db, { look: "posts" }), listTimes(db)]);
+      return entries(
+        site.t("website.contents.live"),
+        everything("channels.admin", "channels.title"),
+        // Without any times yet, they're written on one of these.
+        pages.filter((page) => (from ? page.id === from : times.size === 0 || times.has(page.id))).map((page) => ({ id: page.id, name: page.title, detail: pageView(site, page).size, photo: page.imageUrl, href: site.href("channels.adminPage", { id: page.id }) })),
       );
     }
     case "giving": {

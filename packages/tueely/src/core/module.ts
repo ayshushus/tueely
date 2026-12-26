@@ -6,7 +6,7 @@ import type { IconName } from "./icon-names.js";
 import type { ModuleMail } from "./mail.js";
 import type { PermissionDefinition } from "./permissions.js";
 import type { SettingInput } from "./settings.js";
-import type { Vocabulary } from "./vocabulary.js";
+import type { Translate, Vocabulary } from "./vocabulary.js";
 
 export interface SettingDefinition<T = unknown> {
   /** The default value for the setting. */
@@ -50,6 +50,8 @@ export interface ModuleRoute {
    * serves photos or a feed does.
    */
   readonly private?: boolean;
+  /** `false` for a page that's only worth finding while there's something on it. Then the module's own `sitemapPaths` lists it. */
+  readonly listed?: boolean;
 }
 
 /** A page from the database: "/menu/tea", "Tea". */
@@ -197,9 +199,11 @@ export interface ModuleDefinition<Options = unknown> {
   readonly sitemapPaths?: (db: Database, href: (routeId: string, params?: Readonly<Record<string, string>>) => string) => Promise<readonly (string | ListedPage)[]>;
   /**
    * Links to pages from the database, for the site's menus, such as a form's
-   * own page. Runs for every public page, so keep it to one quick query.
+   * own page, or one that's only there when there's something on it. `t` is
+   * for the site's words. Runs for every public page, so keep it to one quick
+   * query.
    */
-  readonly menuLinks?: (db: Database, href: (routeId: string, params?: Readonly<Record<string, string>>) => string) => Promise<readonly NavLink[]>;
+  readonly menuLinks?: (db: Database, href: (routeId: string, params?: Readonly<Record<string, string>>) => string, t: Translate) => Promise<readonly NavLink[]>;
   /** What it shows on the admin's home page. Load server code with import() inside, so the config stays light. */
   readonly dashboard?: readonly DashboardSource[];
   /** What to do first with this module, for the checklist on the admin's home page. */

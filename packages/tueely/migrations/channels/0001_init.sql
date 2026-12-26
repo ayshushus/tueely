@@ -31,6 +31,16 @@ CREATE TABLE IF NOT EXISTS channels_pages (
   names         TEXT NOT NULL DEFAULT '',
   -- What its recordings are lessons of, when most are, so they can be called "Lesson 3" in it. See series.ts.
   series        TEXT NOT NULL DEFAULT '',
+  -- The post its weekly times were read from, when that was posted and what it says. See program.ts.
+  program       TEXT,
+  program_at    TEXT,
+  program_text  TEXT NOT NULL DEFAULT '',
+  -- 0 once somebody wrote the times here: then what's posted leaves them alone.
+  reads_program INTEGER NOT NULL DEFAULT 1,
+  -- After a break: nothing is on before this day, "2027-01-05".
+  times_from    TEXT,
+  -- Whether what was said last about the times is shown with them.
+  shows_news    INTEGER NOT NULL DEFAULT 1,
   position      INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -53,13 +63,10 @@ CREATE TABLE IF NOT EXISTS channels_sources (
   shows_at_once INTEGER NOT NULL DEFAULT 1,
   -- The kinds of posts it brings in.
   takes         TEXT NOT NULL DEFAULT 'text,photo,video,sound,file',
-  -- When its next live session starts, and since when one is going on.
+  -- When its next live session starts, since when one is going on, and when the last one began.
   live_at       TEXT,
   live_since    TEXT,
-  -- The post on it that the weekly times were read from. NULL without one, and once somebody changed them here.
-  pinned        TEXT,
-  -- Whether its newest note is shown with the weekly times, for as long as it's news.
-  shows_notes   INTEGER NOT NULL DEFAULT 1,
+  live_last     TEXT,
   -- 0 when the site was taken out of it, or it's gone: nothing comes in any more.
   is_there      INTEGER NOT NULL DEFAULT 1,
   -- When the last post came in, and when the site last looked for one.
@@ -139,7 +146,7 @@ CREATE TABLE IF NOT EXISTS channels_listed (
 );
 CREATE INDEX IF NOT EXISTS channels_listed_post ON channels_listed (post_id);
 
--- What was said in words on a channel in the last days, whether or not its page takes notes.
+-- What was said last in words on a channel, whether or not its page takes notes.
 -- One right before a recording is that recording's name. Any other may say that tonight's class is off.
 CREATE TABLE IF NOT EXISTS channels_notes (
   -- The message: "telegram:-1001234567890:42".
@@ -151,27 +158,21 @@ CREATE TABLE IF NOT EXISTS channels_notes (
   posted_at     TEXT NOT NULL,
   -- How many recordings it's the name of.
   used          INTEGER NOT NULL DEFAULT 0,
-  -- Somebody took it off the page with the weekly times.
+  -- Somebody took it off the page with what's live.
   is_hidden     INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS channels_notes_chat ON channels_notes (chat_id, posted_at);
 
--- What's live every week, and when.
+-- What's live on a channel every week, and when.
 CREATE TABLE IF NOT EXISTS channels_times (
-  id            TEXT PRIMARY KEY,
-  -- The channel it's on, where people join. NULL for one that's only somewhere else, such as in a meeting.
-  page_id       TEXT REFERENCES channels_pages (id) ON DELETE CASCADE,
-  -- The channel or group whose pinned post says so. NULL for one that was added here.
-  source_id     TEXT REFERENCES channels_sources (id) ON DELETE SET NULL ON UPDATE CASCADE,
+  page_id       TEXT NOT NULL REFERENCES channels_pages (id) ON DELETE CASCADE,
   -- 0 is Monday and 6 is Sunday.
   weekday       INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
   -- "20:30", where the business is.
   starts_at     TEXT NOT NULL,
   title         TEXT NOT NULL,
+  -- Who it's by, and what else there is to say about it.
   text          TEXT NOT NULL DEFAULT '',
-  -- Where people join it, when that isn't the channel.
-  join_url      TEXT,
-  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  PRIMARY KEY (page_id, weekday, starts_at, title)
 );
-CREATE INDEX IF NOT EXISTS channels_times_week ON channels_times (weekday, starts_at);
