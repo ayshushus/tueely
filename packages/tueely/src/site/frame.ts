@@ -70,6 +70,8 @@ export async function getFrameData(context: Readonly<RouterContextProvider>, req
     cart,
     /** The words of the player for recordings, or null when the site has none. */
     player: site.hasRoute("channels.index") ? wordsFor(site.t, PLAYER_WORDS) : null,
+    /** For the button that takes staff from a page to its editor. null on a site without the admin. See staff-button.tsx. */
+    edit: site.admin ? { address: site.href("core.editor"), label: site.t("core.page.edit") } : null,
     /** The button in the corner, or null when the owner has it off. */
     help: help && { ...help, words: wordsFor(site.t, HELP_WORDS) },
     /** The form to join the newsletter, or null. */

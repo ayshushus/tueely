@@ -151,6 +151,8 @@ From the rest of the site, each for the feature it comes from:
 | Newsletter, Stamp card | A box to join each |
 | Hours and contact | Where the place is, when it's open and how to reach it |
 
+Under each of these the editor lists what's in it, to change from there: [from a page to its editor](ADMIN.md#from-a-page-to-its-editor).
+
 Each can have a heading of its own and one of five backgrounds: plain, quiet, a tint, the brand colour or dark. Buttons, choices and the quiet words change with it, so everything can be read on all five. When two people open the same page to change it, the second one is told who has it: see [the admin](ADMIN.md#one-person-at-a-time).
 
 ### When texts and photos don't match

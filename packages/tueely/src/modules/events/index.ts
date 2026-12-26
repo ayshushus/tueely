@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 
 const page = (file: string) => `dist/modules/events/routes/${file}.js`;
 
@@ -35,6 +35,10 @@ export function events() {
       { key: "events.received", to: "business", label: "events.mail.received", subject: "events.mail.receivedSubject", button: "events.mail.open" },
       { key: "events.reply", to: "visitor", label: "events.mail.received", subject: "events.mail.replySubject", text: "events.mail.replyText", button: "events.mail.see" },
     ],
+    editors: {
+      "events.index": { route: "events.admin", permission: "events.edit" },
+      "events.event": { route: "events.adminEvent", permission: "events.edit", find: editorId("events_events", "event") },
+    },
     migrations: "migrations/events",
     vocabulary: EVENTS_VOCABULARY,
     sitemapPaths: async (db, href) => {

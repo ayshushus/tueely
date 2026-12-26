@@ -44,6 +44,7 @@ export function __CAMEL__(options: __PASCAL__Options = {}) {
     // ],
     // nav: [{ route: "__NAME__.index", label: "__NAME__.title" }],
     // adminNav: [{ route: "__NAME__.admin", label: "__NAME__.title", permission: "__NAME__.manage", group: "website", icon: "star" }],
+    // editors: { "__NAME__.index": { route: "__NAME__.admin", permission: "__NAME__.manage" } },
     // dashboard: [{ permission: "__NAME__.manage", load: async (context) => (await import("./dashboard.js")).__CAMEL__Dashboard(context) }],
     // setup: [{ label: "__NAME__.setup", route: "__NAME__.admin", permission: "__NAME__.manage", done: async ({ db }) => … }],
     // sitemapPaths: async (db, href) => [{ path: href("__NAME__.item", { item: "…" }), title: "…" }],

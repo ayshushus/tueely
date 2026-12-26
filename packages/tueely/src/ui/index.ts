@@ -62,3 +62,4 @@ export type { ShareButtonProps, ShareProps } from "./share.js";
 export { SiteLink } from "./site-link.js";
 export type { SiteLinkProps } from "./site-link.js";
 export { EmailText, keepNumbers } from "./unbroken.js";
+export { mayBeStaff, rememberStaff } from "./staff-mark.js";

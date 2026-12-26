@@ -30,6 +30,7 @@ export function gallery() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM gallery_photos LIMIT 1").first()) !== null,
       },
     ],
+    editors: { "gallery.index": { route: "gallery.admin", permission: "gallery.manage" } },
     migrations: "migrations/gallery",
     vocabulary: GALLERY_VOCABULARY,
   });

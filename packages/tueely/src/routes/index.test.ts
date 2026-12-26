@@ -55,7 +55,7 @@ describe("tueelyRoutes", () => {
       ["core.features", "features"],
       ["shop.admin", "shop"],
     ]);
-    expect(routes.filter((route) => !route.children).map((route) => route.path)).toEqual(["admin/sign-in", "admin/sign-out", "admin/auth/google", "admin/upload", "admin/upload/file", "admin/files/:file", "admin/editing", "admin/picture", "media/*", "till"]);
+    expect(routes.filter((route) => !route.children).map((route) => route.path)).toEqual(["admin/sign-in", "admin/sign-out", "admin/auth/google", "admin/upload", "admin/upload/file", "admin/files/:file", "admin/editing", "admin/editor", "admin/picture", "media/*", "till"]);
     expect(routes.find((route) => route.id === "core.page")?.children?.map((route) => route.path)).toEqual(["shop"]);
   });
 

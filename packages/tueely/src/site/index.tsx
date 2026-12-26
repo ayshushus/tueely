@@ -17,6 +17,7 @@ import { HelpButton } from "../modules/website/ui.js";
 import { Announcement, EmbedProvider, JsonLd, PageTopsContext, PhotoViewerProvider, SiteFooter, SiteHeader, useIsStaffPage, usePageFrame } from "../ui/index.js";
 import type { FrameData } from "./frame.js";
 import { PageMessage } from "./message.js";
+import { StaffButton } from "./staff-button.js";
 
 export type { FrameData } from "./frame.js";
 export { PageMessage } from "./message.js";
@@ -68,7 +69,7 @@ export function SiteFrame({ children }: { readonly children: ReactNode }) {
   const page = usePageFrame();
   const { pathname } = useLocation();
   if (!frame) return <>{children}</>;
-  const { site, nav, actions, contact, hours, links, small, cart, newsletter, player, help, tops, words, announcement } = frame;
+  const { site, nav, actions, contact, hours, links, small, cart, newsletter, player, edit, help, tops, words, announcement } = frame;
   const onBrand = page.header === "brand" || (page.header === "top" && tops === "painted");
   return (
     <div className="flex min-h-dvh flex-col">
@@ -112,6 +113,7 @@ export function SiteFrame({ children }: { readonly children: ReactNode }) {
       </SiteFooter>
       {cart ? <CartPanel cart={cart} /> : null}
       {player ? <AudioPlayer words={player} /> : null}
+      {edit ? <StaffButton edit={edit} /> : null}
       {help ? <HelpButton help={help} phone={contact?.phone ?? null} status={hours?.status ?? null} /> : null}
       <JsonLd data={frame.structuredData} />
     </div>

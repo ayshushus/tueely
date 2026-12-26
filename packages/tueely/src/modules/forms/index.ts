@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/forms/routes/${file}.js`;
@@ -51,6 +51,7 @@ export function forms() {
       { key: "forms.received", to: "business", label: "forms.mail.received", subject: "forms.mail.receivedSubject", button: "forms.mail.open" },
       { key: "forms.reply", to: "visitor", label: "forms.mail.received", subject: "forms.mail.replySubject", text: "forms.mail.replyText" },
     ],
+    editors: { "forms.form": { route: "forms.adminForm", permission: "forms.edit", find: editorId("forms_forms", "form") } },
     migrations: "migrations/forms",
     vocabulary: FORMS_VOCABULARY,
     sitemapPaths: async (db, href) => {

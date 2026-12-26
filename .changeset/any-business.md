@@ -27,6 +27,7 @@ For any business, not only a restaurant. A school, a charity, a studio or a shop
 **New for the whole site:**
 
 - **Pictures of posts.** A post, an event, a program, an open job, a dish or a form can be saved as a picture, for a story, a chat or the shop's window: its words and photo in the site's typefaces and colours, with the name and an address at the foot. The owner sets how they look, and whether visitors get the button too. The browser draws them, so it costs the site nothing. See the new `docs/PICTURES.md`.
+- **Signing in from a link on the site** goes to the admin, and no longer to an address with `.data` on the end, where nothing is. The same address was in what a phone's Share button sends, and in the figures for the home page.
 - **Short addresses.** `example.com/winter` for a page whose own is too long to type from a poster, with how often each was used, and a code to scan.
 - **Links that show what they lead to.** An address on a line of its own, in a post or any other text, becomes the video, the post or the document. Nothing is loaded from the other site until someone asks for it.
 - **Email.** With `mail: { from: "noreply@example.com" }` in the config and Cloudflare's `send_email` binding, the site writes to its owner when a message, a booking, an order or a form comes in, and can answer the person who sent it, in the owner's words. The admin's new Email page says where it goes, what's on, and what was sent. Another mail service works too. See the new `docs/EMAIL.md`.
@@ -34,6 +35,7 @@ For any business, not only a restaurant. A school, a charity, a studio or a shop
 - **A colour for the sign.** `--color-sign` in a site's `theme.css` gives the board at the top of its pages a colour of its own, such as a pale one with a strong one for the buttons. Until then it's the brand colour.
 - **Not in Google yet.** A site that isn't ready, or a copy to show somebody, can ask search engines to leave it out: `settings: { "core.showInSearch": false }`, or a switch on the Settings page. The admin's first page keeps it on its list until it's switched on. Every site is shown until someone says otherwise.
 - **`school()`**, a fourth preset: programs come first, with days, prices and a form to register.
+- **Change what you see.** Staff have a button on every page of the site that goes to where it's changed. A page's editor has everything the page shows: people and questions open right there, and programs, posts, forms and the rest are one press away, with a way back. The list of pages has every page of the site in it, also those that come with the features. A module of a site's own says where its pages are changed with `editors`.
 - **One person at a time.** Whoever opens a page, a post or a form in the admin has it, and the next person sees who that is, can read it and can take over. Nobody's work is overwritten any more.
 - **Files besides photos:** PDFs, Word documents and recordings, up to 1 GB each with an R2 bucket and 1.5 MB without.
 

@@ -67,6 +67,7 @@ export function bookings() {
       { key: "bookings.confirmed", to: "visitor", label: "bookings.mail.confirmed", subject: "bookings.mail.confirmedSubject", text: "bookings.mail.confirmedText" },
       { key: "bookings.declined", to: "visitor", label: "bookings.mail.declined", subject: "bookings.mail.declinedSubject", text: "bookings.mail.declinedText" },
     ],
+    editors: { "bookings.index": { route: "core.settings", permission: "core.settings" } },
     migrations: "migrations/bookings",
     vocabulary: BOOKINGS_VOCABULARY,
   });

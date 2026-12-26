@@ -123,6 +123,21 @@ export interface AdminNavLink {
   readonly countPermission?: string;
 }
 
+/** Where one of a module's public pages is changed. */
+export interface PageEditor {
+  /** ID of an admin page: the module's own, or one of core's, such as "core.business". */
+  readonly route: string;
+  /** The permission it needs. The page checks it again. */
+  readonly permission: string;
+  /** For a page from the database: the `id` in its editor's address, from what's in its own. See editorId. */
+  readonly find?: (db: Database, params: Readonly<Record<string, string>>) => Promise<string | null>;
+}
+
+/** A PageEditor's `find`, for a table whose rows have a slug: editorId("events_events", "event") for /events/:event. */
+export function editorId(table: string, param: string): NonNullable<PageEditor["find"]> {
+  return async (db, params) => (await db.prepare(`SELECT id FROM ${table} WHERE slug = ?1 OR id = ?1`).bind(params[param] ?? "").first<{ id: string }>())?.id ?? null;
+}
+
 /** Something to do before the site is ready, for the checklist on the admin's home page. */
 export interface SetupStep {
   /** Wording key for what to do: "Add your first photos". */
@@ -166,6 +181,12 @@ export interface ModuleDefinition<Options = unknown> {
   readonly action?: ModuleAction;
   /** Links the module adds to the admin, when the site has one. */
   readonly adminNav?: readonly AdminNavLink[];
+  /**
+   * Where its public pages are changed, by their route's ID, so that staff
+   * can go from a page on the site to its editor, and the admin can list
+   * every page the site has. Leave out one with nothing of its own on it.
+   */
+  readonly editors?: Readonly<Record<string, PageEditor>>;
   /** Folder of numbered SQL migrations relative to module's package root. E.g. "migrations/catalog". */
   readonly migrations?: string;
   /**
@@ -244,6 +265,15 @@ export function defineModule<const Options>(definition: ModuleDefinition<Options
     if (step.route === "core.settings" && step.permission === "core.settings") continue;
     if (routes.get(step.route)?.area !== "admin" || !definition.permissions?.[step.permission]) {
       throw new Error(`The setup step "${step.label}" in module "${name}" needs one of the module's admin pages and permissions.`);
+    }
+  }
+  for (const [id, editor] of Object.entries(definition.editors ?? {})) {
+    if (!routes.has(id) || (routes.get(id)?.area ?? "site") !== "site") {
+      throw new Error(`Module "${name}" says where "${id}" is changed, which isn't one of its pages on the site.`);
+    }
+    const isCore = editor.route.startsWith("core.") && editor.permission.startsWith("core.");
+    if (!isCore && (routes.get(editor.route)?.area !== "admin" || !definition.permissions?.[editor.permission])) {
+      throw new Error(`The editor of "${id}" in module "${name}" needs one of the module's admin pages and permissions, or core's.`);
     }
   }
   for (const link of definition.adminNav ?? []) {

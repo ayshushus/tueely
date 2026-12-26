@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule, type ListedPage, type ModuleRoute } from "../../core/index.js";
+import { defineModule, editorId, type ListedPage, type ModuleRoute } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 import { countLowStock } from "./stock.js";
 
@@ -312,6 +312,15 @@ export function catalog(options: CatalogOptions = {}) {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM catalog_items LIMIT 1").first()) !== null,
       },
     ],
+    editors: {
+      "catalog.index": { route: "catalog.admin", permission: "catalog.edit" },
+      ...(options.pages
+        ? {
+            "catalog.category": { route: "catalog.adminCategory", permission: "catalog.edit", find: editorId("catalog_categories", "category") },
+            "catalog.item": { route: "catalog.adminItem", permission: "catalog.edit", find: editorId("catalog_items", "item") },
+          }
+        : {}),
+    },
     migrations: "migrations/catalog",
     ...(options.pages ? { sitemapPaths } : {}),
   });

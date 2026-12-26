@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 
 const page = (file: string) => `dist/modules/services/routes/${file}.js`;
 
@@ -59,6 +59,10 @@ export function services() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM services_items LIMIT 1").first()) !== null,
       },
     ],
+    editors: {
+      "services.index": { route: "services.admin", permission: "services.edit" },
+      "services.item": { route: "services.adminItem", permission: "services.edit", find: editorId("services_items", "service") },
+    },
     migrations: "migrations/services",
     vocabulary: SERVICES_VOCABULARY,
     sitemapPaths: async (db, href) => {

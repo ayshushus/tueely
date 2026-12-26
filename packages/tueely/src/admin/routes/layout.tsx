@@ -2,7 +2,7 @@
 // down the side, and the page. On a phone the side is behind a button.
 import { useEffect, useRef } from "react";
 import { Form, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, type LoaderFunctionArgs, type MetaFunction } from "react-router";
-import { IconButton, IconExternalLink, IconHome, IconMenu, IconSignOut, NamedIcon, Sheet, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
+import { IconButton, IconExternalLink, IconHome, IconMenu, IconSignOut, NamedIcon, rememberStaff, Sheet, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
 import type { Logo } from "../../core/index.js";
 import { adminFrame, type AdminFrameData } from "../data.js";
 import { Finder, FinderButton } from "../finder.js";
@@ -31,6 +31,8 @@ export default function AdminLayout() {
   useEffect(() => {
     menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
   }, [pathname]);
+  // The site has a button for whoever has been here: see site/staff-button.tsx.
+  useEffect(() => rememberStaff(true), []);
   const dark = "on-ink";
 
   return (

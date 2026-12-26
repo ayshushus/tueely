@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { Form, redirect, useActionData, useLoaderData, useSearchParams, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { ActionButton, ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EditingLock, fillWords, JsonField, MarkdownEditor, PhotoField, SaveBar, UnsavedGuard, useAdminWords, wordsUnder } from "../../../admin/index.js";
 import { editing, editingProblem, formChecked, formText, getTueely, logActivity, photoProblem, readImageField, requireStaff } from "../../../server/index.js";
-import { buttonClass, Field, IconExternalLink, Input, Switch, TextArea } from "../../../ui/index.js";
+import { Button, buttonClass, Field, IconExternalLink, IconPlus, Input, Switch, TextArea } from "../../../ui/index.js";
 import { WEBSITE_VOCABULARY } from "../index.js";
+import { ContentsList } from "../contents-list.js";
+import { sectionContents } from "../section-contents.js";
 import { SectionsEditor, type EditedSection } from "../section-editor.js";
 import { sectionSources } from "../section-sources.js";
 import { parseSections, readSections } from "../section.js";
@@ -14,7 +16,7 @@ import { deletePage, getPage, PAGE_PLACES, savePage, type PagePlace, type Websit
 const EMPTY: Omit<WebsitePage, "id" | "updatedAt"> = { slug: "", title: "", intro: "", body: "", imageUrl: null, imageAlt: "", place: "footer", showsPeople: false, sections: [], isPublished: true };
 
 export async function loader({ context, request, params }: LoaderFunctionArgs) {
-  await requireStaff(context, request, "website.edit");
+  const staff = await requireStaff(context, request, "website.edit");
   const { site, db } = getTueely(context);
   const isNew = params.id === "new";
   const found = isNew ? null : await getPage(db, params.id ?? "");
@@ -26,6 +28,8 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     lock: found ? editing("website.page", found.id, found.updatedAt) : null,
     address: page.isPublished && page.slug ? site.href("website.page", { page: page.slug }) : null,
     sources: await sectionSources(context),
+    /** The people under the text, when the page shows them. */
+    people: await sectionContents(context, staff, { kind: "people", from: "", count: 0 }),
     back: { href: site.href("website.adminPages"), label: site.t("website.admin.pages") },
     words: { delete: site.t("core.admin.delete"), ...wordsUnder(site.t, WEBSITE_VOCABULARY, "website.admin.see", "website.page.", "website.sections.heading", "website.sections.hint") },
   };
@@ -77,11 +81,14 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
 }
 
 export default function AdminPageEditor() {
-  const { page, id, lock, address, back, sources, words } = useLoaderData<typeof loader>();
+  const { page, id, lock, address, back, sources, people, words } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const word = useAdminWords();
   const [search] = useSearchParams();
   const [sections, setSections] = useState<EditedSection[]>([...page.sections]);
+  const [showsPeople, setShowsPeople] = useState(page.showsPeople);
+  // An empty box as high as the window would hide what the page does have.
+  const [hasText, setHasText] = useState(page.body !== "" || (page.sections.length === 0 && !page.showsPeople));
   // What's saved is tidied on the way: half a button goes. Start from that again.
   const kept = JSON.stringify(page.sections);
   useEffect(() => setSections(JSON.parse(kept) as EditedSection[]), [kept]);
@@ -115,12 +122,25 @@ export default function AdminPageEditor() {
                   <Field label={words["website.page.intro"]} hint={words["website.page.introHint"]}>
                     {(ids) => <TextArea {...ids} name="intro" defaultValue={page.intro} maxLength={300} rows={2} />}
                   </Field>
-                  <MarkdownEditor name="body" label={words["website.page.body"]} defaultValue={page.body} rows={page.sections.length > 0 && page.body.length < 400 ? 6 : 14} />
+                  {hasText ? (
+                    <MarkdownEditor name="body" label={words["website.page.body"]} defaultValue={page.body} rows={(page.sections.length > 0 || page.showsPeople) && page.body.length < 400 ? 6 : 14} />
+                  ) : (
+                    <Button type="button" tone="secondary" size="sm" className="w-fit" onClick={() => setHasText(true)}>
+                      <IconPlus className="size-4" />
+                      {words["website.page.addBody"]}
+                    </Button>
+                  )}
                 </div>
+              </AdminSection>
+              <AdminSection flush>
+                <div className={`px-5 py-4 sm:px-6 ${showsPeople ? "border-b border-border" : ""}`}>
+                  <Switch name="showsPeople" value="1" checked={showsPeople} onChange={(event) => setShowsPeople(event.target.checked)} label={words["website.page.showsPeople"]} {...(showsPeople ? { hint: words["website.page.showsPeopleHint"] } : {})} />
+                </div>
+                {showsPeople && people ? <ContentsList contents={people} sources={sources} from={{ title: page.title || words["website.page.add"] }} /> : null}
               </AdminSection>
               <AdminSection title={words["website.sections.heading"]} description={words["website.sections.hintPage"]} flush>
                 <JsonField name="sections" value={sections} />
-                <SectionsEditor sections={sections} onChange={setSections} sources={sources} />
+                <SectionsEditor page={page.title || words["website.page.add"]} sections={sections} onChange={setSections} sources={sources} />
               </AdminSection>
             </div>
             <div className="grid gap-6">
@@ -141,7 +161,6 @@ export default function AdminPageEditor() {
                   <Field label={words["website.page.slug"]} hint={words["website.page.slugHint"]} {...errorFor("slug")} {...errorFor("slugTaken")}>
                     {(ids) => <Input {...ids} name="slug" defaultValue={page.slug} maxLength={80} placeholder="about" />}
                   </Field>
-                  <Switch name="showsPeople" value="1" defaultChecked={page.showsPeople} label={words["website.page.showsPeople"]} />
                 </div>
               </AdminSection>
               <AdminSection>

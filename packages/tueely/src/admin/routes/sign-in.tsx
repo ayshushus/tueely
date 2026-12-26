@@ -1,7 +1,7 @@
 // Staff sign-in: with Google, the shared access code, or a PIN, whichever
 // the site turned on. Shown full screen, outside the site's own frame, with
 // the business's sign beside it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import {
   formChecked,
@@ -16,7 +16,7 @@ import {
   type SignInProblem,
 } from "../../server/index.js";
 import { readLook, siteLogo } from "../../core/index.js";
-import { Button, buttonClass, Checkbox, Field, IconArrowLeft, IconUndo2, Input, Notice, Sign, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
+import { Button, buttonClass, Checkbox, Field, IconArrowLeft, IconUndo2, Input, Notice, rememberStaff, Sign, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
 
 export const handle = STAFF_PAGE;
 
@@ -86,6 +86,8 @@ export default function SignIn() {
   const { siteName, logo, next, options, anyWay, googleHref, message, messageTone, words } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
+  // Whoever sees this page isn't signed in, or not any more.
+  useEffect(() => rememberStaff(false), []);
 
   return (
     <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-rows-1">

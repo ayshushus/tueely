@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule, type SettingDefinition } from "../../core/index.js";
+import { defineModule, editorId, type SettingDefinition } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/blog/routes/${file}.js`;
@@ -86,6 +86,11 @@ export function blog() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM blog_posts LIMIT 1").first()) !== null,
       },
     ],
+    editors: {
+      "blog.index": { route: "blog.admin", permission: "blog.write" },
+      "blog.topic": { route: "blog.adminTopics", permission: "blog.manage" },
+      "blog.post": { route: "blog.adminPost", permission: "blog.write", find: editorId("blog_posts", "post") },
+    },
     migrations: "migrations/blog",
     vocabulary: BLOG_VOCABULARY,
     sitemapPaths: async (db, href) => {

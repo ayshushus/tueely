@@ -66,8 +66,8 @@ export { dateFormat, listFormat, nameFormat, numberFormat } from "./formats.js";
 export { aloneLink, beginningOf, excerptOf, inlineText, markdownHtml, markdownText, parseMarkdown, readingMinutes, readPhotoLine, safeImage, safeLink, withoutLinks, writePhotoLine } from "./markdown.js";
 export type { Block, Inline, PhotoInText } from "./markdown.js";
 export { currencyDigits, minorToDecimal } from "./money.js";
-export { ADMIN_GROUPS, defineModule, tablePrefix } from "./module.js";
-export type { AdminGroup, AdminNavLink, ListedPage, ModuleAction, ModuleDefinition, ModuleNavLink, ModuleRoute, NavPlace, PageVisit, RouteArea, SettingDefinition, SetupStep } from "./module.js";
+export { ADMIN_GROUPS, defineModule, editorId, tablePrefix } from "./module.js";
+export type { AdminGroup, AdminNavLink, ListedPage, ModuleAction, ModuleDefinition, ModuleNavLink, ModuleRoute, NavPlace, PageEditor, PageVisit, RouteArea, SettingDefinition, SetupStep } from "./module.js";
 export {
   ADJUSTABLE_ROLES,
   canManageRole,

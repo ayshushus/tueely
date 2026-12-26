@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { SiteConfig, StaffRole } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 import { tueelyContext } from "../../server/context.js";
 import { renderPage, signedIn, testContext, testDatabase } from "../../testing/index.js";
@@ -13,10 +14,16 @@ import { giving } from "../giving/index.js";
 import { EMPTY_PLAN, savePlan, type GivingPlan } from "../giving/server.js";
 import { website } from "./index.js";
 import * as faqPage from "./routes/faq.js";
+import * as adminPage from "./routes/admin-page.js";
+import * as adminPages from "./routes/admin-pages.js";
 import * as page from "./routes/page.js";
+import * as peoplePage from "./routes/admin-people.js";
 import * as preview from "./routes/preview.js";
 import { emptySection, type PageSection, type SectionKind } from "./section.js";
-import { getPublishedPage, listFaqs, listPages, menuPages, moveEntry, saveFaq, savePage, savePerson, type PageInput } from "./server.js";
+import type { SectionContents } from "./section-contents.js";
+import { getPublishedPage, listFaqs, listPages, listPeople, menuPages, moveEntry, saveFaq, savePage, savePerson, type PageInput, type PageResult, type Person } from "./server.js";
+
+type PersonInput = Omit<Person, "id">;
 
 const config = { site: { name: "Demo Kitchen", timezone: "America/Toronto", url: "https://demo.example" }, modules: [website()] };
 let db: Database;
@@ -218,6 +225,45 @@ describe("a section about something else on the site", () => {
   });
 });
 
+describe("a page's editor", () => {
+  const open = async (role: StaffRole, id: string) => {
+    const { open: get } = await signedIn(config, db, { id: role, name: role, role });
+    return (await get([{ id: "page", path: "/admin/website/pages/:id", loader: adminPage.loader, Component: adminPage.default }], `/admin/website/pages/${id}`)) as { html: string };
+  };
+
+  it("has the people it shows, each with a way to change them, and no empty box over them", async () => {
+    await savePerson(db, null, { name: "Ada Lum", role: "Cook", team: "", bio: "", imageUrl: null, isVisible: false });
+    const saved = await savePage(db, null, words({ title: "Who we are", body: "", showsPeople: true }), RESERVED);
+    const { html } = await open("editor", saved.ok ? saved.id : "");
+    expect(html).toContain('aria-label="Edit Ada Lum"');
+    expect(html).toContain("Not on the site");
+    expect(html).toContain("Add someone");
+    expect(html).toContain("Write some text");
+    expect(html).not.toMatch(/<textarea[^>]*name="body"/);
+  });
+
+  it("opens what the page is, when that's one section", async () => {
+    const call = { ...emptySection("call", "c1"), title: "Come and see" };
+    const one = await savePage(db, null, words({ sections: [call] }), RESERVED);
+    const two = await savePage(db, null, words({ title: "Another", sections: [call, { ...call, id: "c2" }] }), RESERVED);
+    const isOpen = async (saved: PageResult) => (await open("editor", saved.ok ? saved.id : "")).html.includes('aria-expanded="true"');
+    expect([await isOpen(one), await isOpen(two)]).toEqual([true, false]);
+  });
+});
+
+describe("the list of pages", () => {
+  it("has those that come with the features too, and where each is changed, for whoever may", async () => {
+    ({ db } = testDatabase("website", "events"));
+    const list = async (role: StaffRole) => {
+      const { open } = await signedIn({ ...config, modules: [website(), events()] }, db, { id: role, name: role, role });
+      const { data } = (await open([{ id: "pages", path: "/admin/website/pages", loader: adminPages.loader, Component: adminPages.default }], "/admin/website/pages")) as unknown as { data: { pages: { made: { address: string; href: string }[] } } };
+      return data.pages.made.map((made) => `${made.address} at ${made.href}`);
+    };
+    expect(await list("editor")).toEqual(["/faq at /admin/website/questions", "/events at /admin/events"]);
+    expect(await list("owner")).toEqual(["/visit at /admin/business", "/faq at /admin/website/questions", "/events at /admin/events"]);
+  });
+});
+
 describe("the preview of a section", () => {
   const ask = (section: unknown, headers: Record<string, string> = {}) =>
     new Request("https://demo.example/admin/website/preview", { method: "POST", headers: { Origin: "https://demo.example", ...headers }, body: new URLSearchParams({ section: JSON.stringify(section) }) });
@@ -236,5 +282,54 @@ describe("the preview of a section", () => {
     expect(await view({ ...emptySection("call", "c1"), title: "Come and see", on: false })).toMatchObject({ kind: "call", title: "Come and see", tone: "brand" });
     expect(await view(emptySection("call", "c1"))).toBeNull();
     expect(await view("nonsense")).toBeNull();
+  });
+
+  describe("and what it shows from elsewhere", () => {
+    const everyone: PersonInput[] = [
+      { name: "Ada Lum", role: "Cook", team: "Kitchen", bio: "", imageUrl: null, isVisible: true },
+      { name: "Bo Reyes", role: "Host", team: "Floor", bio: "", imageUrl: null, isVisible: true },
+      { name: "Cy Olsen", role: "Baker", team: "Kitchen", bio: "", imageUrl: null, isVisible: false },
+    ];
+    const asked = async (role: StaffRole, section: Partial<PageSection> & { readonly kind: SectionKind }, more: SiteConfig["modules"] = []) => {
+      const { context, cookie } = await signedIn({ ...config, modules: [website(), ...more] }, db, { id: role, name: role, role });
+      return ((await (await run(context, ask({ ...emptySection(section.kind, "s1"), ...section }, { Cookie: cookie }))).json()) as { contents: SectionContents | null }).contents;
+    };
+
+    it("lists the people to change right there, those who don't show too, or one team", async () => {
+      for (const person of everyone) await savePerson(db, null, person);
+      const all = await asked("editor", { kind: "people" });
+      expect(all).toMatchObject({ of: "people", team: "", all: { href: "/admin/website/people", label: "Everything in People" } });
+      expect(all?.of === "people" && all.people.map((person) => [person.name, person.isVisible])).toEqual([["Ada Lum", true], ["Bo Reyes", true], ["Cy Olsen", false]]);
+      const team = await asked("editor", { kind: "people", from: "Kitchen" });
+      expect(team?.of === "people" && [team.team, ...team.people.map((person) => person.name)]).toEqual(["Kitchen", "Ada Lum", "Cy Olsen"]);
+    });
+
+    it("moves one of a team past the others", async () => {
+      for (const person of everyone) await savePerson(db, null, person);
+      const [ada, , cy] = await listPeople(db, { includeHidden: true });
+      const { send } = await signedIn(config, db, { id: "ed", name: "Ed", role: "editor" });
+      await send([{ id: "people", path: "/admin/website/people", loader: peoplePage.loader, action: peoplePage.action }], "/admin/website/people", { intent: "move", id: cy!.id, to: ada!.id });
+      expect((await listPeople(db, { includeHidden: true })).map((person) => person.name)).toEqual(["Cy Olsen", "Ada Lum", "Bo Reyes"]);
+    });
+
+    it("lists the questions of its topic, or those for the home page", async () => {
+      const faq = { answer: "Yes.", isVisible: true };
+      await saveFaq(db, null, { ...faq, question: "Is there parking?", topic: "Getting here", isFeatured: false });
+      await saveFaq(db, null, { ...faq, question: "Are dogs welcome?", topic: "", isFeatured: true });
+      const topic = await asked("editor", { kind: "faq", from: "Getting here" });
+      expect(topic?.of === "faqs" && [topic.note, topic.isFeatured, topic.topic, ...topic.faqs.map((entry) => entry.question)]).toEqual(["", false, "Getting here", "Is there parking?"]);
+      const home = await asked("editor", { kind: "faq" });
+      expect(home?.of === "faqs" && [home.note, home.isFeatured, ...home.faqs.map((entry) => entry.question)]).toEqual(["The ones with “Also on the home page” switched on.", true, "Are dogs welcome?"]);
+    });
+
+    it("leads to a form's own editor, for whoever may change forms", async () => {
+      ({ db } = testDatabase("website", "forms"));
+      const saved = await saveForm(db, null, { ...starterForm(testContext({ ...config, modules: [website(), forms()] }, { db }).tueely.site, "joining"), title: "Join the club" });
+      const id = saved.ok ? saved.id : "";
+      expect(await asked("manager", { kind: "form", from: id }, [forms()])).toMatchObject({ of: "entries", entries: [{ name: "Join the club", href: `/admin/forms/${id}` }], all: { href: "/admin/forms" }, add: null });
+      expect(await asked("staff", { kind: "text" }).catch(() => "refused")).toBe("refused");
+      expect(await asked("editor", { kind: "text" })).toBeNull();
+      expect(await asked("editor", { kind: "form", from: id })).toBeNull();
+    });
   });
 });

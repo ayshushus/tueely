@@ -4,6 +4,8 @@ export { BarList, ColumnChart, Figures, FigureTile, fullRows, Sparkline } from "
 export type { BarListProps, ColumnChartProps } from "./charts.js";
 // It began here, and any page can have one now.
 export { CopyButton } from "../ui/index.js";
+export { AdminDialog, DialogBody, DialogFoot } from "./dialog.js";
+export type { AdminDialogProps } from "./dialog.js";
 export { EditingLock } from "./editing-lock.js";
 export type { EditingLockProps } from "./editing-lock.js";
 export { OpenButton, useIsLocked } from "./locked.js";
@@ -18,6 +20,8 @@ export { PhotoPicker, stay, uploadPhoto } from "./photo-picker.js";
 export type { PhotoPickerProps } from "./photo-picker.js";
 export { newRowId, RowsEditor } from "./rows-editor.js";
 export type { EditedRow, RowsEditorProps } from "./rows-editor.js";
+export { PartOfLink } from "./part-of.js";
+export type { PartOfLinkProps } from "./part-of.js";
 export { DragHandle, moved, useDragRows } from "./sortable.js";
 export { FileField, soundLength, uploadFile } from "./file-field.js";
 export type { FileFieldProps, UploadedFile, UploadOptions } from "./file-field.js";

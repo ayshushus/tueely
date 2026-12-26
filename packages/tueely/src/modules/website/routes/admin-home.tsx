@@ -138,7 +138,7 @@ export default function AdminHomePage() {
 
               <AdminSection title={words["website.sections.heading"]} description={words["website.sections.hint"]} flush>
                 <JsonField name="sections" value={sections.map(({ readyMade: _, ...section }) => section)} />
-                <SectionsEditor sections={sections} onChange={setSections} sources={sources} />
+                <SectionsEditor page={words["website.admin.home"]} sections={sections} onChange={setSections} sources={sources} />
               </AdminSection>
             </div>
             <Preview href={href} title={words["website.preview.title"]} hint={words["website.preview.hint"]} saved={JSON.stringify([hero, story, saved])} />

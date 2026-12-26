@@ -60,7 +60,7 @@ export async function adminLinks(context: Readonly<RouterContextProvider>, staff
 }
 
 /** Words every admin page's parts use: the save button, the photo field, the editor. See useAdminWords. */
-const SHARED = ["core.admin.save", "core.admin.saved", "core.admin.none", "core.admin.optional", "core.admin.leave", "core.admin.up", "core.admin.down", "core.admin.drag", "core.admin.show", "core.admin.remove", "core.admin.noAccessTitle", "core.admin.backHome", "core.notFound.title", "core.error.title", "core.error.text"] as const;
+const SHARED = ["core.admin.backTo", "core.admin.save", "core.admin.saved", "core.admin.none", "core.admin.optional", "core.admin.leave", "core.admin.up", "core.admin.down", "core.admin.drag", "core.admin.show", "core.admin.remove", "core.admin.noAccessTitle", "core.admin.backHome", "core.notFound.title", "core.error.title", "core.error.text"] as const;
 
 /** For the admin frame's loader. */
 export async function adminFrame(context: Readonly<RouterContextProvider>, request: Request) {

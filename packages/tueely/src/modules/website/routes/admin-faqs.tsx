@@ -3,8 +3,9 @@ import { Form, useActionData, useLoaderData, useNavigation, type ActionFunctionA
 import { ActionButton, ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EditRow, EmptyState, fillWords, MoveButtons, useAdminWords, wordsUnder } from "../../../admin/index.js";
 import { formChecked, formText, getTueely, logActivity, requireStaff } from "../../../server/index.js";
 import { readHelp, type HelpSettings } from "../help.js";
-import { Badge, Button, Field, IconHome, Input, Switch, TextArea } from "../../../ui/index.js";
+import { Badge, Button, Field, IconHome, Input, Switch } from "../../../ui/index.js";
 import { WebsiteTabs, websiteTabs } from "../admin-parts.js";
+import { FaqFields } from "../entry-forms.js";
 import { WEBSITE_VOCABULARY } from "../index.js";
 import { deleteFaq, listFaqs, moveEntry, saveFaq, type Faq } from "../server.js";
 
@@ -15,7 +16,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     faqs: await listFaqs(db, { includeHidden: true }),
     help: readHelp(await settings.get<unknown>("website.help")),
     tabs: websiteTabs(site, "website.adminFaqs"),
-    words: { edit: site.t("core.admin.edit"), delete: site.t("core.admin.delete"), hidden: site.t("website.page.draft"), ...wordsUnder(site.t, WEBSITE_VOCABULARY, "website.admin.", "website.faq.") },
+    words: { edit: site.t("core.admin.edit"), hidden: site.t("website.page.draft"), ...wordsUnder(site.t, WEBSITE_VOCABULARY, "website.admin.", "website.faq.") },
   };
 }
 
@@ -31,7 +32,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     return { ok: true as const };
   }
   if (intent === "move" && id) {
-    await moveEntry(db, "faqs", id, form.get("by") === "-1" ? -1 : 1);
+    await moveEntry(db, "faqs", id, formText(form, "to", 40) || (form.get("by") === "-1" ? -1 : 1));
     return { ok: true as const };
   }
   if (intent === "delete" && id) await deleteFaq(db, id);
@@ -60,11 +61,6 @@ export default function AdminFaqs() {
     <AdminPage title={words["website.admin.faqs"]} description={words["website.admin.faqsAbout"]}>
       <WebsiteTabs tabs={tabs} />
       <ActionNotice result={result} saved={word("core.admin.saved")} />
-      <datalist id="faq-topics">
-        {topics.map((topic) => (
-          <option key={topic} value={topic} />
-        ))}
-      </datalist>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <AdminSection flush>
           {faqs.length === 0 ? <EmptyState>{words["website.faq.none"]}</EmptyState> : null}
@@ -87,14 +83,14 @@ export default function AdminFaqs() {
                 }
                 actions={<MoveButtons id={faq.id} name={faq.question} first={index === 0} last={index === faqs.length - 1} />}
               >
-                <FaqForm faq={faq} words={words} />
+                <FaqForm faq={faq} topics={topics} words={words} />
               </EditRow>
             ))}
           </ul>
         </AdminSection>
         <div className="grid gap-6">
           <AdminSection title={words["website.faq.add"]}>
-            <FaqForm key={faqs.length} faq={null} words={words} />
+            <FaqForm key={faqs.length} faq={null} topics={topics} words={words} />
           </AdminSection>
           <HelpForm help={help} words={words} />
         </div>
@@ -122,7 +118,7 @@ function HelpForm({ help, words }: { readonly help: HelpSettings; readonly words
   );
 }
 
-function FaqForm({ faq, words }: { readonly faq: Faq | null; readonly words: Data["words"] }) {
+function FaqForm({ faq, topics, words }: { readonly faq: Faq | null; readonly topics: readonly string[]; readonly words: Data["words"] }) {
   const busy = useNavigation().state !== "idle";
   const word = useAdminWords();
   return (
@@ -130,15 +126,7 @@ function FaqForm({ faq, words }: { readonly faq: Faq | null; readonly words: Dat
       <Form method="post" className="grid gap-5">
         <input type="hidden" name="intent" value="save" />
         {faq ? <input type="hidden" name="id" value={faq.id} /> : null}
-        <Field label={words["website.faq.question"]}>{(ids) => <Input {...ids} name="question" defaultValue={faq?.question ?? ""} required maxLength={200} />}</Field>
-        <Field label={words["website.faq.answer"]}>{(ids) => <TextArea {...ids} name="answer" defaultValue={faq?.answer ?? ""} required maxLength={4000} rows={5} />}</Field>
-        <Field label={words["website.faq.topic"]} hint={words["website.faq.topicHint"]}>
-          {(ids) => <Input {...ids} name="topic" list="faq-topics" defaultValue={faq?.topic ?? ""} maxLength={60} />}
-        </Field>
-        <div className="grid max-w-md gap-4">
-          <Switch name="isVisible" value="1" defaultChecked={faq?.isVisible ?? true} label={words["website.faq.visible"]} />
-          <Switch name="isFeatured" value="1" defaultChecked={faq?.isFeatured ?? false} label={words["website.faq.featured"]} />
-        </div>
+        <FaqFields faq={faq} topics={topics} words={words} />
         <Button disabled={busy} className="w-fit">
           {faq ? word("core.admin.save") : words["website.faq.add"]}
         </Button>
@@ -146,7 +134,7 @@ function FaqForm({ faq, words }: { readonly faq: Faq | null; readonly words: Dat
       {faq ? (
         <div className="mt-6 border-t border-border pt-5">
           <ActionButton tone="danger" fields={{ intent: "delete", id: faq.id }} confirm={words["website.faq.deleteConfirm"]}>
-            {words.delete}
+            {words["website.faq.delete"]}
           </ActionButton>
         </div>
       ) : null}

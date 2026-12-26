@@ -43,6 +43,7 @@ export function loyalty() {
         done: async ({ db, site }) => (await (await import("./server.js")).loyaltyPlan(db, site)).isChosen,
       },
     ],
+    editors: { "loyalty.join": { route: "core.settings", permission: "core.settings" } },
     migrations: "migrations/loyalty",
     vocabulary: LOYALTY_VOCABULARY,
   });

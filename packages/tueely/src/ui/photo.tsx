@@ -28,6 +28,9 @@ export interface PhotoProps {
   readonly children?: ReactNode;
 }
 
+/** The letter on the tile: a name's own, not that of a title before it, as in "Dr. Ada Lum". */
+const firstLetter = (name: string) => [...name.trim().replace(/^(?:\p{L}{2,4}\.\s+)+(?=\S)/u, "")][0] ?? "";
+
 export function Photo({ src, alt, name = alt, whole = false, cover = false, className, style, imageClassName, priority = false, children }: PhotoProps) {
   const size = photoSize(src);
   // A tall photo loses its top and bottom to a wide shape. What matters is mostly in the upper part, such as a face.
@@ -51,7 +54,7 @@ export function Photo({ src, alt, name = alt, whole = false, cover = false, clas
         image(`absolute inset-0 size-full object-cover ${keepsTop ? "object-[50%_28%]" : ""}`)
       ) : (
         <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-primary-soft text-primary [container-type:size] in-[.tone-ink]:bg-primary in-[.tone-ink]:text-primary-foreground">
-          <span className={`type-display translate-y-[4%] text-[min(62cqh,62cqw)] leading-none ${cover ? "@min-[9.25rem]:hidden" : ""}`}>{[...name.trim()][0] ?? ""}</span>
+          <span className={`type-display translate-y-[4%] text-[min(62cqh,62cqw)] leading-none ${cover ? "@min-[9.25rem]:hidden" : ""}`}>{firstLetter(name)}</span>
           {cover ? (
             // Clear of what a card puts in the tile's corners: a flag at the top, a button at the bottom.
             <span className="absolute inset-x-[7cqw] top-[max(15cqh,3.25rem)] hidden @min-[9.25rem]:block">

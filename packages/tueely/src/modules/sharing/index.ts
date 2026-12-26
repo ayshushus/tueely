@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule, localDate } from "../../core/index.js";
+import { defineModule, editorId, localDate } from "../../core/index.js";
 
 const page = (file: string) => `dist/modules/sharing/routes/${file}.js`;
 
@@ -26,6 +26,10 @@ export function sharing() {
     ],
     nav: [{ route: "sharing.index", label: "sharing.title", place: "footer" }],
     adminNav: [{ route: "sharing.admin", label: "sharing.title", description: "sharing.admin.about", permission: "sharing.edit", group: "website", icon: "share" }],
+    editors: {
+      "sharing.index": { route: "sharing.admin", permission: "sharing.edit" },
+      "sharing.item": { route: "sharing.adminItem", permission: "sharing.edit", find: editorId("sharing_items", "flyer") },
+    },
     migrations: "migrations/sharing",
     vocabulary: SHARING_VOCABULARY,
     sitemapPaths: async (db, href) => {

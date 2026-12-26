@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 
 const page = (file: string) => `dist/modules/website/routes/${file}.js`;
 
@@ -75,6 +75,12 @@ export function website() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM website_pages WHERE is_published = 1 LIMIT 1").first()) !== null,
       },
     ],
+    editors: {
+      "website.home": { route: "website.adminHome", permission: "website.edit" },
+      "website.visit": { route: "core.business", permission: "core.business" },
+      "website.faq": { route: "website.adminFaqs", permission: "website.edit" },
+      "website.page": { route: "website.adminPage", permission: "website.edit", find: editorId("website_pages", "page") },
+    },
     migrations: "migrations/website",
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, title FROM website_pages WHERE is_published = 1 ORDER BY position").all<{ slug: string; title: string }>();
@@ -286,6 +292,21 @@ export const WEBSITE_VOCABULARY = {
   "website.section.visitAbout": "Where you are, when you're open and how to reach you.",
   "website.section.today": "A strip under the photo",
   "website.section.story": "Written above, under \"The story\"",
+
+  // What a page shows from elsewhere, to change from the page's own editor.
+  "website.contents.title": "What's in it",
+  "website.contents.marked": "The ones with “{name}” switched on.",
+  "website.contents.next": "The next ones, by themselves.",
+  "website.contents.newest": "The newest, by themselves.",
+  "website.contents.none": "Nothing yet.",
+  "website.contents.edit": "Edit",
+  "website.contents.editIt": "Edit {name}",
+  "website.contents.all": "Everything in {name}",
+  "website.contents.form": "{count} questions",
+  "website.contents.giving": "Change the amounts, the ways to give and the goals",
+  "website.contents.loyalty": "Change the stamps and the reward",
+  "website.contents.hidden": "Not on the site",
+
   "website.preview.title": "How it looks now",
   "website.preview.hint": "Changes show here once they're saved.",
 
@@ -296,6 +317,7 @@ export const WEBSITE_VOCABULARY = {
   "website.page.intro": "Under the title",
   "website.page.introHint": "One or two sentences. Search engines show them too.",
   "website.page.body": "Text",
+  "website.page.addBody": "Write some text",
   "website.page.slug": "Address",
   "website.page.slugHint": "The end of its address. Made from the title when left empty.",
   "website.page.photo": "Photo at the top",
@@ -304,11 +326,14 @@ export const WEBSITE_VOCABULARY = {
   "website.page.place.footer": "The foot of every page",
   "website.page.place.none": "Nowhere: only people with the address find it",
   "website.page.showsPeople": "Show the people under the text",
+  "website.page.showsPeopleHint": "The same people can be on several pages. What you change here changes on all of them.",
   "website.page.problem.tooLong": "There's more in the sections than a page can hold. Shorten a few, or move some to another page.",
   "website.page.published": "On the site",
   "website.page.draft": "Not on the site",
   "website.page.publish": "Show it on the site",
   "website.page.none": "No pages yet. Most sites have one about the business and one on privacy.",
+  "website.page.made": "Pages from your features",
+  "website.page.madeAbout": "Each one shows what you add to it in the admin.",
   "website.page.updated": "Changed {when}",
   "website.page.at": "At {address}",
   "website.page.settings": "Where it shows",
@@ -345,6 +370,8 @@ export const WEBSITE_VOCABULARY = {
   "website.faq.featured": "Also on the home page",
   "website.faq.none": "No questions yet. Start with the ones you answer on the phone every week.",
   "website.faq.invalid": "Write both the question and the answer.",
+  "website.faq.edit": "Change the question",
+  "website.faq.delete": "Delete",
   "website.faq.deleteConfirm": "Delete this question?",
   "website.faq.help": "The help button",
   "website.faq.helpAbout": "A button in the corner of every page. People press a question to read your answer, and send you a message when theirs isn't there.",
@@ -365,6 +392,7 @@ export const WEBSITE_VOCABULARY = {
   "website.person.visible": "On the site",
   "website.person.none": "Nobody yet. People like to know who they're dealing with.",
   "website.person.invalid": "Give at least a name.",
+  "website.person.delete": "Take off",
   "website.person.deleteConfirm": "Take {name} off?",
 
   "website.home.tooLong": "There's more in the sections than the home page can hold. Shorten a few, or move some to a page of their own.",

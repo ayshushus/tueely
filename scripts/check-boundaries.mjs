@@ -36,7 +36,8 @@ const RULES = {
   server: { areas: ["core"], packages: ["react-router"] },
   ui: { areas: ["core"], packages: ["react", "react-router"] },
   presets: { areas: ["core"], packages: [] },
-  admin: { areas: ["core", "server", "ui"], packages: ["react", "react-router"] },
+  // react-dom: what opens over a page is drawn outside that page's form.
+  admin: { areas: ["core", "server", "ui"], packages: ["react", "react-dom", "react-router"] },
   module: { areas: ["core", "server", "ui", "admin"], packages: ["react", "react-router"] },
   // The frame around every page: the cart in the header, the owner's menu, the newsletter in the footer, the player.
   site: { areas: ["core", "server", "ui", "admin"], modules: ["channels", "newsletter", "ordering", "website"], packages: ["react", "react-dom", "react-router"] },

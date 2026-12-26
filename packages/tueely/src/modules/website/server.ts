@@ -1,6 +1,6 @@
 // import { listFaqs } from "tueely/website/server"
 // The site's own words, from the database: pages, questions and people.
-import { moveRow, newId, type Database } from "../../server/index.js";
+import { moveRow, newId, placeRow, type Database } from "../../server/index.js";
 import { slugify, withoutLinks, type ResolvedSite } from "../../core/index.js";
 import { MOST_SECTION_TEXT, parseSections, readSections, type PageSection } from "./section.js";
 
@@ -242,7 +242,10 @@ export async function deletePerson(db: Database, id: string): Promise<Person | n
 
 const ORDERED = { faqs: "website_faqs", people: "website_people", pages: "website_pages" } as const;
 
-/** Moves a question, a person or a page one place up (-1) or down (1). */
-export async function moveEntry(db: Database, list: keyof typeof ORDERED, id: string, direction: -1 | 1): Promise<void> {
-  await moveRow(db, ORDERED[list], id, direction, { tie: list === "faqs" ? "question" : list === "people" ? "name" : "title" });
+const TIES = { faqs: "question", people: "name", pages: "title" } as const;
+
+/** Moves a question, a person or a page one place up (-1) or down (1), or to where another one is, by its ID. */
+export async function moveEntry(db: Database, list: keyof typeof ORDERED, id: string, to: -1 | 1 | string): Promise<void> {
+  if (typeof to === "string") await placeRow(db, ORDERED[list], id, to, { tie: TIES[list] });
+  else await moveRow(db, ORDERED[list], id, to, { tie: TIES[list] });
 }

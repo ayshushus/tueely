@@ -33,6 +33,7 @@ export function giving() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM giving_page WHERE ways != '[]'").first()) !== null,
       },
     ],
+    editors: { "giving.index": { route: "giving.admin", permission: "giving.edit" } },
     migrations: "migrations/giving",
     vocabulary: GIVING_VOCABULARY,
   });

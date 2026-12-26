@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/jobs/routes/${file}.js`;
@@ -49,6 +49,10 @@ export function jobs() {
       { key: "jobs.received", to: "business", label: "jobs.mail.received", subject: "jobs.mail.receivedSubject", button: "jobs.mail.open" },
       { key: "jobs.reply", to: "visitor", label: "jobs.mail.received", subject: "jobs.mail.replySubject", text: "jobs.mail.replyText" },
     ],
+    editors: {
+      "jobs.index": { route: "jobs.admin", permission: "jobs.edit" },
+      "jobs.job": { route: "jobs.adminJob", permission: "jobs.edit", find: editorId("jobs_openings", "job") },
+    },
     migrations: "migrations/jobs",
     vocabulary: JOBS_VOCABULARY,
     sitemapPaths: async (db, href) => {

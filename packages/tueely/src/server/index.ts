@@ -30,7 +30,7 @@ export type { ShortAddress, ShortProblem } from "./short.js";
 export { listedPages, pageTitles } from "./pages.js";
 export { clientIp, isLimited, overLimit, recentAttempts, recordAttempt } from "./rate-limit.js";
 export type { RateLimit } from "./rate-limit.js";
-export { freeSlug, moveRow, sqlContains } from "./rows.js";
+export { freeSlug, moveRow, placeRow, sqlContains } from "./rows.js";
 export { createSettings } from "./settings.js";
 export type { Settings } from "./settings.js";
 export {
@@ -49,6 +49,7 @@ export {
   signOut,
   staffSecrets,
 } from "./staff.js";
+export { editorOf, editors } from "./editors.js";
 export type { ApprovalResult, SessionMethod, SignInProblem, SignInResult, StaffMember, StaffSecrets } from "./staff.js";
 export { addTeamMember, listTeam, removeTeamMember, saveRolePermissions, setTeamActive, setTeamPin, updateTeamMember } from "./team.js";
 export type { NewTeamMember, TeamMember, TeamProblem, TeamResult } from "./team.js";

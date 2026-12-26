@@ -89,6 +89,14 @@ On the team page the owner can change which role may do what. The admin's links 
 
 Four permissions belong to the owner alone until they give them to a role: the team, the business's details, switching features on and off, and seeing what each item costs the business.
 
+## From a page to its editor
+
+Someone who's signed in has a button on every page of the site they may change: **Edit this page**. It goes to that page's editor, or to that very program, post or event. Visitors never see it, and their pages carry nothing for it.
+
+The page's editor has everything the page shows, also what's kept somewhere else. The people and the questions on it open right there, over the page. A program, a post or a form has an editor of its own, one press away, with a link back to the page at the top. So nobody has to know that the teachers on "About us" are kept under People, because another page may show them too.
+
+**Pages** lists every page the site has: the ones the owner wrote, and the ones that come with the features, each with a way to where it's changed. A module says where that is with [`editors`](ARCHITECTURE.md#a-module).
+
 ## One person at a time
 
 Two people changing the same page would undo each other's work without knowing. So whoever opens a page, a post or a form first has it. The next person sees who that is, can read it, and gets the boxes once the first one is done: when they leave, or a minute or two after their browser was last heard of. If it can't wait, "Take over" passes it on at once, and the first person is told. What they had typed stays on their screen to copy.

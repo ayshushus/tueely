@@ -5,6 +5,7 @@ import { Form, isRouteErrorResponse, Link, useActionData, useBlocker, useLocatio
 import { Button, buttonClass, IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconButton, IconChevronDown, IconDone, ImageField, Notice, showAnswer, type ImageFieldProps } from "../ui/index.js";
 import type { Vocabulary } from "../core/index.js";
 import type { AdminFrameData } from "./data.js";
+import { usePartOf } from "./part-of.js";
 
 /** The admin frame's route id, for useRouteLoaderData. */
 export const ADMIN_LAYOUT_ID = "core.adminLayout";
@@ -70,7 +71,11 @@ export interface AdminPageProps {
 }
 
 /** One admin page: its title, then its content. */
-export function AdminPage({ title, description, actions, back, children, narrow = false }: AdminPageProps) {
+export function AdminPage({ title, description, actions, back: usual, children, narrow = false }: AdminPageProps) {
+  const word = useAdminWords();
+  // From a page's editor to something on it: back is that page.
+  const partOf = usePartOf();
+  const back = partOf ? { href: partOf.href, label: word("core.admin.backTo", { page: partOf.title }) } : usual;
   return (
     <div className={`flex flex-col gap-6 ${narrow ? "max-w-3xl" : ""}`}>
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-1">

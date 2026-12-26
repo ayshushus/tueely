@@ -25,8 +25,8 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
   const has = (kind: SectionKind) => !SECTION_SOURCES[kind] || site.has(SECTION_SOURCES[kind]!);
   const [links, people, faqs, forms, groups, topics, flyers, giving, channels] = await Promise.all([
     allLinks(context),
-    listPeople(db),
-    listFaqs(db),
+    listPeople(db, { includeHidden: true }),
+    listFaqs(db, { includeHidden: true }),
     has("form") ? listForms(db) : [],
     has("services") ? listServiceGroups(db) : [],
     has("blog") ? listTopics(db) : [],
@@ -35,12 +35,13 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     has("channels") ? listPages(db) : [],
   ]);
   const named = (names: readonly string[]): SectionChoice[] => [...new Set(names)].filter(Boolean).map((name) => ({ value: name, label: name }));
+  const [teams, about] = [named(people.map((person) => person.team)), named(faqs.map((faq) => faq.topic))];
   const choices: Partial<Record<SectionKind, readonly SectionChoice[]>> = {
     services: groups.map((group) => ({ value: group.id, label: group.name })),
     timetable: groups.map((group) => ({ value: group.id, label: group.name })),
     blog: topics.map((topic) => ({ value: topic.slug, label: topic.name })),
-    people: named(people.map((person) => person.team)),
-    faq: named(faqs.map((faq) => faq.topic)),
+    people: teams,
+    faq: about,
     form: forms.map((form) => ({ value: form.id, label: form.title })),
     channels: channels.map((page) => ({ value: page.id, label: page.title })),
     giving: (giving?.goals ?? []).map((goal) => ({ value: goal.id, label: goal.title })),
@@ -71,7 +72,12 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     /** Where a button can go, to choose from while typing. */
     links: links.map((link) => ({ value: link.href, label: link.label })),
     preview: site.href("website.preview"),
-    words: wordsUnder(site.t, WEBSITE_VOCABULARY, "website.sections.", "website.section."),
+    /** What's changed over the page: where it's saved, and the teams and topics there are. */
+    people: site.href("website.adminPeople"),
+    faqs: site.href("website.adminFaqs"),
+    teams: teams.map((team) => team.value),
+    topics: about.map((topic) => topic.value),
+    words: wordsUnder(site.t, WEBSITE_VOCABULARY, "website.sections.", "website.section.", "website.contents.", "website.person.", "website.faq."),
   };
 }
 

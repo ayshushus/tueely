@@ -71,3 +71,18 @@ export async function moveRow(db: Database, table: string, id: string, direction
   // Number them all again, so ties sort themselves out.
   await db.batch(ids.map((entry, index) => db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).bind(index + 1, entry)));
 }
+
+/**
+ * Puts a row where another one is, and moves those between them along. For a
+ * list that shows only some of the table: one place up in it can be several
+ * in the whole.
+ */
+export async function placeRow(db: Database, table: string, id: string, at: string, { tie }: { readonly tie: string }): Promise<void> {
+  known(table, tie);
+  const { results } = await db.prepare(`SELECT id FROM ${table} ORDER BY position, ${tie}`).all<{ id: string }>();
+  const ids = results.map((row) => row.id);
+  const [from, to] = [ids.indexOf(id), ids.indexOf(at)];
+  if (from < 0 || to < 0 || from === to) return;
+  const placed = ids.toSpliced(from, 1).toSpliced(to, 0, id);
+  await db.batch(placed.map((entry, index) => db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).bind(index + 1, entry)));
+}

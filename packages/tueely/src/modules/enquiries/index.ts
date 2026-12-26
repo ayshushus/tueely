@@ -61,6 +61,8 @@ export function enquiries(options: EnquiriesOptions = {}) {
       { key: "enquiries.received", to: "business", label: "enquiries.mail.received", subject: "enquiries.mail.subject.message", button: "enquiries.mail.open" },
       { key: "enquiries.reply", to: "visitor", label: "enquiries.mail.received", subject: "enquiries.mail.replySubject", text: "enquiries.mail.replyText" },
     ],
+    // What's on it is the business's own details, and its hours.
+    editors: { "enquiries.contact": { route: "core.business", permission: "core.business" } },
     migrations: "migrations/enquiries",
     vocabulary: ENQUIRIES_VOCABULARY,
   });

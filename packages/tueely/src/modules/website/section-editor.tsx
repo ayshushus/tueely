@@ -2,6 +2,7 @@
 // opens to its settings, with the section itself above them, as the site
 // will draw it. The page around it holds them and saves them as JSON.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { DragHandle, fillWords, MarkdownEditor, moved, OpenButton, PhotoPicker, stay, uploadPhoto, useAdminFrame, useAdminWords, useDragRows } from "../../admin/index.js";
 import {
   Badge,
@@ -41,6 +42,8 @@ import {
   Select,
   type IconComponent,
 } from "../../ui/index.js";
+import { ContentsList } from "./contents-list.js";
+import type { SectionContents } from "./section-contents.js";
 import type { SectionView } from "./section-data.js";
 import { emptySection, MOST_ITEMS, MOST_SECTIONS, SECTION_COUNTS, SECTION_TONES, type PageSection, type SectionItem, type SectionKind, type SectionLink, type SectionTone } from "./section.js";
 import type { SectionSources } from "./section-sources.js";
@@ -106,6 +109,8 @@ export interface EditedSection extends PageSection {
 }
 
 export interface SectionsEditorProps {
+  /** The page they're on, for the way back from what they show. */
+  readonly page: string;
   readonly sections: readonly EditedSection[];
   readonly onChange: (sections: EditedSection[]) => void;
   readonly sources: SectionSources;
@@ -113,11 +118,24 @@ export interface SectionsEditorProps {
 
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(6, "0");
 
-export function SectionsEditor({ sections, onChange, sources }: SectionsEditorProps) {
+/** Where a section is on the editor's page. */
+const placeOf = (id: string) => `section-${id}`;
+
+export function SectionsEditor({ page, sections, onChange, sources }: SectionsEditorProps) {
   const { words: w, headings } = sources;
   const word = useAdminWords();
   const linkList = useId();
-  const [open, setOpen] = useState<string | null>(null);
+  // A page that's one section, such as a form, is about that section.
+  const [open, setOpen] = useState<string | null>(sections.length === 1 ? sections[0]!.id : null);
+  const { hash } = useLocation();
+  // Back from changing something a section shows, it's open as it was.
+  useEffect(() => {
+    const back = sections.find((section) => hash === `#${placeOf(section.id)}`);
+    if (!back) return;
+    setOpen(back.id);
+    document.getElementById(placeOf(back.id))?.scrollIntoView();
+    // Only when the page opens.
+  }, [hash]);
   const [adding, setAdding] = useState(sections.length === 0);
   const has = (kind: SectionKind) => (sources.written as readonly SectionKind[]).includes(kind) || (sources.shown as readonly SectionKind[]).includes(kind) || kind === "today" || kind === "story";
   // A ready-made one whose feature is off has no row, but keeps its place.
@@ -154,7 +172,7 @@ export function SectionsEditor({ sections, onChange, sources }: SectionsEditorPr
           const works = has(section.kind);
           const opens = works && section.kind !== "today" && section.kind !== "story";
           return (
-            <li key={section.id} {...drag.row(index)} className={`border-b border-border last:border-0 ${drag.dragging === index ? "opacity-40" : ""}`}>
+            <li key={section.id} id={placeOf(section.id)} {...drag.row(index)} className={`scroll-mt-20 border-b border-border last:border-0 ${drag.dragging === index ? "opacity-40" : ""}`}>
               <div className="flex items-center gap-1.5 pl-2 pr-2 hover:bg-muted/50 sm:pl-3">
                 <DragHandle title={w["website.sections.drag"]} {...drag.handle(index)} />
                 <input
@@ -188,6 +206,7 @@ export function SectionsEditor({ sections, onChange, sources }: SectionsEditorPr
               </div>
               {isOpen && opens ? (
                 <Panel
+                  page={page}
                   section={section}
                   sources={sources}
                   linkList={linkList}
@@ -260,6 +279,7 @@ function Row({ opens, isOpen, onOpen, children }: { readonly opens: boolean; rea
 }
 
 interface PanelProps {
+  readonly page: string;
   readonly section: EditedSection;
   readonly sources: SectionSources;
   /** The id of the list of addresses to choose from. */
@@ -269,17 +289,27 @@ interface PanelProps {
   readonly onRemove: () => void;
 }
 
-/** One section's settings, under a drawing of it. */
-function Panel({ section, sources, linkList, onChange, onCopy, onRemove }: PanelProps) {
+/** One section's settings, under a drawing of it and what's in it. */
+function Panel({ page, section, sources, linkList, onChange, onCopy, onRemove }: PanelProps) {
   const { kind } = section;
   const { words: w, headings } = sources;
   const parts = PARTS[kind] ?? [];
   const heading = kind === "form" ? sources.choices.form?.find((form) => form.value === section.from)?.label : headings[kind];
   const choices = sources.choices[kind] ?? [];
   const isWritten = (sources.written as readonly SectionKind[]).includes(kind);
+  const { view, contents, again } = useDrawn(section, sources.preview);
   return (
     <div className="border-t border-border bg-muted/40">
-      <SectionPreview section={section} address={sources.preview} title={w["website.sections.preview"]} empty={w["website.sections.previewEmpty"]} />
+      <SectionPreview view={view} title={w["website.sections.preview"]} empty={w["website.sections.previewEmpty"]} />
+      {contents ? (
+        <section aria-label={w["website.contents.title"]} className="border-b border-border bg-card">
+          <header className="border-b border-border px-5 py-3.5 sm:px-6">
+            <h3 className="text-[0.9375rem] font-bold leading-snug">{w["website.contents.title"]}</h3>
+            {contents.note ? <p className="mt-0.5 text-sm text-muted-foreground">{contents.note}</p> : null}
+          </header>
+          <ContentsList contents={contents} sources={sources} from={{ title: page, at: placeOf(section.id) }} onChanged={again} />
+        </section>
+      ) : null}
       <div className="grid gap-6 px-5 py-6 sm:px-6">
         {/* The ones that are all choice start with it. */}
         {parts.includes("from") ? (
@@ -530,13 +560,46 @@ function Items({ section, words: w, linkList, onChange }: { readonly section: Pa
 /** How wide the page is that a section is drawn on, before it's made to fit. */
 const WIDE = 1280;
 
-/** The section as the site will draw it, smaller. The server works out what's in it, a moment after the last change. */
-function SectionPreview({ section, address, title, empty }: { readonly section: EditedSection; readonly address: string; readonly title: string; readonly empty: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<SectionView | null | undefined>(undefined);
-  const [size, setSize] = useState({ width: 0, zoom: 0 });
+interface Drawn {
+  /** undefined until the server has answered. */
+  readonly view: SectionView | null | undefined;
+  readonly contents: SectionContents | null;
+}
+
+/** What the server makes of a section: how it looks and what's in it, a moment after the last change. `again` asks once more, after something it shows was changed. */
+function useDrawn(section: EditedSection, address: string): Drawn & { readonly again: () => void } {
+  const [drawn, setDrawn] = useState<Drawn>({ view: undefined, contents: null });
+  const [round, setRound] = useState(0);
   const { readyMade: _, on: __, ...rest } = section;
   const json = JSON.stringify(rest);
+  const asked = useRef("");
+  useEffect(() => {
+    const stop = new AbortController();
+    const isTyping = asked.current !== "" && asked.current !== json;
+    const timer = window.setTimeout(
+      async () => {
+        asked.current = json;
+        try {
+          const response = await fetch(address, { method: "POST", body: new URLSearchParams({ section: json }), signal: stop.signal });
+          if (response.ok) setDrawn((await response.json()) as Drawn);
+        } catch {
+          // No connection, or another change came first: what's drawn stays.
+        }
+      },
+      isTyping ? 450 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      stop.abort();
+    };
+  }, [json, address, round]);
+  return { ...drawn, again: () => setRound((now) => now + 1) };
+}
+
+/** The section as the site will draw it, smaller. */
+function SectionPreview({ view, title, empty }: { readonly view: Drawn["view"]; readonly title: string; readonly empty: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, zoom: 0 });
   useEffect(() => {
     if (!box.current) return;
     // Laid out as wide as this screen is, so that it's the phone's layout on a phone.
@@ -547,26 +610,6 @@ function SectionPreview({ section, address, title, empty }: { readonly section: 
     watch.observe(box.current);
     return () => watch.disconnect();
   }, []);
-  const asked = useRef(false);
-  useEffect(() => {
-    const stop = new AbortController();
-    const timer = window.setTimeout(
-      async () => {
-        asked.current = true;
-        try {
-          const response = await fetch(address, { method: "POST", body: new URLSearchParams({ section: json }), signal: stop.signal });
-          if (response.ok) setView(((await response.json()) as { view: SectionView | null }).view);
-        } catch {
-          // No connection, or another change came first: what's drawn stays.
-        }
-      },
-      asked.current ? 450 : 0,
-    );
-    return () => {
-      window.clearTimeout(timer);
-      stop.abort();
-    };
-  }, [json, address]);
   return (
     <div ref={box} role="img" aria-label={title} className="max-h-[27rem] overflow-y-auto border-b border-border bg-background">
       {view === null ? (

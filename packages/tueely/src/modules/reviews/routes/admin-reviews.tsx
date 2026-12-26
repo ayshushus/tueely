@@ -72,7 +72,7 @@ export default function AdminReviews() {
           {reviews.length === 0 ? <EmptyState>{w.empty}</EmptyState> : null}
           <ul>
             {reviews.map((review) => (
-              <li key={review.id} className="grid gap-3 border-b border-border px-5 py-5 last:border-0 sm:px-6">
+              <li key={review.id} id={review.id} className="grid scroll-mt-20 gap-3 target:bg-primary-soft border-b border-border px-5 py-5 last:border-0 sm:px-6">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   {review.rating === null ? null : <Stars rating={review.rating} label={review.stars} />}
                   <span className="font-bold">{review.name}</span>

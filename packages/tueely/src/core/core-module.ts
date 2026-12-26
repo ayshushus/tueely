@@ -34,6 +34,7 @@ export const CORE_ROUTES: readonly ModuleRoute[] = [
   { id: "core.uploadFile", path: "admin/upload/file", file: page("upload-file"), area: "api" },
   { id: "core.file", path: "admin/files/:file", file: page("file"), area: "api" },
   { id: "core.editing", path: "admin/editing", file: page("editing"), area: "api" },
+  { id: "core.editor", path: "admin/editor", file: page("editor"), area: "api" },
   { id: "core.picture", path: "admin/picture", file: page("picture"), area: "api" },
   { id: "core.media", path: "media/*", file: page("media"), area: "api", private: false },
 ];
@@ -228,6 +229,7 @@ export const CORE_VOCABULARY = {
   "core.embed.loads": "It's fetched from {service} when you press.",
   "core.nav.home": "Home",
   "core.footer.explore": "Explore",
+  "core.page.edit": "Edit this page",
   "core.footer.staff": "Staff sign-in",
   "core.notFound.title": "Nothing here",
   "core.notFound.text": "The page may have moved, or the address has a typo in it.",
@@ -383,6 +385,7 @@ export const CORE_VOCABULARY = {
   "core.admin.add": "Add",
   "core.admin.edit": "Edit",
   "core.admin.back": "Back",
+  "core.admin.backTo": "Back to {page}",
   "core.admin.none": "Nothing yet.",
   "core.admin.optional": "optional",
   "core.admin.up": "Move {name} up",

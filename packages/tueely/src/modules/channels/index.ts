@@ -1,5 +1,5 @@
 // Module shape.
-import { defineModule } from "../../core/index.js";
+import { defineModule, editorId } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/channels/routes/${file}.js`;
@@ -56,6 +56,11 @@ export function channels() {
         countLabel: "channels.admin.waitingLabel",
       },
     ],
+    editors: {
+      "channels.index": { route: "channels.admin", permission: "channels.edit" },
+      "channels.page": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
+      "channels.post": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
+    },
     migrations: "migrations/channels",
     vocabulary: CHANNELS_VOCABULARY,
     sitemapPaths: async (db, href) => {
