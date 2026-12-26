@@ -7,7 +7,24 @@ import { localDate, readEmbed, siteOrigin, withoutLinks, type Embed, type NavLin
 import { wordsFor } from "../../admin/index.js";
 import { getSiteData, getTueely } from "../../server/index.js";
 import { EMBED_WORDS, type EmbedWords } from "../../ui/index.js";
-import { currentLive, getPage as getChannelPage, listPages as listChannelPages, listPosts as listChannelPosts, listSounds, pageView, postView as channelPostView, refreshYouTube, tracksHref, type LiveView, type PageView as ChannelPageView, type PostView as ChannelPostView } from "../channels/server.js";
+import {
+  allLabel,
+  currentLive,
+  getPage as getChannelPage,
+  listPages as listChannelPages,
+  listPlaylists,
+  listPosts as listChannelPosts,
+  listSounds,
+  pageView,
+  postViews,
+  refreshYouTube,
+  shelfViews,
+  tracksHref,
+  type LiveView,
+  type PageView as ChannelPageView,
+  type PostView as ChannelPostView,
+  type ShelfPage,
+} from "../channels/server.js";
 import { CHANNEL_WORDS, playable, type ChannelWords, type PlayerTrack } from "../channels/ui.js";
 import { listPosts, postView, type PostView } from "../blog/server.js";
 import { itemLayout, listFeaturedItems, orderingExtras, tagLabel, type CatalogItem } from "../catalog/server.js";
@@ -74,7 +91,20 @@ export type SectionView = {
   | { readonly kind: "people"; readonly people: PeopleData }
   | { readonly kind: "faq"; readonly faqs: readonly Faq[] }
   | ({ readonly kind: "form"; readonly form: FormViewData } & Written)
-  | ({ readonly kind: "channels"; /** null for the latest of all of them. */ readonly page: ChannelPageView | null; readonly posts: readonly ChannelPostView[]; /** What plays, when they're all recordings: then they're a list, not cards. */ readonly queue: readonly PlayerTrack[]; /** Where the rest of what plays is, when that isn't all. */ readonly all: string | null; readonly live: readonly LiveView[]; readonly words: ChannelWords } & Written)
+  | ({
+      readonly kind: "channels";
+      /** null for the latest of all of them. */
+      readonly page: ChannelPageView | null;
+      /** The page's playlists, when it has any: they say more than its latest posts. */
+      readonly shelf: readonly ShelfPage[];
+      readonly posts: readonly ChannelPostView[];
+      /** What plays, when they're all recordings: then they're a list, not cards. */
+      readonly queue: readonly PlayerTrack[];
+      /** Where the rest of what plays is, when that isn't all. */
+      readonly all: string | null;
+      readonly live: readonly LiveView[];
+      readonly words: ChannelWords;
+    } & Written)
   | ({ readonly kind: "giving"; readonly giving: GivingView } & Written)
   | ({ readonly kind: "sharing"; readonly flyers: readonly FlyerView[] } & Written)
   | { readonly kind: "newsletter"; readonly text: string; readonly form: NewsletterFormData }
@@ -249,26 +279,32 @@ async function sectionView(context: Context, request: Request, section: PageSect
       const tueely = getTueely(context);
       tueely.waitUntil(refreshYouTube(tueely));
       const words = wordsFor(site.t, CHANNEL_WORDS);
-      const pages = from ? [] : await listChannelPages(db);
+      const pages = from ? [] : await listChannelPages(db, { look: "posts" });
       if (!from) {
         const byId = new Map(pages.map((page) => [page.id, page]));
         const [{ posts }, live] = await Promise.all([listChannelPosts(db, null, { sort: "newest", limit: count, news: true }), currentLive(db, site, pages)]);
-        const views = posts.flatMap((post) => (byId.has(post.pageId) ? [channelPostView(site, byId.get(post.pageId)!, post)] : []));
-        if (views.length > 0 || live.length > 0) return { ...shown(site.t("channels.title"), "channels.index", "channels.back"), kind, page: null, posts: views, queue: [], all: null, live: live.slice(0, 1), words, ...written(site, section) };
+        const views = await postViews(db, site, posts, (post) => byId.get(post.pageId));
+        if (views.length > 0 || live.length > 0) return { ...shown(site.t("channels.title"), "channels.index", "channels.back"), kind, page: null, shelf: [], posts: views, queue: [], all: null, live: live.slice(0, 1), words, ...written(site, section) };
       }
       // Without any news, as when everything is a book read aloud, it's the first page.
       const found = from ? await getChannelPage(db, { id: from }) : pages[0];
       if (!found || found.shown !== "all") return null;
-      const live = await currentLive(db, site, [found]);
+      const [live, playlists] = await Promise.all([currentLive(db, site, [found]), found.parent ? [] : listPlaylists(db, { of: found.id })]);
       if (found.count === 0 && live.length === 0) return null;
       const page = pageView(site, found);
+      const about = { ...own, title: section.title || page.title, kind, page, live, words, ...written(site, section), text: withoutLinks(section.text || page.text, site.isOff) };
+      if (playlists.length > 0) {
+        // In whole rows of four.
+        const some = playlists.slice(0, Math.ceil(count / 4) * 4);
+        return { ...about, link: { href: page.href, label: allLabel(site, found, playlists.length > some.length ? playlists.length : 0) }, shelf: await shelfViews(db, site, some), posts: [], queue: [], all: null };
+      }
       // A class is heard from its beginning; anything else is here for what's new.
       const isSounds = found.count > 0 && found.sounds === found.count;
       const sounds = isSounds ? await listSounds(db, found, { limit: count }) : [];
-      const posts = (sounds.length > 0 ? sounds : (await listChannelPosts(db, found, { sort: "newest", limit: count })).posts).map((post) => channelPostView(site, found, post));
+      const posts = await postViews(db, site, sounds.length > 0 ? sounds : (await listChannelPosts(db, found, { sort: "newest", limit: count })).posts, () => found);
       const queue = sounds.length > 0 ? playable(posts) : [];
       // The first few are on the page, and the rest play after them.
-      return { ...own, title: section.title || page.title, link: { href: page.href, label: page.size || site.t("channels.back") }, kind, page, posts, queue, all: queue.length > 0 && found.sounds > queue.length ? tracksHref(site, found) : null, live, words, ...written(site, section), text: withoutLinks(section.text || page.text, site.isOff) };
+      return { ...about, link: { href: page.href, label: page.size || site.t("channels.back") }, shelf: [], posts, queue, all: queue.length > 0 && found.sounds > queue.length ? tracksHref(site, found) : null };
     }
     case "giving": {
       const plan = await getPlan(db);

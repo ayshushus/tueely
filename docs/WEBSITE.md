@@ -142,7 +142,7 @@ From the rest of the site, each for the feature it comes from:
 | Featured items, Services | Those marked as featured, or one group of services |
 | The week | What's on each day, from the times of the services. On a phone it's a day at a time, from today |
 | Events, Posts | The next ones or the newest, or one topic |
-| From your channels | The latest from [Telegram and YouTube](CHANNELS.md), or from one channel. One in the owner's own order, such as a book read aloud, isn't news and waits to be asked for |
+| From your channels | The latest from [Telegram and YouTube](CHANNELS.md), or from one channel: its [playlists](CHANNELS.md#playlists) when it has them. One in the owner's own order, such as a book read aloud, isn't news and waits to be asked for |
 | Reviews, Gallery | The featured ones. Four photos or more go from edge to edge of the window, with one open and the others a point away |
 | People | Everyone, or one team |
 | Questions | Those for the home page, or one topic |

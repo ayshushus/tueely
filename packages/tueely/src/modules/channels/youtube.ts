@@ -10,6 +10,7 @@
  */
 import { isRecord } from "../../core/index.js";
 import type { Database, TueelyServerContext } from "../../server/index.js";
+import { arrange } from "./lists.js";
 import { addPost, listSources } from "./posts.js";
 
 /** How often the site looks. */
@@ -102,13 +103,14 @@ async function takeVideos(db: Database, source: { readonly id: string; readonly 
     .bind(...videos.map((video) => `${source.id}:${video.id}`))
     .all<{ source: string; title: string; text: string }>();
   const here = new Map(results.map((row) => [row.source, row]));
+  const named: string[] = [];
   // The oldest first, so they're in the order they were put up.
   for (const video of [...videos].reverse()) {
     const key = `${source.id}:${video.id}`;
     const before = here.get(key);
     const text = asText(video.text);
     if (!before) {
-      await addPost(db, source.pageId, {
+      const added = await addPost(db, source.pageId, {
         kind: "video",
         title: video.title,
         text,
@@ -118,10 +120,16 @@ async function takeVideos(db: Database, source: { readonly id: string; readonly 
         isVisible: source.showsAtOnce,
         isWaiting: !source.showsAtOnce,
       });
+      if (added) named.push(added);
     } else if (before.title !== video.title || before.text !== text) {
-      await db.prepare("UPDATE channels_posts SET title = ?, text = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE source = ? AND is_changed = 0").bind(video.title, text, key).run();
+      const { results: changed } = await db
+        .prepare("UPDATE channels_posts SET title = ?, text = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE source = ? AND is_changed = 0 RETURNING id")
+        .bind(video.title, text, key)
+        .all<{ id: string }>();
+      named.push(...changed.map((row) => row.id));
     }
   }
+  if (named.length > 0) await arrange(db, source.pageId, named);
   const [latest] = [...videos].sort((a, b) => b.postedAt.localeCompare(a.postedAt));
   if (latest) await db.prepare("UPDATE channels_sources SET last_at = ? WHERE id = ?").bind(latest.postedAt, source.id).run();
 }

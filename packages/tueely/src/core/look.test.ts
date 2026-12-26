@@ -64,7 +64,7 @@ describe("blocks of a colour in theme.css", () => {
 
   it("has a card go back from every colour a block changes", () => {
     const card = utility("on-card");
-    for (const block of ["on-block", "on-paint", "tone-ink", "tone-brand", "tone-sign"]) {
+    for (const block of ["on-block", "on-paint", "tone-ink", "tone-brand", "tone-sign", "tone-pale", "tone-middle", "tone-deep"]) {
       for (const token of tokens(utility(block), "color")) {
         expect(card, `${block} changes ${token}`).toContain(`--color-${token}: var(--page-${token});`);
         expect(page, `the page's own ${token}`).toContain(token);

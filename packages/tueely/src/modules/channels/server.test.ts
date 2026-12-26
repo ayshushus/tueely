@@ -94,22 +94,22 @@ describe("what a browser remembers", () => {
 describe("a page's posts", () => {
   it("are in the order it has: the newest, the oldest or the owner's own", async () => {
     const { db, id } = await pageOf({ kind: "text", text: "One", postedAt: day("2026-03-01") }, { kind: "text", text: "Two", postedAt: day("2026-03-03") }, { kind: "text", text: "Three", postedAt: day("2026-03-02") });
-    const order = async (sort: "newest" | "oldest" | "order") => (await listPosts(db, { id, sort })).posts.map((post) => post.text);
+    const order = async (sort: "newest" | "oldest" | "order") => (await listPosts(db, { id, sort, parent: null })).posts.map((post) => post.text);
     expect(await order("newest")).toEqual(["Two", "Three", "One"]);
     expect(await order("oldest")).toEqual(["One", "Three", "Two"]);
-    const [one, two, three] = (await listPosts(db, { id, sort: "order" })).posts;
-    await orderPosts(db, id, [three!.id, "nobody", one!.id]);
+    const [one, two, three] = (await listPosts(db, { id, sort: "order", parent: null })).posts;
+    await orderPosts(db, { id, parent: null }, [three!.id, "nobody", one!.id]);
     expect(await order("order")).toEqual(["Three", "Two", "One"]);
-    expect((await besidePost(db, { id, sort: "order" }, two!)).previous?.text).toBe("Three");
-    expect((await besidePost(db, { id, sort: "order" }, three!)).previous).toBeNull();
+    expect((await besidePost(db, { id, sort: "order", parent: null }, two!)).previous?.text).toBe("Three");
+    expect((await besidePost(db, { id, sort: "order", parent: null }, three!)).previous).toBeNull();
   });
 
   it("have addresses of their own on each page", async () => {
     const { db, id } = await pageOf({ kind: "text", title: "Hello", text: "" }, { kind: "text", title: "Hello", text: "" }, { kind: "text", text: "مرحبا بكم", postedAt: day("2026-03-04") });
     const other = (await addPage(db, "Evenings"))!;
     await addPost(db, other, { kind: "text", title: "Hello" });
-    expect((await listPosts(db, { id, sort: "order" })).posts.map((post) => post.slug)).toEqual(["hello", "hello-2", expect.stringMatching(/^(2026-03-04|\S+)$/)]);
-    expect((await listPosts(db, { id: other, sort: "order" })).posts[0]!.slug).toBe("hello");
+    expect((await listPosts(db, { id, sort: "order", parent: null })).posts.map((post) => post.slug)).toEqual(["hello", "hello-2", expect.stringMatching(/^(2026-03-04|\S+)$/)]);
+    expect((await listPosts(db, { id: other, sort: "order", parent: null })).posts[0]!.slug).toBe("hello");
     expect((await getPage(db, { id: other }))!.slug).toBe("evenings-2");
   });
 
@@ -126,7 +126,7 @@ describe("a page's posts", () => {
       { kind: "photo", text: "100% rye", tags: ["Bread", "Rye"], files: [{ kind: "photo", url: "/media/a.jpg" }] },
       { ...sound("The first hour"), tags: ["Classes"] },
     );
-    const found = async (query: Parameters<typeof listPosts>[2]) => (await listPosts(db, { id, sort: "order" }, query)).posts.map((post) => post.title || post.text);
+    const found = async (query: Parameters<typeof listPosts>[2]) => (await listPosts(db, { id, sort: "order", parent: null }, query)).posts.map((post) => post.title || post.text);
     expect(await found({ text: "loaf keep" })).toEqual(["How to keep a loaf"]);
     expect(await found({ text: "%" })).toEqual(["100% rye"]);
     expect(await found({ tag: "bread" })).toEqual(["How to keep a loaf", "100% rye"]);
@@ -139,7 +139,7 @@ describe("a page's posts", () => {
     expect(await found({ tag: topic })).toEqual(["Feed it twice a day."]);
     expect(await found({ text: "twice".repeat(12) })).toEqual([]);
     await db.prepare("DELETE FROM channels_posts WHERE text LIKE 'Feed%'").run();
-    expect(await countPosts(db, id)).toEqual({ kinds: { text: 1, photo: 1, sound: 1 }, tags: [{ tag: "Bread", count: 2 }, { tag: "Classes", count: 1 }, { tag: "Rye", count: 1 }] });
+    expect(await countPosts(db, { id, parent: null })).toEqual({ kinds: { text: 1, photo: 1, sound: 1 }, tags: [{ tag: "Bread", count: 2 }, { tag: "Classes", count: 1 }, { tag: "Rye", count: 1 }] });
   });
 
   it("can be changed, and keep what they need", async () => {
@@ -212,7 +212,7 @@ describe("a page in the owner's own order", () => {
     await addPost(db, other, { kind: "text", text: "Boots on" });
     expect((await listPosts(db, null)).total).toBe(14);
     expect((await listPosts(db, null, { news: true })).posts.map((post) => post.text)).toEqual(["Boots on"]);
-    expect((await listPosts(db, { id, sort: "order" })).total).toBe(13);
+    expect((await listPosts(db, { id, sort: "order", parent: null })).total).toBe(13);
   });
 
   it("doesn't say when each was put there", async () => {
@@ -229,12 +229,15 @@ describe("a page in the owner's own order", () => {
     }
   });
 
-  it("goes in two columns on a wide screen when it's long and there's only a name to each", async () => {
+  it("goes in two columns on a wide screen when it's long and every name is short", async () => {
     const { context, sqlite } = await book();
     const isSplit = async () => ((await show(context, PAGE, "/channels/evenings")) as { readonly html: string }).html.includes("lg:grid-flow-col");
     expect(await isSplit()).toBe(true);
-    // A name and a day under it need the width.
+    // A day under it is short too.
     sqlite.exec("UPDATE channels_pages SET sort = 'oldest'");
+    expect(await isSplit()).toBe(true);
+    // One long name needs the width.
+    sqlite.exec("UPDATE channels_posts SET title = 'What the baker said when the oven wouldn''t light' WHERE title = 'Chapter 4'");
     expect(await isSplit()).toBe(false);
   });
 });
@@ -254,7 +257,7 @@ describe("the pages", () => {
     const other = (await addPage(db, "Walks"))!;
     await addPost(db, other, { kind: "text", text: "Boots on, two o'clock." });
     const shown = await show(context, ALL, "/channels");
-    expect(shown).toMatchObject({ html: expect.stringContaining("Boots on, two o’clock."), data: { "channels.index": { tiles: [{ title: "Evenings" }, { title: "Walks" }], posts: [{}, {}] } } });
+    expect(shown).toMatchObject({ html: expect.stringContaining("Boots on, two o’clock."), data: { "channels.index": { parts: [{ tiles: [{ title: "Evenings" }, { title: "Walks" }] }], posts: [{}, {}] } } });
     const found = await show(context, ALL, "/channels?q=boots");
     expect(found).toMatchObject({ html: expect.stringContaining("Found for “boots”"), data: { "channels.index": { posts: [{ text: "Boots on, two o'clock." }] } } });
   });
@@ -286,14 +289,14 @@ describe("the pages", () => {
     expect(names(await listSounds(db, await page()))).toEqual(["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]);
 
     // Everything there is to choose from: the first of each page, to start with at once.
-    const start = (await show(context, ALL, "/channels")) as { data: Record<string, { tiles: readonly { title: string; tracks: readonly { title: string }[]; all: string | null }[] }> };
-    expect(start.data["channels.index"]!.tiles.map((tile) => [tile.title, names(tile.tracks), tile.all])).toEqual([["Evenings", ["One"], "/api/recordings/evenings"], ["Walks", ["Birds"], null]]);
+    const start = (await show(context, ALL, "/channels")) as { data: Record<string, { parts: readonly { tiles: readonly { title: string; tracks: readonly { title: string }[]; all: string | null }[] }[] }> };
+    expect(start.data["channels.index"]!.parts[0]!.tiles.map((tile) => [tile.title, names(tile.tracks), tile.all])).toEqual([["Evenings", ["One"], "/api/recordings/evenings"], ["Walks", ["Birds"], null]]);
 
     // A recording's own page: what comes after it, and then from the beginning.
     const own = (await show(context, POST, "/channels/evenings/seven")) as { data: Record<string, { queue: readonly { title: string }[]; all: string | null }> };
     expect(names(own.data["channels.post"]!.queue)).toEqual(["Seven", "Eight", "One", "Two", "Three", "Four", "Five"]);
     expect(own.data["channels.post"]!.all).toBe("/api/recordings/evenings");
-    const [, , , , tooLong] = (await listPosts(db, { id, sort: "order" })).posts;
+    const [, , , , tooLong] = (await listPosts(db, { id, sort: "order", parent: null })).posts;
     expect(names(await soundsAfter(db, await page(), tooLong!, 2))).toEqual(["One", "Two"]);
 
     // The rest, for the player.
@@ -306,17 +309,17 @@ describe("the pages", () => {
   });
 
   it("split a list of hundreds, which is looked through on the site rather than in the browser", async () => {
-    const { db, context } = await pageOf(...Array.from({ length: 125 }, (_, index) => sound(`Evening ${index + 1}`)));
+    const { db, context } = await pageOf(...Array.from({ length: 155 }, (_, index) => sound(`Evening ${index + 1}`)));
     await db.prepare("UPDATE channels_pages SET sort = 'order'").run();
     type Shown = { html: string; data: Record<string, { posts: readonly { title: string }[]; tracks: readonly { title: string }[]; all: string | null; from: number; search: object | null; next: { href: string } | null }> };
     const first = (await show(context, PAGE, "/channels/evenings")) as Shown;
-    expect(first.data["channels.page"]).toMatchObject({ posts: { length: 120 }, tracks: [{ title: "Evening 1" }], all: "/api/recordings/evenings", from: 1, search: { text: "" }, next: { href: "/channels/evenings?page=2" } });
+    expect(first.data["channels.page"]).toMatchObject({ posts: { length: 150 }, tracks: [{ title: "Evening 1" }], all: "/api/recordings/evenings", from: 1, search: { text: "" }, next: { href: "/channels/evenings?page=2" } });
     const second = (await show(context, PAGE, "/channels/evenings?page=2")) as Shown;
     // "Play from the start" is still the start, and the numbers go on.
-    expect(second.data["channels.page"]).toMatchObject({ posts: { length: 5 }, tracks: [{ title: "Evening 1" }], from: 121, next: null });
-    expect(second.html).toMatch(/>121<\/span>.*Evening 121/);
-    const found = (await show(context, PAGE, "/channels/evenings?q=evening+12")) as Shown;
-    expect(found.data["channels.page"]!.posts.map((post) => post.title)).toEqual([12, 112, 120, 121, 122, 123, 124, 125].map((number) => `Evening ${number}`));
+    expect(second.data["channels.page"]).toMatchObject({ posts: { length: 5 }, tracks: [{ title: "Evening 1" }], from: 151, next: null });
+    expect(second.html).toMatch(/>151<\/span>.*Evening 151/);
+    const found = (await show(context, PAGE, "/channels/evenings?q=evening+15")) as Shown;
+    expect(found.data["channels.page"]!.posts.map((post) => post.title)).toEqual([15, 115, 150, 151, 152, 153, 154, 155].map((number) => `Evening ${number}`));
   });
 
   it("have a page for each post", async () => {
@@ -385,7 +388,7 @@ describe("the admin", () => {
     ]);
     const opened = await owner.open(ADMIN_PAGE, `/admin/channels/${id}`);
     expect(opened).toMatchObject({ html: expect.stringContaining("The walk, from above") });
-    expect((await listPosts(db, { id, sort: "order" })).total).toBe(4);
+    expect((await listPosts(db, { id, sort: "order", parent: null })).total).toBe(4);
   });
 
   it("arranges, changes, hides and deletes them", async () => {
@@ -409,7 +412,7 @@ describe("the admin", () => {
     const { db, id, send, owner } = await setUp({ kind: "text", text: "Boots on", isVisible: false, isWaiting: true }, { kind: "text", text: "Bring a coat", isVisible: false, isWaiting: true });
     expect(await owner.open(ADMIN_PAGE, `/admin/channels/${id}`)).toMatchObject({ html: expect.stringContaining("Show all 2") });
     await send({ intent: "showAll" });
-    expect((await listPosts(db, { id, sort: "newest" })).total).toBe(2);
+    expect((await listPosts(db, { id, sort: "newest", parent: null })).total).toBe(2);
     expect((await getPage(db, { id }))!.waiting).toBe(0);
   });
 
@@ -486,7 +489,7 @@ describe("YouTube", () => {
     const asked = youtube({ "feeds/videos.xml": () => new Response(feedText) });
     const { db, id, tueely } = await pageOf();
     expect(await connectYouTube(db, id, CHANNEL)).toEqual({ ok: true, title: "Weekend walks & talks" });
-    const [first] = (await listPosts(db, { id, sort: "newest" })).posts;
+    const [first] = (await listPosts(db, { id, sort: "newest", parent: null })).posts;
     expect(first).toMatchObject({ kind: "video", title: "Up the hill", text: "Bring \\*boots\\*.  \nAnd https://example.com/a_b_c", linkUrl: "https://www.youtube.com/watch?v=aaaaaaaaaaa", postedAt: "2026-03-04T10:00:00.000Z" });
 
     feedText = list(entry("bbbbbbbbbbb", "Mud", "2026-03-05T10:00:00+00:00", "shorts/bbbbbbbbbbb"), entry("aaaaaaaaaaa", "Up the big hill", "2026-03-04T10:00:00+00:00"));
@@ -496,7 +499,7 @@ describe("YouTube", () => {
     const later = Date.now() + 11 * 60_000;
     await Promise.all([refreshYouTube(tueely, later), refreshYouTube(tueely, later)]);
     expect(asked).toHaveLength(before + 1);
-    expect((await listPosts(db, { id, sort: "newest" })).posts.map((post) => [post.title, post.linkUrl])).toEqual([
+    expect((await listPosts(db, { id, sort: "newest", parent: null })).posts.map((post) => [post.title, post.linkUrl])).toEqual([
       ["Mud", "https://www.youtube.com/shorts/bbbbbbbbbbb"],
       ["Up the big hill", "https://www.youtube.com/watch?v=aaaaaaaaaaa"],
     ]);
@@ -514,7 +517,7 @@ describe("YouTube", () => {
     answer = () => new Response(null, { status: 404 });
     await refreshYouTube(tueely, Date.now() + 22 * 60_000);
     expect(await listSources(db, id)).toMatchObject([{ isThere: false }]);
-    expect((await listPosts(db, { id, sort: "newest" })).total).toBe(1);
+    expect((await listPosts(db, { id, sort: "newest", parent: null })).total).toBe(1);
   });
 
   it("can't be connected without a list there", async () => {

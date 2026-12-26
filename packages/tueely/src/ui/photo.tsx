@@ -4,6 +4,8 @@
 // missing still looks finished.
 import type { CSSProperties, ReactNode } from "react";
 import { photoSize } from "../core/index.js";
+import { lettering, signWidth } from "./sign.js";
+import { keepNames } from "./unbroken.js";
 
 export interface PhotoProps {
   /** null or empty draws the tile. */
@@ -59,7 +61,7 @@ export function Photo({ src, alt, name = alt, whole = false, cover = false, clas
             // Clear of what a card puts in the tile's corners: a flag at the top, a button at the bottom.
             <span className="absolute inset-x-[7cqw] top-[max(15cqh,3.25rem)] hidden @min-[9.25rem]:block">
               <span className="type-display block text-balance leading-[0.98] [overflow-wrap:anywhere]" style={{ fontSize: coverSize(name) }}>
-                {name.trim()}
+                {keepNames(name.trim())}
               </span>
             </span>
           ) : null}
@@ -70,9 +72,11 @@ export function Photo({ src, alt, name = alt, whole = false, cover = false, clas
   );
 }
 
-/** How big a name can be on a tile of its own, which is a container by size: a longer name is smaller, and so its longest word fits on a line. */
+/** How big a name can be on a tile of its own, which is a container by size: a longer name is smaller, and its longest word fits on a line in any typeface. */
 export function coverSize(name: string): string {
-  const longest = Math.max(1, ...name.trim().split(/\s+/).map((word) => word.length));
-  const size = Math.round(Math.min(26, 84 / (longest * 0.48), 76 / Math.sqrt(name.trim().length || 1)) * 10) / 10;
-  return `calc(min(${size}cqw, ${1.5 * size}cqh) * var(--display-scale))`;
+  const text = name.trim();
+  const rounded = (size: number) => Math.round(size * 10) / 10;
+  const most = rounded(Math.min(26, 76 / Math.sqrt(text.length || 1)));
+  const longest = Math.max(1, ...text.split(/\s+/).map((word) => signWidth(lettering(word))));
+  return `min(${most}cqw * var(--display-scale), ${rounded(1.5 * most)}cqh * var(--display-scale), ${rounded(78 / longest)}cqw / var(--display-ratio))`;
 }

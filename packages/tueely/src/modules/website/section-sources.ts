@@ -4,7 +4,7 @@ import type { RouterContextProvider } from "react-router";
 import { getTueely } from "../../server/index.js";
 import { listTopics } from "../blog/server.js";
 import { listForms } from "../forms/server.js";
-import { listPages } from "../channels/server.js";
+import { listPages, listPlaylists } from "../channels/server.js";
 import { getPlan } from "../giving/server.js";
 import { listServiceGroups } from "../services/server.js";
 import { listAllFlyers } from "../sharing/server.js";
@@ -23,7 +23,7 @@ export interface SectionChoice {
 export async function sectionSources(context: Readonly<RouterContextProvider>) {
   const { site, db } = getTueely(context);
   const has = (kind: SectionKind) => !SECTION_SOURCES[kind] || site.has(SECTION_SOURCES[kind]!);
-  const [links, people, faqs, forms, groups, topics, flyers, giving, channels] = await Promise.all([
+  const [links, people, faqs, forms, groups, topics, flyers, giving, channels, playlists] = await Promise.all([
     allLinks(context),
     listPeople(db, { includeHidden: true }),
     listFaqs(db, { includeHidden: true }),
@@ -32,7 +32,8 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     has("blog") ? listTopics(db) : [],
     has("sharing") ? listAllFlyers(db) : [],
     has("giving") ? getPlan(db) : null,
-    has("channels") ? listPages(db) : [],
+    has("channels") ? listPages(db, { look: "posts" }) : [],
+    has("channels") ? listPlaylists(db) : [],
   ]);
   const named = (names: readonly string[]): SectionChoice[] => [...new Set(names)].filter(Boolean).map((name) => ({ value: name, label: name }));
   const [teams, about] = [named(people.map((person) => person.team)), named(faqs.map((faq) => faq.topic))];
@@ -43,7 +44,7 @@ export async function sectionSources(context: Readonly<RouterContextProvider>) {
     people: teams,
     faq: about,
     form: forms.map((form) => ({ value: form.id, label: form.title })),
-    channels: channels.map((page) => ({ value: page.id, label: page.title })),
+    channels: channels.flatMap((page) => [page, ...playlists.filter((list) => list.parent?.id === page.id)]).map((page) => ({ value: page.id, label: page.parent ? `${page.parent.title}: ${page.title}` : page.title })),
     giving: (giving?.goals ?? []).map((goal) => ({ value: goal.id, label: goal.title })),
     sharing: flyers.map((flyer) => ({ value: flyer.id, label: flyer.title })),
   };

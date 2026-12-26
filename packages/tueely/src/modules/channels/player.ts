@@ -17,7 +17,7 @@ export interface PlayerTrack {
   readonly played: string;
   /** Where else it can be heard, for a browser that can't play it. */
   readonly elsewhere: string | null;
-  readonly page: { readonly title: string; readonly href: string; readonly image: string | null };
+  readonly page: { readonly title: string; readonly href: string; readonly image: string | null; readonly paint: number; readonly initial: string };
 }
 
 export interface Player {

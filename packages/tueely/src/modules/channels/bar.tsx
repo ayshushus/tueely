@@ -34,6 +34,8 @@ function clock(seconds: number): string {
   return whole >= 3600 ? `${Math.floor(whole / 3600)}:${pair(Math.floor((whole % 3600) / 60))}:${pair(whole % 60)}` : `${Math.floor(whole / 60)}:${pair(whole % 60)}`;
 }
 
+const coverOf = ({ page: { image, ...page } }: PlayerTrack) => ({ ...page, image: image ? { src: image, alt: "" } : null });
+
 export default function Bar({ words: w }: { readonly words: PlayerWords }) {
   const player = usePlayer();
   const bar = useRef<HTMLElement>(null);
@@ -52,7 +54,7 @@ export default function Bar({ words: w }: { readonly words: PlayerWords }) {
       </span>
       <div className="site-width flex items-center gap-x-4 py-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(20rem,1.5fr)_minmax(0,1fr)] md:gap-x-8">
         <button type="button" popoverTarget={PANEL} className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left md:flex-none">
-          <Cover title={track.page.title} image={track.page.image ? { src: track.page.image, alt: "" } : null} className="w-12 shrink-0 rounded-[min(var(--radius-photo),0.5rem)]! md:w-14" />
+          <Cover of={coverOf(track)} className="w-12 shrink-0 rounded-[min(var(--radius-photo),0.5rem)]! md:w-14" />
           <span className="min-w-0">
             <span className="block truncate font-semibold leading-snug group-hover:underline">{track.title}</span>
             <span className="block truncate text-sm text-muted-foreground">{player.hasFailed ? w["channels.player.failed"] : track.page.title}</span>
@@ -182,7 +184,7 @@ function Panel({ player, track, words: w }: { readonly player: Player; readonly 
   return (
     <Sheet id={PANEL} title={w["channels.player"]} closeLabel={w["channels.player.hide"]} className="tone-ink">
       <div className="px-6 pb-8 pt-7">
-        <Cover title={track.page.title} image={track.page.image ? { src: track.page.image, alt: "" } : null} className="mx-auto w-[min(17rem,38dvh)]" />
+        <Cover of={coverOf(track)} className="mx-auto w-[min(17rem,38dvh)]" />
         <p className="display-sm mt-6 [text-wrap:balance]">{track.title}</p>
         <p className="mt-1.5 text-muted-foreground">
           <Link to={track.page.href} className="underline-offset-4 hover:underline">

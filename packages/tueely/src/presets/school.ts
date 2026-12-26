@@ -67,6 +67,7 @@ export function school(): PresetDefinition {
       "channels.about": "Recordings, notes, files and live classes from your channels on Telegram and YouTube, on your own site by themselves.",
       "channels.intro": "Recordings, notes and files from our classes, as they're posted. Missed one? It's here.",
       "channels.back": "All our classes",
+      "channels.numbered": "Lesson {number}",
       "newsletter.intro": "New programs, dates to keep and what's been going on. Once or twice a month, and never anyone else's adverts.",
 
       "website.home.featured": "From the shop",

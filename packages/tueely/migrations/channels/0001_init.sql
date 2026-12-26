@@ -17,13 +17,26 @@ CREATE TABLE IF NOT EXISTS channels_pages (
   sort          TEXT NOT NULL DEFAULT 'newest' CHECK (sort IN ('newest', 'oldest', 'order')),
   -- Who finds it: "all", "link" for whoever has its address, or "none".
   shown         TEXT NOT NULL DEFAULT 'all' CHECK (shown IN ('all', 'link', 'none')),
+  -- "posts" one after another, or "quotes": each on a card, on the page for those.
+  look          TEXT NOT NULL DEFAULT 'posts' CHECK (look IN ('posts', 'quotes')),
   -- Whether people can save the recordings and files.
   can_save      INTEGER NOT NULL DEFAULT 1,
+  -- Makes playlists by itself, of recordings called "The third lesson of …".
+  makes_lists   INTEGER NOT NULL DEFAULT 1,
+  -- What it makes none of any more, because somebody deleted the one there was. One on each line.
+  no_lists      TEXT NOT NULL DEFAULT '',
+  -- For a playlist: the page whose recordings are in it. What's in it is in channels_listed.
+  parent_id     TEXT REFERENCES channels_pages (id) ON DELETE CASCADE,
+  -- A recording with one of these in its name comes to the playlist by itself. One on each line.
+  names         TEXT NOT NULL DEFAULT '',
+  -- What its recordings are lessons of, when most are, so they can be called "Lesson 3" in it. See series.ts.
+  series        TEXT NOT NULL DEFAULT '',
   position      INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS channels_pages_position ON channels_pages (position);
+CREATE INDEX IF NOT EXISTS channels_pages_parent ON channels_pages (parent_id);
 
 -- Where posts come from by themselves: a channel or group on Telegram, a channel or playlist on YouTube.
 CREATE TABLE IF NOT EXISTS channels_sources (
@@ -43,6 +56,10 @@ CREATE TABLE IF NOT EXISTS channels_sources (
   -- When its next live session starts, and since when one is going on.
   live_at       TEXT,
   live_since    TEXT,
+  -- The post on it that the weekly times were read from. NULL without one, and once somebody changed them here.
+  pinned        TEXT,
+  -- Whether its newest note is shown with the weekly times, for as long as it's news.
+  shows_notes   INTEGER NOT NULL DEFAULT 1,
   -- 0 when the site was taken out of it, or it's gone: nothing comes in any more.
   is_there      INTEGER NOT NULL DEFAULT 1,
   -- When the last post came in, and when the site last looked for one.
@@ -110,3 +127,51 @@ CREATE TABLE IF NOT EXISTS channels_files (
   position      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS channels_files_post ON channels_files (post_id, position);
+
+-- What's in a playlist. A recording stays on its own page, and can be in several.
+CREATE TABLE IF NOT EXISTS channels_listed (
+  list_id       TEXT NOT NULL REFERENCES channels_pages (id) ON DELETE CASCADE,
+  post_id       TEXT NOT NULL REFERENCES channels_posts (id) ON DELETE CASCADE,
+  -- It came by its "name", somebody put it there by "hand", or somebody took it "out": then its name doesn't bring it back.
+  how           TEXT NOT NULL DEFAULT 'hand' CHECK (how IN ('name', 'hand', 'out')),
+  position      INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (list_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS channels_listed_post ON channels_listed (post_id);
+
+-- What was said in words on a channel in the last days, whether or not its page takes notes.
+-- One right before a recording is that recording's name. Any other may say that tonight's class is off.
+CREATE TABLE IF NOT EXISTS channels_notes (
+  -- The message: "telegram:-1001234567890:42".
+  id            TEXT PRIMARY KEY,
+  chat_id       TEXT NOT NULL,
+  -- In markdown.
+  text          TEXT NOT NULL,
+  tags          TEXT NOT NULL DEFAULT '',
+  posted_at     TEXT NOT NULL,
+  -- How many recordings it's the name of.
+  used          INTEGER NOT NULL DEFAULT 0,
+  -- Somebody took it off the page with the weekly times.
+  is_hidden     INTEGER NOT NULL DEFAULT 0,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS channels_notes_chat ON channels_notes (chat_id, posted_at);
+
+-- What's live every week, and when.
+CREATE TABLE IF NOT EXISTS channels_times (
+  id            TEXT PRIMARY KEY,
+  -- The channel it's on, where people join. NULL for one that's only somewhere else, such as in a meeting.
+  page_id       TEXT REFERENCES channels_pages (id) ON DELETE CASCADE,
+  -- The channel or group whose pinned post says so. NULL for one that was added here.
+  source_id     TEXT REFERENCES channels_sources (id) ON DELETE SET NULL ON UPDATE CASCADE,
+  -- 0 is Monday and 6 is Sunday.
+  weekday       INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  -- "20:30", where the business is.
+  starts_at     TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  text          TEXT NOT NULL DEFAULT '',
+  -- Where people join it, when that isn't the channel.
+  join_url      TEXT,
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS channels_times_week ON channels_times (weekday, starts_at);

@@ -6,9 +6,10 @@ import { absoluteUrl, excerptOf, shareView, siteOrigin, withoutLinks } from "../
 import { getPageMeta, getTueely, visitorPicture } from "../../../server/index.js";
 import { BackLink, buttonClass, IconDownload, IconExternalLink, JsonLd, Markdown, PAGE_TOP, PictureButton, SectionHeading, ShareButton } from "../../../ui/index.js";
 import { Sleeve } from "../head.js";
+import { playlistsOf } from "../lists.js";
 import { besidePost, getPage, getPost, soundsAfter, soundType } from "../posts.js";
 import { CHANNEL_WORDS, playable, PlayButton, PostBody, TagLinks, TrackList } from "../ui.js";
-import { channelPicture, pageView, postView, tracksHref } from "../views.js";
+import { channelPicture, pageView, postView, postViews, tracksHref } from "../views.js";
 
 /** How many other recordings are listed under one. */
 const OTHERS = 6;
@@ -16,10 +17,14 @@ const OTHERS = 6;
 export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const { db, site } = getTueely(context);
   const page = await getPage(db, { slug: params.page ?? "" });
-  const post = page && page.shown !== "none" ? await getPost(db, { pageId: page.id, slug: params.post ?? "" }) : null;
+  const post = page && page.shown !== "none" ? await getPost(db, { page, slug: params.post ?? "" }) : null;
   if (!page || !post?.isVisible) throw new Response(site.t("channels.notFound"), { status: 404 });
-  const [after, beside] = await Promise.all([post.kind === "sound" ? soundsAfter(db, page, post, OTHERS) : [], post.kind === "sound" ? null : besidePost(db, page, post)]);
-  const others = after.map((entry) => postView(site, page, entry));
+  // A lesson goes on with the next one, whichever way somebody came to it.
+  const [list] = page.parent || post.kind !== "sound" ? [] : ((await playlistsOf(db, [post.id])).get(post.id) ?? []);
+  const inList = (list && (await getPage(db, { id: list.id }))) || page;
+  const isHere = post.files.some((file) => file.kind === "sound" && (file.url ?? file.telegramId) !== null);
+  const [after, beside] = await Promise.all([post.kind === "sound" ? soundsAfter(db, inList, post, OTHERS, { all: !isHere }) : [], post.kind === "sound" ? null : besidePost(db, page, post)]);
+  const others = await postViews(db, site, after, () => inList);
   const text = withoutLinks(post.text, site.isOff);
   const view = { ...postView(site, page, post), text };
   const sound = post.files.find((file) => file.kind === "sound");
@@ -29,16 +34,19 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const turn = (entry: typeof post | null | undefined) => (entry ? { href: site.href("channels.post", { page: page.slug, post: entry.slug }), title: postView(site, page, entry).name } : null);
   return {
     meta: [
-      ...getPageMeta(context, request, { title: view.name, description: about || [page.title, view.credit, view.isDated ? view.date.long : ""].filter(Boolean).join(", "), ...(picture ? { image: picture } : {}) }),
+      // The same one is in a playlist too: its own page's address is the one to find.
+      ...getPageMeta(context, request, { path: site.href("channels.post", { page: (page.parent ?? page).slug, post: post.slug }), title: view.name, description: about || [page.title, view.credit, view.isDated ? view.date.long : ""].filter(Boolean).join(", "), ...(picture ? { image: picture } : {}) }),
       ...(page.shown === "link" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
     ],
     page: pageView(site, page),
+    cover: pageView(site, inList),
+    list: list ? { said: site.t("channels.inPlaylist"), title: inList.title, href: site.href("channels.page", { page: inList.slug }) } : null,
     post: view,
     about: [view.credit || page.credit, view.isDated ? view.date.long : ""].filter(Boolean).join(", "),
     others,
-    queue: playable([view, ...others]),
+    queue: playable([postView(site, inList, post), ...others]),
     // In the page's own order, for as long as somebody goes on listening.
-    all: others.length > 0 ? tracksHref(site, page) : null,
+    all: others.length > 0 ? tracksHref(site, inList) : null,
     save: page.canSave && view.play ? `${view.play.src}${view.play.src.includes("?") ? "&" : "?"}download` : null,
     share: shareView(site, origin, { path: view.href, title: view.name, text: about || page.title }),
     picture: await visitorPicture(context, request, channelPicture(view)),
@@ -57,7 +65,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
         : null,
     previous: turn(beside?.previous),
     next: turn(beside?.next),
-    labels: { save: site.t("channels.save"), more: site.t("channels.more", { page: page.title }), previous: site.t(page.sort === "newest" ? "channels.newerPost" : "channels.previousPost"), next: site.t(page.sort === "newest" ? "channels.olderPost" : "channels.nextPost") },
+    labels: { save: site.t("channels.save"), more: site.t("channels.more", { page: inList.title }), previous: site.t(page.sort === "newest" ? "channels.newerPost" : "channels.previousPost"), next: site.t(page.sort === "newest" ? "channels.olderPost" : "channels.nextPost") },
     words: wordsFor(site.t, CHANNEL_WORDS),
   };
 }
@@ -73,11 +81,11 @@ export default function PostPage() {
 
 type Data = ReturnType<typeof useLoaderData<typeof loader>>;
 
-function Recording({ page, post, about, queue, all, others, save, share, picture, structuredData, labels, words }: Data) {
+function Recording({ page, cover, list, post, about, queue, all, others, save, share, picture, structuredData, labels, words }: Data) {
   const there = post.onlyThere ?? post.elsewhere;
   return (
     <>
-      <Sleeve cover={page} back={{ href: page.href, label: page.title }} title={post.name} about={about} text="">
+      <Sleeve cover={cover} back={{ href: page.href, label: page.title }} title={post.name} about={about} list={list} text="">
         {post.play ? <PlayButton tracks={queue} all={all} only={post.id} words={words} /> : null}
         {there ? (
           <a href={there.href} target="_blank" rel="noopener noreferrer" className={buttonClass(post.play ? "outline" : "primary", "lg")}>

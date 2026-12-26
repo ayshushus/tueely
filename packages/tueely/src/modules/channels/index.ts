@@ -64,13 +64,21 @@ export function channels() {
     migrations: "migrations/channels",
     vocabulary: CHANNELS_VOCABULARY,
     sitemapPaths: async (db, href) => {
-      const { results } = await db
-        .prepare(
-          `SELECT c.slug, c.title, p.slug AS post, p.title AS name FROM channels_pages c JOIN channels_posts p ON p.page_id = c.id AND p.is_visible = 1
-           WHERE c.shown = 'all' ORDER BY c.position, p.posted_at DESC LIMIT 5000`,
-        )
-        .all<{ slug: string; title: string; post: string; name: string }>();
-      const pages = new Map(results.map((row) => [row.slug, row.title]));
+      const [{ results }, playlists] = await Promise.all([
+        db
+          .prepare(
+            `SELECT c.slug, c.title, p.slug AS post, p.title AS name FROM channels_pages c JOIN channels_posts p ON p.page_id = c.id AND p.is_visible = 1
+             WHERE c.shown = 'all' ORDER BY c.position, p.posted_at DESC LIMIT 5000`,
+          )
+          .all<{ slug: string; title: string; post: string; name: string }>(),
+        db
+          .prepare(
+            `SELECT l.slug, l.title FROM channels_pages l JOIN channels_pages up ON up.id = l.parent_id AND up.shown = 'all'
+             WHERE l.shown = 'all' AND EXISTS (SELECT 1 FROM channels_listed e JOIN channels_posts p ON p.id = e.post_id AND p.is_visible = 1 WHERE e.list_id = l.id AND e.how != 'out') ORDER BY up.position, l.position`,
+          )
+          .all<{ slug: string; title: string }>(),
+      ]);
+      const pages = new Map([...results, ...playlists.results].map((row) => [row.slug, row.title]));
       return [
         ...[...pages].map(([slug, title]) => ({ path: href("channels.page", { page: slug }), title })),
         // A few words without a title are a post to read there, not a page of their own to find.
@@ -102,6 +110,17 @@ export const CHANNELS_VOCABULARY = {
   "channels.recordings": "{count} recordings",
   "channels.recordingsOne": "One recording",
   "channels.more": "More from {page}",
+  "channels.playlists": "Playlists",
+  "channels.playlistsCount": "{count} playlists",
+  "channels.playlistsOne": "One playlist",
+  "channels.allPlaylists": "All {count} playlists",
+  "channels.allPosts": "All {count} posts",
+  "channels.allRecordings": "All {count} recordings",
+  "channels.inPlaylist": "Part of",
+  // What a recording is called in a playlist of lessons, whatever its whole name is.
+  "channels.numbered": "Part {number}",
+  // And among other recordings: "Bread at home, Part 3".
+  "channels.listed": "{list}, {name}",
   "channels.show.all": "Everything",
   "channels.show.sound": "Recordings",
   "channels.show.video": "Videos",
@@ -125,6 +144,8 @@ export const CHANNELS_VOCABULARY = {
   "channels.play": "Play",
   "channels.pause": "Pause",
   "channels.playFirst": "Play from the start",
+  // The same on a page with the newest first.
+  "channels.playLatest": "Play the latest",
   "channels.resume": "Continue “{title}”",
   "channels.heard": "Heard",
   "channels.its": "About “{title}”",
@@ -134,11 +155,15 @@ export const CHANNELS_VOCABULARY = {
   "channels.join": "Follow us on {service}",
   "channels.elsewhere": "Open it on {service}",
   "channels.from": "From {name}",
-  "channels.onlyThere": "This one is too big to play here.",
-  "channels.onlyThereMembers": "This one is too big to play here. It opens on Telegram for everyone who has joined.",
+  "channels.onlyThere": "It plays where it was posted.",
+  "channels.onlyThereMembers": "It plays on Telegram, for everyone who has joined.",
+  "channels.tooBig": "This one is too big to play here.",
+  "channels.tooBigMembers": "This one is too big to play here. It opens on Telegram for everyone who has joined.",
   "channels.liveNow": "Live now",
   "channels.liveNext": "Live on {when}",
   "channels.liveJoin": "Join on {service}",
+  // A recording that goes on where another one stopped, after the same words.
+  "channels.nextPart": "{name} (part {number})",
   // What a post without words is called.
   "channels.untitled.text": "Note, {date}",
   "channels.untitled.photo": "Photo, {date}",
@@ -194,7 +219,26 @@ export const CHANNELS_VOCABULARY = {
   "channels.admin.kind.link": "Link",
   "channels.admin.plays": "played {count} times",
   "channels.admin.playsOne": "played once",
-  "channels.admin.onlyThere": "too big to play here",
+  "channels.admin.tooBig": "too big to play here",
+  "channels.admin.onlyThere": "only on Telegram",
+  "channels.admin.lists": "Playlists",
+  "channels.admin.listsAbout": "Recordings put together, such as every lesson of one class. New ones come in by themselves, by what they're called.",
+  "channels.admin.listEmpty": "Nothing in it yet",
+  "channels.admin.listName": "Start a playlist",
+  "channels.admin.listNameHint": "Call it what its recordings are called. Those with its name in theirs come in by themselves.",
+  "channels.admin.makes": "Make playlists by itself",
+  "channels.admin.makesHint": "Once there's a second lesson of something, its lessons get a playlist.",
+  "channels.admin.listDetails": "About this playlist",
+  "channels.admin.listed": "What's in it",
+  "channels.admin.listedNone": "Nothing yet. A recording with this playlist's name in its own comes in by itself.",
+  "channels.admin.putIn": "Put more in",
+  "channels.admin.putInAbout": "Everything else on “{page}”.",
+  "channels.admin.putInFind": "Find a recording",
+  "channels.admin.putInGo": "Put them in",
+  "channels.admin.takeOut": "Take “{name}” out of this playlist",
+  "channels.admin.takeOutShort": "Take it out",
+  "channels.admin.listDelete": "Delete this playlist",
+  "channels.admin.listDeleteConfirm": "Delete the playlist “{name}”? Its recordings stay on “{page}”.",
   "channels.admin.addTitle": "Add something yourself",
   "channels.admin.addAbout": "A post on Instagram, Facebook, TikTok, X, LinkedIn or Telegram, a video, a file on Google Drive: paste its address, and people can open it here.",
   "channels.admin.linkUrl": "Its address",
@@ -218,6 +262,10 @@ export const CHANNELS_VOCABULARY = {
   "channels.field.text": "What it is",
   "channels.field.credit": "Who's heard",
   "channels.field.creditHint": "A teacher, a speaker. A recording can have its own.",
+  "channels.field.creditList": "Without one, it's who's heard on “{page}”.",
+  "channels.field.names": "What its recordings are called",
+  "channels.field.namesHint": "One name on each line. A recording with one of them in its own comes in by itself.",
+  "channels.field.lists": "In which playlists",
   "channels.field.picture": "Picture",
   "channels.field.pictureHint": "Square works best. Without one, its name is the cover.",
   "channels.field.alt": "What the picture shows",
@@ -277,6 +325,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.source.connect": "Connect a channel",
   "channels.source.last": "The last post came in on {date}",
   "channels.source.lastNone": "Nothing has come in yet",
+  "channels.source.notYet": "Not connected yet. Add it under “Telegram”, and what's posted there comes in here.",
   "channels.source.gone": "The site was taken out of it on Telegram, so nothing comes in. Add it again.",
   "channels.source.goneYoutube": "YouTube doesn't show it to the public any more.",
   "channels.source.shows": "Show what comes in straight away",
@@ -311,6 +360,9 @@ export const CHANNELS_VOCABULARY = {
   "channels.activity.post": "Added “{name}” to “{page}”",
   "channels.activity.postSaved": "Changed the post “{name}”",
   "channels.activity.postDeleted": "Deleted the post “{name}”",
+  "channels.activity.listAdded": "Added the playlist “{name}”",
+  "channels.activity.listSaved": "Changed the playlist “{name}”",
+  "channels.activity.listDeleted": "Deleted the playlist “{name}”",
   "channels.activity.connected": "Connected “{chat}” to “{name}”",
   "channels.activity.disconnected": "Disconnected “{chat}”",
 };

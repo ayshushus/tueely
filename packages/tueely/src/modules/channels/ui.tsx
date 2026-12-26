@@ -8,6 +8,7 @@ import { searchable } from "../../core/index.js";
 import {
   Button,
   buttonClass,
+  coverSize,
   EmbedBox,
   IconCheck,
   IconChevronRight,
@@ -21,13 +22,16 @@ import {
   IconSearch,
   IconVideo,
   Input,
+  keepNames,
   Markdown,
+  MoreLink,
   Photo,
+  SectionHeading,
   serviceIcon,
   usePageViewer,
 } from "../../ui/index.js";
 import { everyTrack, HEARD, pause, play, usePlaces, usePlayer, type Places, type PlayerTrack } from "./player.js";
-import type { DocumentView, LiveView, PageView, PhotoView, PostView, VideoView } from "./views.js";
+import type { DocumentView, LiveView, PageView, PhotoView, PostView, ShelfPage, VideoView } from "./views.js";
 
 export { pause, play, usePlaces, usePlayer, type PlayerTrack } from "./player.js";
 
@@ -36,6 +40,7 @@ export const CHANNEL_WORDS = [
   "channels.play",
   "channels.pause",
   "channels.playFirst",
+  "channels.playLatest",
   "channels.resume",
   "channels.heard",
   "channels.its",
@@ -49,6 +54,8 @@ export const CHANNEL_WORDS = [
   "channels.morePhotos",
   "channels.onlyThere",
   "channels.onlyThereMembers",
+  "channels.tooBig",
+  "channels.tooBigMembers",
 ] as const;
 export type ChannelWords = Readonly<Record<(typeof CHANNEL_WORDS)[number], string>>;
 
@@ -90,8 +97,27 @@ export function AudioPlayer({ words }: { readonly words: PlayerWords }) {
   );
 }
 
-/** A square picture, like the cover of a book. Without one, the name is painted on it. */
-export function Cover({ title, image, priority = false, className, children }: { readonly title: string; readonly image: { readonly src: string; readonly alt: string } | null; readonly priority?: boolean; readonly className?: string; readonly children?: ReactNode }) {
+/**
+ * What covers are painted with, all from the site's own colours. A shelf of
+ * them goes through these in turn, so no two beside or above each other are
+ * the same in rows of two, three, four or six.
+ */
+const TONES = ["tone-brand", "tone-pale", "tone-ink", "tone-middle", "tone-deep"] as const;
+export const coverTone = (paint: number): string => TONES[paint % TONES.length]!;
+const isDark = (paint: number) => ["tone-ink", "tone-deep"].includes(coverTone(paint));
+
+export type CoverView = Pick<PageView, "title" | "image" | "paint" | "initial">;
+
+export interface CoverProps {
+  /** The page or playlist it's the cover of. */
+  readonly of: CoverView;
+  readonly priority?: boolean;
+  readonly className?: string;
+  readonly children?: ReactNode;
+}
+
+/** A square picture, like the cover of a book. Without one, it's painted: the name, and the letter it goes by standing on the lower edge. A small one has room for the letter only. */
+export function Cover({ of: { title, image, paint, initial }, priority = false, className, children }: CoverProps) {
   if (image)
     return (
       <Photo src={image.src} alt={image.alt} priority={priority} className={`aspect-square rounded-photo ${className ?? ""}`}>
@@ -99,9 +125,13 @@ export function Cover({ title, image, priority = false, className, children }: {
       </Photo>
     );
   return (
-    <span className={`relative block aspect-square overflow-hidden rounded-photo bg-primary text-primary-foreground [container-type:inline-size] ${className ?? ""}`}>
-      <span aria-hidden="true" className="absolute inset-x-[7cqw] top-[7cqw] line-clamp-4 text-[length:clamp(0.5rem,17cqw,6rem)] leading-[0.95]! type-display [overflow-wrap:anywhere]">
-        {title}
+    <span className={`relative block aspect-square overflow-hidden rounded-photo ${coverTone(paint)} ${className ?? ""}`}>
+      <span aria-hidden="true" className="absolute inset-0 [container-type:size]">
+        <span className="type-display absolute inset-0 grid place-items-center text-[62cqw] leading-none! @min-[7rem]:hidden">{initial}</span>
+        <span className="type-display absolute -bottom-[0.24em] left-[7cqw] hidden text-[88cqw] leading-none! opacity-[0.13] @min-[7rem]:block">{initial}</span>
+        <span className="type-display absolute inset-x-[8cqw] top-[8cqw] hidden leading-[0.98]! [overflow-wrap:anywhere] @min-[7rem]:block" style={{ fontSize: coverSize(title) }}>
+          {keepNames(title)}
+        </span>
       </span>
       {children}
     </span>
@@ -139,8 +169,21 @@ function useTracks(given: readonly PlayerTrack[], all: string | null): { readonl
   return isWhole ? { tracks: every.tracks, all: null } : { tracks: given, all };
 }
 
-/** Starts a list, goes on with it, or pauses it. With `only`, it's for that one of them, and the ones after it follow. With `all`, there are more at that address. */
-export function PlayButton({ tracks: given, all: more = null, only, words: w, size = "lg", className }: { readonly tracks: readonly PlayerTrack[]; readonly all?: string | null; readonly only?: string; readonly words: ChannelWords; readonly size?: "md" | "lg"; readonly className?: string }) {
+export interface PlayButtonProps {
+  readonly tracks: readonly PlayerTrack[];
+  /** Where the rest is, when there are more. */
+  readonly all?: string | null;
+  /** It's for this one of them, and the ones after it follow. */
+  readonly only?: string;
+  /** The first one is the newest, not where people start. */
+  readonly isNewest?: boolean;
+  readonly words: ChannelWords;
+  readonly size?: "md" | "lg";
+  readonly className?: string;
+}
+
+/** Starts a list, goes on with it, or pauses it. */
+export function PlayButton({ tracks: given, all: more = null, only, isNewest = false, words: w, size = "lg", className }: PlayButtonProps) {
   const { queue, index, state } = usePlayer();
   const places = usePlaces();
   const { tracks, all } = useTracks(given, more);
@@ -151,7 +194,7 @@ export function PlayButton({ tracks: given, all: more = null, only, words: w, si
   const isOn = at >= 0 && state !== "paused";
   const first = only ? tracks.findIndex((track) => track.id === only) : 0;
   const start = at >= 0 ? at : going ? tracks.indexOf(going) : first;
-  const label = at >= 0 ? w[isOn ? "channels.pause" : "channels.play"] : only || (tracks.length === 1 && !all) ? w["channels.play"] : going ? w["channels.resume"].replace("{title}", going.title) : w["channels.playFirst"];
+  const label = at >= 0 ? w[isOn ? "channels.pause" : "channels.play"] : only || (tracks.length === 1 && !all) ? w["channels.play"] : going ? w["channels.resume"].replace("{title}", going.title) : w[isNewest ? "channels.playLatest" : "channels.playFirst"];
   const Icon = isOn ? IconPause : IconPlay;
   return (
     <button type="button" onClick={() => play(tracks, start, all)} className={`${buttonClass("primary", size)} max-w-full ${className ?? ""}`}>
@@ -163,6 +206,8 @@ export function PlayButton({ tracks: given, all: more = null, only, words: w, si
 
 /** A list this long has a box to find something in it. */
 const LONG = 12;
+/** And one of names this short goes in two columns, where there's room for them. */
+const SHORT = 34;
 
 export interface TrackListProps {
   readonly posts: readonly PostView[];
@@ -186,10 +231,10 @@ export function TrackList({ posts, words: w, queue, all = null, numbered = false
   const [typed, setTyped] = useState("");
   const wanted = searchable(useDeferredValue(typed).trim());
   const rows = posts.map((post, index) => ({ post, number: from + index, about: [mixed ? post.page.title : "", post.credit, post.isDated ? post.date.long : ""].filter(Boolean).join(", ") }));
-  const shown = rows.filter(({ post, number, about }) => !wanted || searchable(`${post.name} ${about} ${post.tags.map((tag) => tag.name).join(" ")}`).includes(wanted) || String(number) === wanted);
+  const shown = rows.filter(({ post, number, about }) => !wanted || searchable(`${post.label} ${post.name} ${about} ${post.tags.map((tag) => tag.name).join(" ")}`).includes(wanted) || (numbered && String(number) === wanted));
   const plays = useTracks(queue ?? playable(posts), all);
-  // Many with only a name go side by side on a wide screen, down the first column and then the second.
-  const half = shown.length > LONG && shown.every(({ about }) => !about) ? Math.ceil(shown.length / 2) : 0;
+  // Many short ones go side by side on a wide screen, down the first column and then the second.
+  const half = shown.length > LONG && shown.every(({ post, about }) => post.label.length <= SHORT && about.length <= SHORT) ? Math.ceil(shown.length / 2) : 0;
   return (
     <div className={className}>
       {search && posts.length > LONG ? (
@@ -213,12 +258,12 @@ export function TrackList({ posts, words: w, queue, all = null, numbered = false
   );
 }
 
-/** The round button in front of a recording, which its whole row presses. */
-function PlayMark({ isCurrent, isOn, isOurs, label }: { readonly isCurrent: boolean; readonly isOn: boolean; readonly isOurs: boolean; readonly label: string }) {
-  const Icon = !isOurs ? IconExternalLink : isOn ? IconPause : IconPlay;
+/** The round button in front of a recording, which its whole row presses. One that plays somewhere else has the sign of where. */
+function PlayMark({ isCurrent, isOn, there, label }: { readonly isCurrent: boolean; readonly isOn: boolean; readonly there: string | null; readonly label: string }) {
+  const Icon = there ? serviceIcon(there) : isOn ? IconPause : IconPlay;
   return (
     <span className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${isCurrent ? "bg-primary text-primary-foreground" : "border border-border group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"}`}>
-      <Icon className={`size-[1.125rem] ${isOurs ? "fill-current" : ""} ${isOurs && !isOn ? "translate-x-px" : ""}`} label={label} />
+      <Icon className={`size-[1.125rem] ${there ? "" : "fill-current"} ${there || isOn ? "" : "translate-x-px"}`} label={label} />
     </span>
   );
 }
@@ -233,11 +278,11 @@ function TrackRow({ post, about, number, queue, all, words: w, className }: { re
   const share = isCurrent ? player.at / (player.seconds ?? seconds ?? Infinity) : place && place !== HEARD && seconds ? place / seconds : 0;
   const row = (
     <>
-      <PlayMark isCurrent={isCurrent} isOn={isOn} isOurs={ours !== null} label={ours ? w[isOn ? "channels.pause" : "channels.play"] : (post.onlyThere?.label ?? "")} />
+      <PlayMark isCurrent={isCurrent} isOn={isOn} there={ours ? null : (post.onlyThere?.href ?? null)} label={ours ? w[isOn ? "channels.pause" : "channels.play"] : (post.onlyThere?.label ?? "")} />
       {number === null ? null : <span className="type-figures w-[3ch] shrink-0 text-right text-muted-foreground">{number}</span>}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[1.0625rem] font-semibold leading-snug" dir="auto">
-          {post.name}
+          {post.label}
         </span>
         {about ? <span className="mt-0.5 block truncate text-[0.9375rem] text-muted-foreground">{about}</span> : null}
       </span>
@@ -392,7 +437,7 @@ export function PostBody({ post, text = post.text, words, all = false, className
       {post.from ? <p className="text-[0.9375rem] text-muted-foreground">{post.from}</p> : null}
       {onlyThere ? (
         <div className="grid gap-4 rounded-[min(var(--radius-card),1.25rem)] bg-muted p-5 sm:p-6">
-          <p className="font-medium leading-snug">{words[onlyThere.isPrivate ? "channels.onlyThereMembers" : "channels.onlyThere"]}</p>
+          <p className="font-medium leading-snug">{words[onlyThere.isTooBig ? (onlyThere.isPrivate ? "channels.tooBigMembers" : "channels.tooBig") : onlyThere.isPrivate ? "channels.onlyThereMembers" : "channels.onlyThere"]}</p>
           <div className="flex flex-wrap gap-2.5">
             {[onlyThere, ...(onlyThere.join ? [onlyThere.join] : [])].map((to, index) => (
               <a key={to.href} href={to.href} target="_blank" rel="noopener noreferrer" className={buttonClass(index === 0 ? "primary" : "outline", "md")}>
@@ -561,16 +606,16 @@ function CardPlay({ post, words: w }: { readonly post: PostView; readonly words:
  * screen has the words beside the cover: a square half the page wide would
  * push them out of the window.
  */
-export function PageTiles({ pages, words, className }: { readonly pages: readonly (PageView & { readonly tracks: readonly PlayerTrack[]; readonly all: string | null; readonly live: string | null })[]; readonly words: ChannelWords; readonly className?: string }) {
+export function PageTiles({ pages, words, className }: { readonly pages: readonly (ShelfPage & { readonly live: string | null })[]; readonly words: ChannelWords; readonly className?: string }) {
   const isFew = pages.length < 3;
   return (
     <ul className={`grid gap-x-8 gap-y-12 sm:grid-cols-2 ${isFew ? "lg:gap-x-12" : "lg:grid-cols-3"} ${className ?? ""}`}>
       {pages.map((page) => (
         <li key={page.id} className={`group relative ${isFew ? "lg:grid lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-x-7" : ""}`}>
           <div className="relative">
-            <Cover title={page.title} image={page.image} />
+            <Cover of={page} />
             {page.live ? <span className="absolute left-4 top-4 rounded-control bg-primary-foreground px-3 py-1.5 text-sm font-bold text-primary">{page.live}</span> : null}
-            <CoverPlay tracks={page.tracks} all={page.all} words={words} title={page.title} />
+            <CoverPlay of={page} words={words} />
           </div>
           <div className={isFew ? "mt-5 lg:mt-0" : "mt-5"}>
             <h2 className="display-sm" dir="auto">
@@ -591,8 +636,45 @@ export function PageTiles({ pages, words, className }: { readonly pages: readonl
   );
 }
 
+/**
+ * Playlists side by side like books on a shelf: small, so there can be many.
+ * A painted cover has the name on it. Under a picture it's written.
+ */
+export function Shelf({ pages, words, className }: { readonly pages: readonly ShelfPage[]; readonly words: ChannelWords; readonly className?: string }) {
+  return (
+    <ul className={`grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-8 lg:gap-y-11 ${className ?? ""}`}>
+      {pages.map((page) => (
+        <li key={page.id} className="group relative">
+          <div className="relative">
+            <Cover of={page} />
+            <CoverPlay of={page} words={words} isSmall />
+          </div>
+          <h3 className={page.image ? "mt-3.5 text-pretty font-bold leading-snug" : ""} dir="auto">
+            <Link to={page.href} prefetch="intent" className="underline-offset-4 after:absolute after:inset-0 group-hover:underline">
+              <span className={page.image ? "" : "sr-only"}>{page.title}</span>
+            </Link>
+          </h3>
+          <p className={`${page.image ? "mt-0.5" : "mt-3 underline-offset-4 group-hover:underline"} text-[0.9375rem] text-muted-foreground`}>{page.size}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A page's playlists, under its name, with the way to everything on it. */
+export function ShelfSection({ title, text, pages, link, words, className }: { readonly title: string; readonly text?: string; readonly pages: readonly ShelfPage[]; readonly link?: { readonly href: string; readonly label: string } | null; readonly words: ChannelWords; readonly className?: string }) {
+  return (
+    <section className={className}>
+      <SectionHeading title={title} {...(text ? { text } : {})} {...(link ? { link } : {})} />
+      <Shelf pages={pages} words={words} />
+      {/* After a long shelf the way on is further up than anyone would look for it. */}
+      {link && pages.length > 6 ? <MoreLink {...link} className="mt-10 sm:hidden" /> : null}
+    </section>
+  );
+}
+
 /** A round button on a cover, above the link that covers the rest. */
-function CoverPlay({ tracks: given, all: more, words: w, title }: { readonly tracks: readonly PlayerTrack[]; readonly all: string | null; readonly words: ChannelWords; readonly title: string }) {
+function CoverPlay({ of: { title, image, paint, tracks: given, all: more }, words: w, isSmall = false }: { readonly of: CoverView & Pick<ShelfPage, "tracks" | "all">; readonly words: ChannelWords; readonly isSmall?: boolean }) {
   const { queue, index, state } = usePlayer();
   const places = usePlaces();
   const { tracks, all } = useTracks(given, more);
@@ -607,9 +689,9 @@ function CoverPlay({ tracks: given, all: more, words: w, title }: { readonly tra
         type="button"
         aria-label={`${w[isOn ? "channels.pause" : "channels.play"]}: ${title}`}
         onClick={() => play(tracks, at >= 0 ? at : going ? tracks.indexOf(going) : 0, all)}
-        className="pointer-events-auto absolute bottom-4 right-4 grid size-16 cursor-pointer place-items-center rounded-full bg-primary-foreground text-primary shadow-lg shadow-ink/25 transition-transform hover:scale-105 active:scale-100"
+        className={`pointer-events-auto absolute grid cursor-pointer place-items-center rounded-full shadow-lg shadow-ink/25 transition-transform hover:scale-105 active:scale-100 ${!image && isDark(paint) ? "bg-ink-foreground text-ink" : "bg-primary-foreground text-primary"} ${isSmall ? "bottom-2.5 right-2.5 size-11 sm:bottom-3 sm:right-3 sm:size-12" : "bottom-4 right-4 size-16"}`}
       >
-        <Icon className={`size-6 fill-current ${isOn ? "" : "translate-x-0.5"}`} />
+        <Icon className={`fill-current ${isSmall ? "size-4.5" : "size-6"} ${isOn ? "" : "translate-x-0.5"}`} />
       </button>
     </span>
   );

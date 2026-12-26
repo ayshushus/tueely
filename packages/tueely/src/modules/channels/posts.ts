@@ -2,27 +2,44 @@
 // client's own pages: import from "tueely/channels/server".
 import { dateFormat, excerptOf, isLocalDate, localDate, markdownText, numberFormat, slugify, type ResolvedSite } from "../../core/index.js";
 import { deleteFile, deleteFiles, freeSlug, keepFile, moveRow, newId, sqlContains, type Database, type TueelyServerContext } from "../../server/index.js";
-import { POST_KINDS, SHOWN, SORTS, TAKES, type ChannelShown, type ChannelSort, type FileKind, type PostKind } from "./kinds.js";
+import { LOOKS, POST_KINDS, SHOWN, SORTS, TAKES, type ChannelLook, type ChannelShown, type ChannelSort, type FileKind, type PostKind } from "./kinds.js";
 
-export type { ChannelShown, ChannelSort, FileKind, PostKind } from "./kinds.js";
+export type { ChannelLook, ChannelShown, ChannelSort, FileKind, PostKind } from "./kinds.js";
 
-/** A page for what's posted: a class, a series of talks, the kitchen's notes. */
+/**
+ * A page for what's posted: a class, a series of talks, the kitchen's notes.
+ * A playlist is one too, with recordings of another page in it: see lists.ts.
+ */
 export interface ChannelPage {
   readonly id: string;
   readonly slug: string;
   readonly title: string;
   readonly text: string;
-  /** Who's heard, on every recording that doesn't say. */
+  /** Who's heard, on every recording that doesn't say. For a playlist without one, its page's. */
   readonly credit: string;
   readonly imageUrl: string | null;
   readonly imageAlt: string;
   readonly joinUrl: string | null;
   readonly sort: ChannelSort;
+  /** Who finds it. Nobody finds a playlist of a page that's hidden. */
   readonly shown: ChannelShown;
+  readonly look: ChannelLook;
   readonly canSave: boolean;
+  /** For a playlist: the page whose recordings are in it. */
+  readonly parent: { readonly id: string; readonly slug: string; readonly title: string } | null;
+  /** What it says itself, for its editor. */
+  readonly own: { readonly credit: string; readonly shown: ChannelShown };
+  /** For a playlist: a recording with one of these in its name comes to it by itself. */
+  readonly names: readonly string[];
+  /** For a playlist: what its recordings are lessons of. Empty when each has a name of its own. */
+  readonly series: string;
+  /** Whether it makes playlists of its recordings by itself. */
+  readonly makesLists: boolean;
+  readonly position: number;
   /** How many posts are on the site, how many of them are recordings, and how long those are together. */
   readonly count: number;
   readonly sounds: number;
+  /** 0 when it isn't known of every one. */
   readonly seconds: number;
   readonly lastAt: string | null;
   /** Those that came by themselves and nobody has looked at. */
@@ -93,9 +110,22 @@ interface PageRow {
   join_url: string | null;
   sort: string;
   shown: string;
+  look: string;
   can_save: number;
+  makes_lists: number;
+  parent_id: string | null;
+  names: string;
+  series: string;
+  position: number;
+  up_slug: string | null;
+  up_title: string | null;
+  up_credit: string | null;
+  up_join_url: string | null;
+  up_shown: string | null;
+  up_can_save: number | null;
   count: number;
   sounds: number;
+  timed: number | null;
   seconds: number | null;
   last_at: string | null;
   waiting: number | null;
@@ -150,22 +180,32 @@ interface FileRow {
 
 const oneOf = <T extends string>(all: readonly T[], value: string, otherwise: T): T => all.find((entry) => entry === value) ?? otherwise;
 const numberOrNull = (value: number | null) => (value === null ? null : Number(value));
+/** What's on the lines of a text, without the empty ones. */
+export const linesOf = (text: string): string[] => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
 const toPage = (row: PageRow): ChannelPage => ({
   id: row.id,
   slug: row.slug,
   title: row.title,
   text: row.text,
-  credit: row.credit,
+  credit: row.credit || (row.up_credit ?? ""),
   imageUrl: row.image_url,
   imageAlt: row.image_alt,
-  joinUrl: row.join_url,
+  joinUrl: row.join_url ?? row.up_join_url,
   sort: oneOf(SORTS, row.sort, "newest"),
-  shown: oneOf(SHOWN, row.shown, "none"),
-  canSave: row.can_save === 1,
+  // The stricter of the two: SHOWN goes from everybody to nobody.
+  shown: SHOWN[Math.max(SHOWN.indexOf(oneOf(SHOWN, row.shown, "none")), row.up_shown === null ? 0 : SHOWN.indexOf(oneOf(SHOWN, row.up_shown, "none")))]!,
+  look: oneOf(LOOKS, row.look, "posts"),
+  canSave: (row.up_can_save ?? row.can_save) === 1,
+  parent: row.parent_id && row.up_slug !== null ? { id: row.parent_id, slug: row.up_slug, title: row.up_title ?? "" } : null,
+  own: { credit: row.credit, shown: oneOf(SHOWN, row.shown, "none") },
+  names: linesOf(row.names),
+  series: row.series,
+  makesLists: row.makes_lists === 1,
+  position: Number(row.position),
   count: Number(row.count),
   sounds: Number(row.sounds),
-  seconds: Number(row.seconds ?? 0),
+  seconds: Number(row.timed ?? 0) === Number(row.sounds) ? Number(row.seconds ?? 0) : 0,
   lastAt: row.last_at,
   waiting: Number(row.waiting ?? 0),
 });
@@ -218,26 +258,47 @@ const toPost = (row: PostRow, files: readonly ChannelFile[]): ChannelPost => ({
   files,
 });
 
-// Each page with what's counted of its posts, in one look at them.
-const PAGES = `SELECT p.*, COALESCE(c.count, 0) AS count, COALESCE(c.sounds, 0) AS sounds, c.seconds, c.last_at, c.waiting FROM channels_pages p LEFT JOIN (
-  SELECT o.page_id, SUM(o.is_visible) AS count, SUM(o.is_visible AND o.kind = 'sound') AS sounds, SUM(CASE WHEN o.is_visible = 1 AND o.kind = 'sound' THEN f.seconds END) AS seconds,
-    MAX(CASE WHEN o.is_visible = 1 THEN o.posted_at END) AS last_at, SUM(o.is_waiting) AS waiting
-  FROM channels_posts o LEFT JOIN channels_files f ON f.post_id = o.id AND f.kind = 'sound' GROUP BY o.page_id
-) c ON c.page_id = p.id`;
+/** A page's own posts, and the recordings that are in a playlist. `on_id` is that page or playlist, and `place` where it is in there. */
+const POSTED = "SELECT *, page_id AS on_id, position AS place FROM channels_posts";
+const LISTED = "SELECT p.*, l.list_id AS on_id, l.position AS place FROM channels_listed l JOIN channels_posts p ON p.id = l.post_id WHERE l.how != 'out'";
+const postsOn = (page: Pick<ChannelPage, "parent">) => `(${page.parent ? LISTED : POSTED})`;
 
-/** In the owner's order. Without `all`, only those for everyone that have a post, or a live session coming. */
-export async function listPages(db: Database, { all = false }: { readonly all?: boolean } = {}): Promise<ChannelPage[]> {
-  const { results } = await db
-    .prepare(
-      `${PAGES} ${all ? "" : "WHERE p.shown = 'all' AND (COALESCE(c.count, 0) > 0 OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND (s.live_at IS NOT NULL OR s.live_since IS NOT NULL)))"} ORDER BY p.position, p.created_at`,
-    )
-    .all<PageRow>();
+/** Pages with what's counted of what's on them. `which` narrows them down by columns of their own, on `p`. */
+const pages = (which: string) => `SELECT p.*, up.slug AS up_slug, up.title AS up_title, up.credit AS up_credit, up.join_url AS up_join_url, up.shown AS up_shown, up.can_save AS up_can_save,
+    COALESCE(c.count, 0) AS count, COALESCE(c.sounds, 0) AS sounds, c.timed, c.seconds, c.last_at, c.waiting
+  FROM channels_pages p LEFT JOIN channels_pages up ON up.id = p.parent_id LEFT JOIN (
+    SELECT o.on_id, SUM(o.is_visible) AS count, SUM(o.is_visible AND o.kind = 'sound') AS sounds, SUM(o.is_visible AND o.kind = 'sound' AND f.seconds IS NOT NULL) AS timed,
+      SUM(CASE WHEN o.is_visible = 1 AND o.kind = 'sound' THEN f.seconds END) AS seconds,
+      MAX(CASE WHEN o.is_visible = 1 THEN o.posted_at END) AS last_at, SUM(o.is_waiting) AS waiting
+    FROM (${POSTED} UNION ALL ${LISTED}) o LEFT JOIN channels_files f ON f.post_id = o.id AND f.kind = 'sound'
+    WHERE o.on_id IN (SELECT p.id FROM channels_pages p WHERE ${which}) GROUP BY o.on_id
+  ) c ON c.on_id = p.id WHERE ${which}`;
+const IN_ORDER = "ORDER BY p.position, p.created_at";
+
+/**
+ * The pages, without their playlists, in the owner's order. Without `all`,
+ * only those for everyone that have a post, or a live session coming.
+ * `look` is for those that look like that.
+ */
+export async function listPages(db: Database, { all = false, look = null }: { readonly all?: boolean; readonly look?: ChannelLook | null } = {}): Promise<ChannelPage[]> {
+  const isWanted = `p.parent_id IS NULL${look ? ` AND p.look = '${look}'` : ""}${all ? "" : " AND p.shown = 'all'"}`;
+  const hasSomething = "(COALESCE(c.count, 0) > 0 OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND (s.live_at IS NOT NULL OR s.live_since IS NOT NULL)))";
+  const { results } = await db.prepare(`${pages(isWanted)} ${all ? "" : `AND ${hasSomething}`} ${IN_ORDER}`).all<PageRow>();
   return results.map(toPage);
 }
 
+/** The playlists of a page, or of every page, in the owner's order. Without `all`, only those for everyone that have something in them. */
+export async function listPlaylists(db: Database, { of, all = false }: { readonly of?: string; readonly all?: boolean } = {}): Promise<ChannelPage[]> {
+  const isWanted = `${of === undefined ? "p.parent_id IS NOT NULL" : "p.parent_id = ?1"}${all ? "" : " AND p.shown = 'all'"}`;
+  const query = db.prepare(`${pages(isWanted)} ${all ? "" : "AND COALESCE(c.count, 0) > 0"} ${IN_ORDER}`);
+  const { results } = await (of === undefined ? query : query.bind(of)).all<PageRow>();
+  return results.map(toPage);
+}
+
+/** A page or a playlist. */
 export async function getPage(db: Database, by: { readonly id: string } | { readonly slug: string }): Promise<ChannelPage | null> {
   const [column, value] = "id" in by ? ["id", by.id] : ["slug", by.slug];
-  const row = await db.prepare(`${PAGES} WHERE p.${column} = ?`).bind(value).first<PageRow>();
+  const row = await db.prepare(pages(`p.${column} = ?1`)).bind(value).first<PageRow>();
   return row ? toPage(row) : null;
 }
 
@@ -256,10 +317,12 @@ export async function getSource(db: Database, id: string): Promise<ChannelSource
 }
 
 const ORDERS: Readonly<Record<ChannelSort, string>> = {
-  newest: "posted_at DESC, position DESC",
-  oldest: "posted_at, position",
-  order: "position, created_at",
+  newest: "posted_at DESC, place DESC",
+  oldest: "posted_at, place",
+  order: "place, created_at",
 };
+/** What's asked of a page to list what's on it. */
+export type PageOfPosts = Pick<ChannelPage, "id" | "sort" | "parent">;
 
 export interface PostQuery {
   /** Those of one kind only. "picture" is photos and videos. */
@@ -275,13 +338,16 @@ export interface PostQuery {
   readonly sort?: ChannelSort;
   /** Only what's news: nothing from a page the owner put in an order of their own. */
   readonly news?: boolean;
+  /** From pages that look like this, when it's from every page. Default: those of posts. */
+  readonly look?: ChannelLook;
 }
 
-/** Posts of one page, or of every page that's for everyone. */
-export async function listPosts(db: Database, page: Pick<ChannelPage, "id" | "sort"> | null, query: PostQuery = {}): Promise<{ readonly posts: readonly ChannelPost[]; readonly total: number }> {
-  const { kind, tag, text = "", limit = 30, offset = 0, all = false, waiting = false, news = false, sort = page?.sort ?? "newest" } = query;
+/** What's on one page or in one playlist, or what was posted on every page that's for everyone. */
+export async function listPosts(db: Database, page: PageOfPosts | null, query: PostQuery = {}): Promise<{ readonly posts: readonly ChannelPost[]; readonly total: number }> {
+  const { kind, tag, text = "", limit = 30, offset = 0, all = false, waiting = false, news = false, look = "posts", sort = page?.sort ?? "newest" } = query;
   const words = text.trim().split(/\s+/).filter(Boolean).slice(0, 6);
-  const wheres = [page ? "page_id = ?" : `page_id IN (SELECT id FROM channels_pages WHERE shown = 'all'${news ? " AND sort != 'order'" : ""})`];
+  const from = page ? postsOn(page) : `(${POSTED})`;
+  const wheres = [page ? "on_id = ?" : `page_id IN (SELECT id FROM channels_pages WHERE shown = 'all' AND look = '${look}'${news ? " AND sort != 'order'" : ""})`];
   const values: (string | number)[] = page ? [page.id] : [];
   if (!all) wheres.push("is_visible = 1");
   if (waiting) wheres.push("is_waiting = 1");
@@ -299,8 +365,8 @@ export async function listPosts(db: Database, page: Pick<ChannelPage, "id" | "so
   }
   const where = wheres.join(" AND ");
   const [rows, count] = await Promise.all([
-    db.prepare(`SELECT * FROM channels_posts WHERE ${where} ORDER BY ${ORDERS[sort]} LIMIT ? OFFSET ?`).bind(...values, limit, offset).all<PostRow>(),
-    db.prepare(`SELECT COUNT(*) AS count FROM channels_posts WHERE ${where}`).bind(...values).first<{ count: number }>(),
+    db.prepare(`SELECT * FROM ${from} WHERE ${where} ORDER BY ${ORDERS[sort]} LIMIT ? OFFSET ?`).bind(...values, limit, offset).all<PostRow>(),
+    db.prepare(`SELECT COUNT(*) AS count FROM ${from} WHERE ${where}`).bind(...values).first<{ count: number }>(),
   ]);
   return { posts: await withFiles(db, rows.results), total: Number(count?.count ?? 0) };
 }
@@ -316,20 +382,20 @@ async function withFiles(db: Database, rows: readonly PostRow[]): Promise<Channe
   return rows.map((row) => toPost(row, files.get(row.id) ?? []));
 }
 
-export async function getPost(db: Database, by: { readonly id: string } | { readonly source: string } | { readonly pageId: string; readonly slug: string }): Promise<ChannelPost | null> {
+export async function getPost(db: Database, by: { readonly id: string } | { readonly source: string } | { readonly page: Pick<ChannelPage, "id" | "parent">; readonly slug: string }): Promise<ChannelPost | null> {
   const row =
     "id" in by
       ? await db.prepare("SELECT * FROM channels_posts WHERE id = ?").bind(by.id).first<PostRow>()
       : "source" in by
         ? await db.prepare("SELECT * FROM channels_posts WHERE source = ?").bind(by.source).first<PostRow>()
-        : await db.prepare("SELECT * FROM channels_posts WHERE page_id = ? AND slug = ?").bind(by.pageId, by.slug).first<PostRow>();
+        : await db.prepare(`SELECT * FROM ${postsOn(by.page)} WHERE on_id = ? AND slug = ?`).bind(by.page.id, by.slug).first<PostRow>();
   return row ? (await withFiles(db, [row]))[0]! : null;
 }
 
 /** The posts right before and after one, as the page lists them. */
-export async function besidePost(db: Database, page: Pick<ChannelPage, "id" | "sort">, post: ChannelPost): Promise<{ readonly previous: ChannelPost | null; readonly next: ChannelPost | null }> {
+export async function besidePost(db: Database, page: PageOfPosts, post: ChannelPost): Promise<{ readonly previous: ChannelPost | null; readonly next: ChannelPost | null }> {
   const { results } = await db
-    .prepare(`SELECT id, before, after FROM (SELECT id, LAG(id) OVER w AS before, LEAD(id) OVER w AS after FROM channels_posts WHERE page_id = ? AND is_visible = 1 WINDOW w AS (ORDER BY ${ORDERS[page.sort]})) WHERE id = ?`)
+    .prepare(`SELECT id, before, after FROM (SELECT id, LAG(id) OVER w AS before, LEAD(id) OVER w AS after FROM ${postsOn(page)} WHERE on_id = ? AND is_visible = 1 WINDOW w AS (ORDER BY ${ORDERS[page.sort]})) WHERE id = ?`)
     .bind(page.id, post.id)
     .all<{ before: string | null; after: string | null }>();
   const [previous, next] = await Promise.all([results[0]?.before, results[0]?.after].map((id) => (id ? getPost(db, { id }) : null)));
@@ -337,10 +403,10 @@ export async function besidePost(db: Database, page: Pick<ChannelPage, "id" | "s
 }
 
 /** How many of a page's posts there are of each kind, and with each hashtag, the most used first. */
-export async function countPosts(db: Database, pageId: string): Promise<{ readonly kinds: Readonly<Partial<Record<PostKind, number>>>; readonly tags: readonly { readonly tag: string; readonly count: number }[] }> {
+export async function countPosts(db: Database, page: Pick<ChannelPage, "id" | "parent">): Promise<{ readonly kinds: Readonly<Partial<Record<PostKind, number>>>; readonly tags: readonly { readonly tag: string; readonly count: number }[] }> {
   const { results } = await db
-    .prepare("SELECT kind, tags, COUNT(*) AS count FROM channels_posts WHERE page_id = ? AND is_visible = 1 GROUP BY kind, tags")
-    .bind(pageId)
+    .prepare(`SELECT kind, tags, COUNT(*) AS count FROM ${postsOn(page)} WHERE on_id = ? AND is_visible = 1 GROUP BY kind, tags`)
+    .bind(page.id)
     .all<{ kind: PostKind; tags: string; count: number }>();
   const kinds: Partial<Record<PostKind, number>> = {};
   const tags = new Map<string, { tag: string; count: number }>();
@@ -356,17 +422,35 @@ export async function countPosts(db: Database, pageId: string): Promise<{ readon
 }
 
 /** Recordings with an address, or that Telegram hands over. Not those it only opens itself. */
-const PLAYS_HERE = "is_visible = 1 AND kind = 'sound' AND EXISTS (SELECT 1 FROM channels_files f WHERE f.post_id = channels_posts.id AND f.kind = 'sound' AND (f.url IS NOT NULL OR f.telegram_id IS NOT NULL))";
+const PLAYS_HERE = "is_visible = 1 AND kind = 'sound' AND EXISTS (SELECT 1 FROM channels_files f WHERE f.post_id = o.id AND f.kind = 'sound' AND (f.url IS NOT NULL OR f.telegram_id IS NOT NULL))";
 
 /** The recordings of a page that play here, in the page's order: what plays one after another. */
-export async function listSounds(db: Database, page: Pick<ChannelPage, "id" | "sort">, { limit = 2000 }: { readonly limit?: number } = {}): Promise<readonly ChannelPost[]> {
-  const { results } = await db.prepare(`SELECT * FROM channels_posts WHERE page_id = ? AND ${PLAYS_HERE} ORDER BY ${ORDERS[page.sort]} LIMIT ?`).bind(page.id, limit).all<PostRow>();
+export async function listSounds(db: Database, page: PageOfPosts, { limit = 2000 }: { readonly limit?: number } = {}): Promise<readonly ChannelPost[]> {
+  const { results } = await db.prepare(`SELECT * FROM ${postsOn(page)} o WHERE on_id = ? AND ${PLAYS_HERE} ORDER BY ${ORDERS[page.sort]} LIMIT ?`).bind(page.id, limit).all<PostRow>();
   return withFiles(db, results);
 }
 
-/** The recordings that play after one: those that follow it on the page, and then from the beginning. */
-export async function soundsAfter(db: Database, page: Pick<ChannelPage, "id" | "sort">, post: Pick<ChannelPost, "id">, limit: number): Promise<readonly ChannelPost[]> {
-  const { results } = await db.prepare(`SELECT id FROM channels_posts WHERE page_id = ? AND ${PLAYS_HERE} ORDER BY ${ORDERS[page.sort]}`).bind(page.id).all<{ id: string }>();
+/** What plays first on each of some pages and playlists, in one look: for a shelf of them. */
+export async function firstSounds(db: Database, on: readonly Pick<ChannelPage, "id">[]): Promise<ReadonlyMap<string, ChannelPost>> {
+  const first = new Map<string, ChannelPost>();
+  for (let at = 0; at < on.length; at += 90) {
+    const ids = on.slice(at, at + 90).map((page) => page.id);
+    const { results } = await db
+      .prepare(
+        `SELECT * FROM (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY o.on_id ORDER BY CASE g.sort WHEN 'order' THEN o.place END, CASE g.sort WHEN 'oldest' THEN o.posted_at END, CASE g.sort WHEN 'newest' THEN o.posted_at END DESC, o.place) AS turn
+         FROM (${POSTED} UNION ALL ${LISTED}) o JOIN channels_pages g ON g.id = o.on_id WHERE o.on_id IN (${ids.map(() => "?").join(", ")}) AND ${PLAYS_HERE}) WHERE turn = 1`,
+      )
+      .bind(...ids)
+      .all<PostRow & { on_id: string }>();
+    const posts = await withFiles(db, results);
+    for (const [index, row] of results.entries()) first.set(row.on_id, posts[index]!);
+  }
+  return first;
+}
+
+/** The recordings after one: those that follow it on the page, and then from the beginning. Only what plays here, or with `all` also what's only on Telegram. */
+export async function soundsAfter(db: Database, page: PageOfPosts, post: Pick<ChannelPost, "id">, limit: number, { all = false }: { readonly all?: boolean } = {}): Promise<readonly ChannelPost[]> {
+  const { results } = await db.prepare(`SELECT id FROM ${postsOn(page)} o WHERE on_id = ? AND ${all ? "is_visible = 1 AND kind = 'sound'" : PLAYS_HERE} ORDER BY ${ORDERS[page.sort]}`).bind(page.id).all<{ id: string }>();
   const ids = results.map((row) => row.id);
   const at = ids.indexOf(post.id);
   const next = [...ids.slice(at + 1), ...ids.slice(0, Math.max(0, at))].slice(0, limit);
@@ -431,13 +515,41 @@ export const soundType = (file: Pick<ChannelFile, "contentType" | "url" | "name"
 const ADDRESS = /^(\/(?![/\\])|https:\/\/)[^\s"'<>]+$/;
 export const isAddress = (text: string) => ADDRESS.test(text);
 
-export async function addPage(db: Database, title: string, more: { readonly text?: string; readonly imageUrl?: string | null; readonly sort?: ChannelSort; readonly shown?: ChannelShown } = {}): Promise<string | null> {
+export interface NewPage {
+  readonly text?: string;
+  readonly imageUrl?: string | null;
+  readonly sort?: ChannelSort;
+  readonly shown?: ChannelShown;
+  readonly look?: ChannelLook;
+  /** Makes it a playlist of this page. */
+  readonly parentId?: string;
+  readonly names?: readonly string[];
+}
+
+/** Adds a page after the others, or a playlist after the page's others. */
+export async function addPage(db: Database, title: string, more: NewPage = {}): Promise<string | null> {
   const name = title.trim().slice(0, 120);
   if (!name) return null;
   const id = newId();
+  const parent = more.parentId ?? null;
   await db
-    .prepare("INSERT INTO channels_pages (id, slug, title, text, image_url, sort, shown, position) VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM channels_pages))")
-    .bind(id, await freeSlug(db, "channels_pages", name, { otherwise: "channel" }), name, (more.text ?? "").trim(), more.imageUrl ?? null, more.sort ?? "newest", more.shown ?? "all")
+    .prepare(
+      `INSERT INTO channels_pages (id, slug, title, text, image_url, sort, shown, look, parent_id, names, position)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM channels_pages WHERE parent_id IS ?))`,
+    )
+    .bind(
+      id,
+      await freeSlug(db, "channels_pages", name, { otherwise: parent ? "playlist" : "channel" }),
+      name,
+      (more.text ?? "").trim(),
+      more.imageUrl ?? null,
+      more.sort ?? "newest",
+      more.shown ?? "all",
+      more.look ?? "posts",
+      parent,
+      (more.names ?? []).join("\n"),
+      parent,
+    )
     .run();
   return id;
 }
@@ -452,7 +564,11 @@ export interface PageInput {
   readonly joinUrl: string | null;
   readonly sort: ChannelSort;
   readonly shown: ChannelShown;
+  readonly look: ChannelLook;
   readonly canSave: boolean;
+  readonly makesLists: boolean;
+  /** For a playlist. Use fillPlaylist() after a change. */
+  readonly names: readonly string[];
 }
 
 export async function savePage(db: Database, id: string, input: PageInput): Promise<"ok" | "title" | "join"> {
@@ -460,7 +576,7 @@ export async function savePage(db: Database, id: string, input: PageInput): Prom
   if (input.joinUrl && !/^https:\/\/\S+$/.test(input.joinUrl)) return "join";
   await db
     .prepare(
-      "UPDATE channels_pages SET title = ?, slug = ?, text = ?, credit = ?, image_url = ?, image_alt = ?, join_url = ?, sort = ?, shown = ?, can_save = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      "UPDATE channels_pages SET title = ?, slug = ?, text = ?, credit = ?, image_url = ?, image_alt = ?, join_url = ?, sort = ?, shown = ?, look = ?, can_save = ?, makes_lists = ?, names = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
     )
     .bind(
       input.title.trim(),
@@ -472,21 +588,27 @@ export async function savePage(db: Database, id: string, input: PageInput): Prom
       input.joinUrl,
       input.sort,
       input.shown,
+      input.look,
       input.canSave ? 1 : 0,
+      input.makesLists ? 1 : 0,
+      input.names.join("\n"),
       id,
     )
     .run();
   return "ok";
 }
 
-export const movePage = (db: Database, id: string, direction: -1 | 1) => moveRow(db, "channels_pages", id, direction, { tie: "created_at" });
+/** Among the other pages, or the page's other playlists. */
+export const movePage = (db: Database, id: string, direction: -1 | 1) => moveRow(db, "channels_pages", id, direction, { tie: "created_at", within: "parent_id" });
 
-/** With its posts, and the files the site keeps of them. What it was connected to is found again. */
+/** With its posts and playlists, and the files the site keeps of them. What it was connected to is found again. For a playlist, see deletePlaylist. */
 export async function deletePage(tueely: TueelyServerContext, id: string): Promise<void> {
   const { db } = tueely;
   const { results } = await db.prepare("SELECT f.url FROM channels_files f JOIN channels_posts p ON p.id = f.post_id WHERE p.page_id = ? AND f.url IS NOT NULL").bind(id).all<{ url: string }>();
   await deleteFiles(tueely, results.map((file) => file.url));
   await db.batch([
+    db.prepare("DELETE FROM channels_listed WHERE list_id IN (SELECT id FROM channels_pages WHERE parent_id = ?)").bind(id),
+    db.prepare("DELETE FROM channels_pages WHERE parent_id = ?").bind(id),
     db.prepare("DELETE FROM channels_files WHERE post_id IN (SELECT id FROM channels_posts WHERE page_id = ?)").bind(id),
     db.prepare("DELETE FROM channels_posts WHERE page_id = ?").bind(id),
     // On YouTube nobody has to be let in, so there's nothing to keep.
@@ -665,15 +787,15 @@ export async function showWaiting(db: Database, pageId: string): Promise<number>
   return Number(meta?.changes ?? 0);
 }
 
-/** Some of a page's posts in another order, in the places they had together. */
-export async function orderPosts(db: Database, pageId: string, ids: readonly string[]): Promise<void> {
-  const { results } = await db.prepare("SELECT id FROM channels_posts WHERE page_id = ? ORDER BY position, created_at").bind(pageId).all<{ id: string }>();
+/** Some of what's on a page or in a playlist in another order, in the places they had together. */
+export async function orderPosts(db: Database, page: Pick<ChannelPage, "id" | "parent">, ids: readonly string[]): Promise<void> {
+  const { results } = await db.prepare(`SELECT id FROM ${postsOn(page)} WHERE on_id = ? ORDER BY ${ORDERS.order}`).bind(page.id).all<{ id: string }>();
   const there = new Set(results.map((row) => row.id));
   const wanted = [...new Set(ids)].filter((id) => there.has(id));
   const isWanted = new Set(wanted);
   let at = 0;
   const all = results.map((row) => (isWanted.has(row.id) ? wanted[at++]! : row.id));
-  const updates = all.map((id, index) => db.prepare("UPDATE channels_posts SET position = ? WHERE id = ?").bind(index + 1, id));
+  const updates = all.map((id, index) => (page.parent ? db.prepare("UPDATE channels_listed SET position = ? WHERE post_id = ? AND list_id = ?").bind(index + 1, id, page.id) : db.prepare("UPDATE channels_posts SET position = ? WHERE id = ?").bind(index + 1, id)));
   for (let from = 0; from < updates.length; from += 100) await db.batch(updates.slice(from, from + 100));
 }
 
@@ -683,10 +805,10 @@ export async function deletePost(tueely: TueelyServerContext, id: string): Promi
   const post = await getPost(db, { id });
   if (!post) return;
   await deleteFiles(tueely, post.files.map((file) => file.url));
-  await db.batch([db.prepare("DELETE FROM channels_files WHERE post_id = ?").bind(id), db.prepare("DELETE FROM channels_posts WHERE id = ?").bind(id)]);
+  await db.batch(["DELETE FROM channels_listed WHERE post_id = ?", "DELETE FROM channels_files WHERE post_id = ?", "DELETE FROM channels_posts WHERE id = ?"].map((sql) => db.prepare(sql).bind(id)));
 }
 
 /** Someone listened to it for a while. */
 export async function countPlay(db: Database, page: string, post: string): Promise<void> {
-  await db.prepare("UPDATE channels_posts SET plays = plays + 1 WHERE slug = ? AND page_id = (SELECT id FROM channels_pages WHERE slug = ?)").bind(post, page).run();
+  await db.prepare("UPDATE channels_posts SET plays = plays + 1 WHERE slug = ? AND page_id = (SELECT COALESCE(parent_id, id) FROM channels_pages WHERE slug = ?)").bind(post, page).run();
 }

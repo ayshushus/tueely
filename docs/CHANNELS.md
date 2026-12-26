@@ -73,7 +73,9 @@ This works on the live site only, because Telegram can't reach one that's runnin
 
 A recording keeps playing while people look around the site, at the speed they like, and the next time it carries on where they stopped. When it ends, the next one on its page starts. A page with recordings can be followed as a podcast.
 
-There can be hundreds. A page shows 120 recordings at a time, and the box above them looks through all of them.
+A voice message has no name. When something was written in the fifteen minutes before it, that's what it's called: people announce a lesson and then send it. If it was written in two languages, the name is the line in the site's own, and the rest are the recording's words. This works for a channel that brings in no notes too.
+
+There can be hundreds. A page shows the latest 40 at a time, the box above them looks through all of them, and [playlists](#playlists) put them together by class.
 
 From a **group**, only what its administrators send comes in, and not their answers to someone. A student's question stays in the group. Make each teacher an administrator, or have them post in a channel.
 
@@ -83,7 +85,7 @@ The owner decides for each channel what it brings in (notes, photos, videos, rec
 
 - **It gives a site no file over 20 MB.** That's about two hours of a voice message, or twenty minutes of an ordinary MP3. A class recorded as a voice message fits; one exported from another app as MP3 may not. A long video is better on YouTube, unlisted if need be, with its link in the channel.
 - **It doesn't say when a post is deleted.** Delete it in the admin too.
-- **It says nothing about posts from before the bot came.** On the page in the admin, open **Bring in older posts**. It opens the bot; select the posts in the channel, up to a hundred at a time, and forward them to it. Each keeps the day it was first posted.
+- **It says nothing about posts from before the bot came.** On the page in the admin, open **Bring in older posts**. It opens the bot; select the posts in the channel, up to a hundred at a time, and forward them to it. Each keeps the day it was first posted. What comes from a channel that's on the site follows that channel's settings, so forward the words that were sent before a recording along with it.
 - **It doesn't record a live session by itself.** Whoever runs it presses Record. Telegram puts the recording in their own Saved Messages, and once they forward it to the channel it's on the site.
 
 A voice message is an OGG file, which iPhones play [since iOS 18.4](https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes), from spring 2025. On an older one, the player offers to open it on Telegram.
@@ -93,6 +95,25 @@ A voice message is an OGG file, which iPhones play [since iOS 18.4](https://deve
 A private channel's posts are only on the site if its owner puts them there, and the page can be kept for people who have its link. Under **Who finds it**, choose **Only people with its link**: it's then left out of the menu, the list, the sitemap and search engines. Everyone who has that link can open it, so it's a way to keep a class to its students and not a lock.
 
 Nobody can find a private channel on Telegram from the site either. If people should be able to join, put its invite link under **Where people can join**.
+
+## Playlists
+
+A teacher sends every class to one channel: a lesson of this on Monday, a lesson of that on Tuesday. On the site, each has a playlist with all its lessons from the first to the last, however far apart they were sent.
+
+![A page's playlists as covers in the site's own colours, each with its name, its first letter and a button to play it](images/playlists.webp)
+
+**They make themselves.** People name lessons in a way that says what they belong to, and the site reads it: "The third lesson of Bread at home", "Bread at home (3)", "Bread at home, lesson 3: Kneading", in English, French or Arabic. The second lesson of something starts its playlist, everything with that name goes in, and so does each new one as it comes. In there it's just "Lesson 3". A talk in two parts isn't a series, so parts make a playlist from the third.
+
+**The rest is up to the owner**, on the channel's page in the admin:
+
+- **Start a playlist** with a name, and every recording with that name in its own goes in.
+- A playlist can go by several names, one on each line, for a class that was sometimes written another way.
+- **Put more in** has everything else on the page to choose from, for a playlist of whatever goes together. Taking one out keeps it out, whatever it's called.
+- Its name, picture, text, order and address are its own, and so is who finds it. Without a picture, its cover is its name in one of the site's colours.
+- Deleting a playlist deletes no recordings, and it isn't made again.
+- **Make playlists by itself** turns the first part off.
+
+A recording has one address, on the page it was posted to, and can be in several playlists. A playlist has its own page, plays from start to end, and can be followed as a podcast. It works for videos too.
 
 ## YouTube
 
@@ -112,6 +133,6 @@ A page shows the newest first, the oldest first, or everything in the order the 
 
 ## On other pages
 
-The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, or one channel's, on the home page or any page the owner writes. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPosts` and `getPost`.
+The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, one channel's, its playlists, or one playlist on the home page or any page the owner writes. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPlaylists`, `listPosts` and `getPost`.
 
 Each post has a page of its own, with a button to share it and one to [save it as a picture](PICTURES.md).

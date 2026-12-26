@@ -1,7 +1,7 @@
 // What the sample restaurant posts from its kitchen, the way it would arrive
 // from a channel of its own on Telegram, and a page of plain tones to try
-// the player with. The photos, the card and the tones are the demo's own
-// files: see fit.ts for a site without them.
+// the player and playlists with. The photos, the card and the tones are the
+// demo's own files: see fit.ts for a site without them.
 import { slugify } from "../core/index.js";
 import type { SampleClock } from "./clock.js";
 import type { SampleRow, SampleTable } from "./sql.js";
@@ -82,8 +82,20 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
   // [file, title, seconds, bytes, what it's for]
   const tones = [
     ["two-tones", "Two tones, taking turns", 60, 240_336, "A low one and a high one, a second each."],
-    ["left-and-right", "Left, then right", 30, 180_401, "The low one is on the left and the high one on the right, for headphones."],
     ["a-step-every-minute", "A step higher every minute", 300, 1_200_384, "It goes up each minute, so you can hear where you are after skipping ahead. Leave halfway and come back: it starts where you stopped."],
+    ["tone-250", "Low to high, part 1: 250 hertz", 20, 80_352, "If this one is quiet, the speaker is small. Low tones need a bigger one."],
+    ["tone-500", "Low to high, part 2: 500 hertz", 20, 80_352, ""],
+    ["tone-1000", "Low to high, part 3: 1,000 hertz", 20, 80_352, "What television used to play when nothing was on."],
+    ["tone-2000", "Low to high, part 4: 2,000 hertz", 20, 80_352, ""],
+    ["tone-4000", "Low to high, part 5: 4,000 hertz", 20, 80_352, "An oven timer beeps about this high."],
+    ["left-only", "Left and right, part 1: the left side", 15, 90_436, "For headphones, or two speakers."],
+    ["right-only", "Left and right, part 2: the right side", 15, 90_436, ""],
+    ["left-and-right", "Left and right, part 3: taking turns", 30, 180_401, "The low one is on the left and the high one on the right."],
+  ] as const;
+  // A series makes its own playlist as it comes in. Here it's come in already.
+  const playlists = [
+    { id: "low-to-high", title: "Low to high", series: "low to high", text: "One steady tone at a time, from a low hum to a whistle." },
+    { id: "left-and-right", title: "Left and right", series: "left and right", text: "Whether each side of your headphones does its own work." },
   ] as const;
 
   const posts: SampleRow[] = [];
@@ -135,10 +147,12 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
           sort: "order",
           position: 2,
         },
+        ...playlists.map(({ id, title, series, text }, index) => ({ id, slug: id, title, text, sort: "oldest", parent_id: "sound-check", names: title, series, position: index + 1 })),
       ],
     },
     { table: "channels_sources", rows: [{ id: KITCHEN, page_id: "oven-notes", kind: "channel", title: "Sunday Oven, the kitchen", last_at: clock.minutes(-95), created_at: on(60, "10:00") }] },
     { table: "channels_posts", rows: posts },
     { table: "channels_files", rows: files },
+    { table: "channels_listed", rows: playlists.flatMap((list) => tones.filter(([, title]) => title.startsWith(list.title)).map(([name], index) => ({ list_id: list.id, post_id: `tone-${name}`, position: index + 1 }))) },
   ];
 }

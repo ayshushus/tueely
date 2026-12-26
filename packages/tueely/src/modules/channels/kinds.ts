@@ -3,6 +3,10 @@
 export const SORTS = ["newest", "oldest", "order"] as const;
 export type ChannelSort = (typeof SORTS)[number];
 
+/** How a page shows what's on it: one post after another, or each on a card of its own, as sayings are. */
+export const LOOKS = ["posts", "quotes"] as const;
+export type ChannelLook = (typeof LOOKS)[number];
+
 /** Who finds a page: everybody, whoever has its address, or nobody. */
 export const SHOWN = ["all", "link", "none"] as const;
 export type ChannelShown = (typeof SHOWN)[number];

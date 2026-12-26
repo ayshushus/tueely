@@ -5,12 +5,12 @@ import type { LoaderFunctionArgs } from "react-router";
 import { getTueely } from "../../../server/index.js";
 import { getPage, listSounds } from "../posts.js";
 import { playable } from "../ui.js";
-import { postView } from "../views.js";
+import { postViews } from "../views.js";
 
 export async function loader({ context, params }: LoaderFunctionArgs) {
   const { db, site } = getTueely(context);
   const page = await getPage(db, { slug: params.page ?? "" });
   if (!page || page.shown === "none") return new Response(null, { status: 404 });
-  const tracks = playable((await listSounds(db, page)).map((post) => postView(site, page, post)));
+  const tracks = playable(await postViews(db, site, await listSounds(db, page), () => page));
   return Response.json({ tracks }, { headers: { "Cache-Control": "private, max-age=60", "X-Robots-Tag": "noindex" } });
 }

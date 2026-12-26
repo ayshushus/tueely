@@ -2,12 +2,12 @@
 // posts come from.
 import { Form, Link, redirect, useActionData, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, MoveButtons, useAdminWords, wordsUnder } from "../../../admin/index.js";
-import { siteOrigin } from "../../../core/index.js";
+import { numberFormat, siteOrigin } from "../../../core/index.js";
 import { formText, getTueely, logActivity, requireStaff } from "../../../server/index.js";
 import { Badge, Button, Field, Input } from "../../../ui/index.js";
 import { TelegramCard, YouTubeCard } from "../connect.js";
 import { CHANNELS_VOCABULARY } from "../index.js";
-import { addPage, getPage, getSource, listPages, listSources, movePage } from "../posts.js";
+import { addPage, getPage, getSource, listPages, listPlaylists, listSources, movePage } from "../posts.js";
 import { addingAddress, connectedBot, connectTelegram, dropSource, putOnSite, telegramToken } from "../telegram.js";
 import { Cover } from "../ui.js";
 import { pageView } from "../views.js";
@@ -20,11 +20,16 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const tueely = getTueely(context);
   const { db, site } = tueely;
   tueely.waitUntil(refreshYouTube(tueely));
-  const [pages, found, bot] = await Promise.all([listPages(db, { all: true }), listSources(db, null), connectedBot(tueely)]);
+  const [pages, playlists, found, bot] = await Promise.all([listPages(db, { all: true }), listPlaylists(db, { all: true }), listSources(db, null), connectedBot(tueely)]);
+  const listsOf = (page: string) => {
+    const count = playlists.filter((list) => list.parent?.id === page).length;
+    return count === 0 ? "" : count === 1 ? site.t("channels.playlistsOne") : site.t("channels.playlistsCount", { count: numberFormat(site.site.locale).format(count) });
+  };
   return {
     words: wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.telegram.", "channels.youtube.") as Readonly<Record<string, string>>,
     pages: pages.map((page) => ({
       ...pageView(site, page),
+      size: [pageView(site, page).size, listsOf(page.id)].filter(Boolean).join(", "),
       href: site.href("channels.adminPage", { id: page.id }),
       shown: page.shown === "all" ? null : site.t(`channels.admin.shown.${page.shown}`),
       waiting: page.waiting > 0 ? site.t("channels.admin.waitingCount", { count: page.waiting }) : null,
@@ -102,7 +107,7 @@ export default function AdminChannels() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {pages.map((page, index) => (
             <li key={page.id} className="group relative flex gap-4 rounded-[min(var(--radius-card),0.875rem)] border border-border bg-card p-3.5">
-              <Cover title={page.title} image={page.image ? { ...page.image, alt: "" } : null} className={`w-28 shrink-0 self-start ${page.shown ? "opacity-40" : ""}`} />
+              <Cover of={page.image ? { ...page, image: { ...page.image, alt: "" } } : page} className={`w-28 shrink-0 self-start ${page.shown ? "opacity-40" : ""}`} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link to={page.href} dir="auto" className="line-clamp-2 font-bold leading-snug underline-offset-4 after:absolute after:inset-0 group-hover:underline">
                   {page.title}

@@ -157,6 +157,8 @@ export interface SourceView {
   readonly showsAtOnce: boolean;
   readonly takes: readonly string[];
   readonly isThere: boolean;
+  /** Its place here was made before the site was let in on Telegram. */
+  readonly isNew: boolean;
   /** "The last post came in on March 3, 2026" */
   readonly last: string;
   /** "Live now", or when the next one is. */
@@ -211,7 +213,9 @@ function Source({ source, words: w }: { readonly source: SourceView; readonly wo
           <p className="font-bold leading-snug" dir="auto">
             {source.title}
           </p>
-          <p className={`mt-0.5 text-sm leading-snug ${source.isThere ? "text-muted-foreground" : "font-semibold text-danger"}`}>{source.isThere ? source.last : w[isTelegram ? "channels.source.gone" : "channels.source.goneYoutube"]}</p>
+          <p className={`mt-0.5 text-sm leading-snug ${source.isThere || source.isNew ? "text-muted-foreground" : "font-semibold text-danger"}`}>
+            {source.isThere ? source.last : w[source.isNew ? "channels.source.notYet" : isTelegram ? "channels.source.gone" : "channels.source.goneYoutube"]}
+          </p>
         </div>
       </div>
       {source.live ? (

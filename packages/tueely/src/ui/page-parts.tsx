@@ -7,6 +7,7 @@ import { buttonClass } from "./form.js";
 import { IconArrowLeft, IconArrowRight, IconChevronRight, IconPlus, IconStar } from "./icons.js";
 import { usePageFrame, usePageTops } from "./page-frame.js";
 import { lettering, signWidth } from "./sign.js";
+import { keepNames } from "./unbroken.js";
 
 export interface PageHeaderProps {
   readonly title: ReactNode;
@@ -52,7 +53,7 @@ function PaintedTop({ title, intro, children, back, flush = false, className }: 
   const more =
     intro || children ? (
       <div className={`grid max-w-xl gap-6 pt-7 max-lg:site-gutter ${flush ? "pb-9" : "pb-10"} ${beside ? "lg:pb-8 lg:pt-10" : "lg:site-width lg:max-w-none lg:*:max-w-[44rem] lg:pb-12 lg:pt-10"}`}>
-        {intro ? <div className={`text-pretty text-lg leading-relaxed text-muted-foreground ${beside ? "lg:font-medium lg:text-foreground" : ""}`}>{intro}</div> : null}
+        {intro ? <div className={`text-pretty text-lg leading-relaxed text-muted-foreground ${beside ? "lg:font-medium lg:text-foreground" : ""}`}>{typeof intro === "string" ? keepNames(intro) : intro}</div> : null}
         {children}
       </div>
     ) : null;
@@ -82,10 +83,10 @@ function PlainTop({ title, intro, children, back, quiet = false, className }: Pa
         <BackLink {...back} className="mb-6" />
       ) : null}
       <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <h1 className={quiet ? "display-lg" : "display-xl"}>{title}</h1>
+        <h1 className={quiet ? "display-lg" : "display-xl"}>{typeof title === "string" ? keepNames(title) : title}</h1>
         {intro || children ? (
           <div className="grid max-w-xl gap-6 lg:pb-3">
-            {intro ? <div className="text-pretty text-lg leading-relaxed text-muted-foreground">{intro}</div> : null}
+            {intro ? <div className="text-pretty text-lg leading-relaxed text-muted-foreground">{typeof intro === "string" ? keepNames(intro) : intro}</div> : null}
             {children}
           </div>
         ) : null}
@@ -109,7 +110,7 @@ export function SectionHeading({ title, text, link, className }: SectionHeadingP
   return (
     <div className={`mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 sm:mb-10 lg:mb-12 ${className ?? ""}`}>
       <div className="max-w-3xl">
-        <h2 className="display-lg">{title}</h2>
+        <h2 className="display-lg">{typeof title === "string" ? keepNames(title) : title}</h2>
         {text ? <Text className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">{text}</Text> : null}
       </div>
       {link ? <MoreLink {...link} /> : null}

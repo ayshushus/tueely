@@ -303,6 +303,31 @@
   --color-success: var(--block-foreground);
 }
 
+/*
+ * Three more, made of the site's own colours, for things in a row that should
+ * be told apart, such as the covers of playlists.
+ */
+@utility tone-pale {
+  --block: var(--page-primary-soft);
+  --block-foreground: var(--page-foreground);
+  --block-tint: color-mix(in oklab, var(--page-primary) 12%, var(--block));
+  @apply on-block;
+  --color-card: color-mix(in oklab, var(--page-background) 60%, var(--block));
+  --color-muted-foreground: color-mix(in oklab, var(--block-foreground) 82%, var(--block));
+}
+@utility tone-middle {
+  --block: color-mix(in oklab, var(--page-primary) 42%, var(--page-background));
+  --block-foreground: var(--page-foreground);
+  --block-tint: color-mix(in oklab, var(--page-background) 30%, var(--block));
+  @apply on-paint;
+}
+@utility tone-deep {
+  --block: color-mix(in oklab, var(--page-primary) 35%, var(--page-ink));
+  --block-foreground: var(--page-ink-foreground);
+  --block-tint: color-mix(in oklab, var(--block-foreground) 11%, var(--block));
+  @apply on-paint;
+}
+
 /* A card, a field or a window, in the page's own colours whatever it lies on. */
 @utility on-card {
   background-color: var(--page-card);

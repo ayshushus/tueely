@@ -17,6 +17,7 @@ import {
   IconMapPin,
   IconPhone,
   IconShoppingBag,
+  keepNames,
   Markdown,
   MoreLink,
   OpenStatus,
@@ -26,7 +27,7 @@ import {
   SiteLink,
   usePageTops,
 } from "../../ui/index.js";
-import { Cover, LiveStrip, PlayButton, PostCards, TrackList } from "../channels/ui.js";
+import { Cover, LiveStrip, PlayButton, PostCards, Shelf, TrackList } from "../channels/ui.js";
 import { LeadPost, PostRows } from "../blog/ui.js";
 import { FeaturedItems } from "../catalog/ui.js";
 import { EventTicket } from "../events/ui.js";
@@ -164,16 +165,17 @@ function Section({ section }: { readonly section: SectionView }) {
         </Beside>
       );
     case "channels": {
-      const { page, posts, queue, all, live, words } = section;
-      const strips = live.map((entry) => <LiveStrip key={entry.page.href} live={entry} named={page === null} className={posts.length > 0 ? "mb-9" : ""} />);
+      const { page, shelf, posts, queue, all, live, words } = section;
+      const isAlone = posts.length === 0 && shelf.length === 0;
+      const strips = live.map((entry) => <LiveStrip key={entry.page.href} live={entry} named={page === null} className={isAlone ? "" : "mb-9"} />);
       return page && queue.length > 0 ? (
         <section {...named(section)} className={`section-pad ${TONES[section.tone]}`}>
           <div className={`site-width grid items-center gap-y-9 ${HALVES} sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]`}>
-            <Cover title={page.title} image={page.image} className="w-full sm:max-w-md lg:row-span-2" />
+            <Cover of={page} className="w-full sm:max-w-md lg:row-span-2" />
             <div className="min-w-0 lg:self-end">
               <Heading section={section} />
               {section.text ? <Markdown text={section.text} className="mt-4 max-w-xl text-lg!" /> : null}
-              <PlayButton tracks={queue} all={all} words={words} className="mt-7" />
+              <PlayButton tracks={queue} all={all} isNewest={page.isNewest} words={words} className="mt-7" />
             </div>
             <div className="min-w-0 sm:max-lg:col-span-2 lg:self-start">
               {strips}
@@ -185,7 +187,14 @@ function Section({ section }: { readonly section: SectionView }) {
       ) : (
         <Block section={section} text={section.text}>
           {strips}
-          {posts.length > 0 ? <PostCards posts={posts} words={words} mixed={page === null} /> : null}
+          {shelf.length > 0 ? (
+            <Shelf pages={shelf} words={words} />
+          ) : posts.length > 0 && posts.every((post) => post.kind === "sound") ? (
+            // Recordings have nothing to show on a card. In a list they can be played.
+            <TrackList posts={posts} words={words} mixed={page === null} />
+          ) : posts.length > 0 ? (
+            <PostCards posts={posts} words={words} mixed={page === null} />
+          ) : null}
         </Block>
       );
     }
@@ -270,7 +279,7 @@ function Block({ section, text, wide = false, children }: { readonly section: Na
   return (
     <section {...named(section)} className={`section-pad ${TONES[section.tone]}`}>
       <div className="site-width">
-        {title ? <SectionHeading title={<span id={`${id}-title`}>{title}</span>} link={link} {...(text ? { text: <Markdown text={text} className="text-lg!" /> } : {})} /> : text ? <Markdown text={text} className="mb-10 max-w-2xl text-lg!" /> : null}
+        {title ? <SectionHeading title={<span id={`${id}-title`}>{keepNames(title)}</span>} link={link} {...(text ? { text: <Markdown text={text} className="text-lg!" /> } : {})} /> : text ? <Markdown text={text} className="mb-10 max-w-2xl text-lg!" /> : null}
         {wide ? null : children}
       </div>
       {wide ? children : null}

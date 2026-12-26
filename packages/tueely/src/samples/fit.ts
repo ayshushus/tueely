@@ -23,10 +23,13 @@ const TEXT_LINK = /\[([^\]]+)\]\(to:([^)\s]+)\)/g;
 /** Tables whose rows are nothing without their file, and the column it's in. */
 const NEEDS_FILE: Readonly<Record<string, string>> = { gallery_photos: "image_url", sharing_items: "image_url", channels_files: "url" };
 
-/** Tables whose rows are nothing without a row in another table, that table, and its column for theirs. Each comes after the one it needs. */
-const NEEDS_ROW: readonly { readonly table: string; readonly from: string; readonly by: string; readonly unless?: (row: SampleRow) => boolean }[] = [
+/** Tables whose rows are nothing without a row in another table, that table, and the columns that go together: `by` there, and `own` here ("id" when it isn't said). Each comes after the one it needs. */
+const NEEDS_ROW: readonly { readonly table: string; readonly from: string; readonly by: string; readonly own?: string; readonly unless?: (row: SampleRow) => boolean }[] = [
   { table: "channels_posts", from: "channels_files", by: "post_id", unless: (row) => row.kind === "text" || row.kind === "link" },
-  { table: "channels_pages", from: "channels_posts", by: "page_id" },
+  { table: "channels_listed", from: "channels_posts", by: "id", own: "post_id" },
+  // A playlist has what's listed in it, and any other page its own posts.
+  { table: "channels_pages", from: "channels_listed", by: "list_id", unless: (row) => !row.parent_id },
+  { table: "channels_pages", from: "channels_posts", by: "page_id", unless: (row) => Boolean(row.parent_id) },
 ];
 
 export function fitTables(tables: readonly SampleTable[], site: ResolvedSite, photos: SamplePhotos): SampleTable[] {
@@ -35,9 +38,9 @@ export function fitTables(tables: readonly SampleTable[], site: ResolvedSite, ph
     const all = rows.map((row) => fit(row, site, photos) as SampleRow);
     return { table, rows: file ? all.filter((row) => row[file] !== null) : all };
   });
-  for (const { table, from, by, unless } of NEEDS_ROW) {
+  for (const { table, from, by, own = "id", unless } of NEEDS_ROW) {
     const there = new Set(fitted.filter((entry) => entry.table === from).flatMap((entry) => entry.rows.map((row) => row[by])));
-    for (const entry of fitted) if (entry.table === table) entry.rows = entry.rows.filter((row) => unless?.(row) || there.has(row.id));
+    for (const entry of fitted) if (entry.table === table) entry.rows = entry.rows.filter((row) => unless?.(row) || there.has(row[own]));
   }
   return fitted;
 }

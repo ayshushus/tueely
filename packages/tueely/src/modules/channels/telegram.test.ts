@@ -4,7 +4,7 @@ import { sha256 } from "../../server/index.js";
 import { rows, testContext, testDatabase } from "../../testing/index.js";
 import { servePosted } from "./files.js";
 import { channels } from "./index.js";
-import { addPage, getPage, getPost, listPages, listPosts, listSources, savePost } from "./posts.js";
+import { addPage, addPost, getPage, getPost, listPages, listPlaylists, listPosts, listSources, savePost } from "./posts.js";
 import * as telegramRoute from "./routes/telegram.js";
 import { addingAddress, connectedBot, connectTelegram, disconnect, dropSource, forwardingAddress, liveAddress, messageAddress, putOnSite, readFile, readMessage, receive, type TelegramMessage, type TelegramUpdate } from "./telegram.js";
 import { liveViews, postView } from "./views.js";
@@ -198,7 +198,7 @@ describe("connecting", () => {
     expect(asked.at(-1)).toMatchObject({ method: "getChat", body: { chat_id: -1005550001111 } });
     expect(await getPage(db, { id: pageId! })).toMatchObject({ title: "Weekend walks", text: "Every Tuesday at seven.", slug: "weekend-walks" });
     await send({ channel_post: message({ chat: other, text: "Boots on" }) });
-    expect((await listPosts(db, { id: pageId!, sort: "newest" })).posts).toMatchObject([{ text: "Boots on" }]);
+    expect((await listPosts(db, { id: pageId!, sort: "newest", parent: null })).posts).toMatchObject([{ text: "Boots on" }]);
   });
 
   it("takes from a group only what isn't talk, until someone asks for that too", async () => {
@@ -343,11 +343,115 @@ describe("a post", () => {
     await post({ audio: { file_id: "a", title: "All of Saturday", duration: 14_400, file_size: 90_000_000 } });
     const [only] = await posts();
     // Only members can open it in a private channel, so whoever isn't one is told how to be.
-    const there = { href: "https://t.me/c/1234567890/42", label: "Open it on Telegram", isPrivate: true };
+    const there = { href: "https://t.me/c/1234567890/42", label: "Open it on Telegram", isTooBig: true, isPrivate: true };
     expect(postView(tueely.site, page, only!)).toMatchObject({ play: null, length: "4:00:00", elsewhere: null, onlyThere: { ...there, join: null } });
     expect(postView(tueely.site, { ...page, joinUrl: "https://t.me/+abc" }, only!).onlyThere).toEqual({ ...there, join: { href: "https://t.me/+abc", label: "Follow us on Telegram" } });
     const open = { ...only!, linkUrl: "https://t.me/evening/42" };
     expect(postView(tueely.site, page, open)).toMatchObject({ elsewhere: { href: open.linkUrl }, onlyThere: { href: open.linkUrl, isPrivate: false, join: null } });
+  });
+});
+
+describe("a recording without a word", () => {
+  const lesson = (number: number, more: Partial<TelegramMessage>, minutes = 0) => ({ message_id: number, date: at("2026-03-04T23:30:00Z") + minutes * 60, ...more });
+  const third = "الدرس الثالث من الخبز في البيت\nThe third lesson of Bread at home";
+  const sound = { voice: { file_id: "v3", duration: 1800 } };
+
+  it("is called what was written right before it, in the site's own language", async () => {
+    telegram();
+    const { sqlite, post, posts } = await connected();
+    await post(lesson(50, { text: third }));
+    expect(await posts()).toMatchObject([{ kind: "text", title: "" }]);
+    await post(lesson(51, sound, 3));
+    // What was a note is the recording's post now, at the same address.
+    expect(await posts()).toMatchObject([
+      { kind: "sound", title: "The third lesson of Bread at home", text: "الدرس الثالث من الخبز في البيت", postedAt: "2026-03-04T23:33:00.000Z", linkUrl: "https://t.me/c/1234567890/51", files: [{ kind: "sound", telegramId: "v3", seconds: 1800 }] },
+    ]);
+    // Sent again, it's still the one.
+    await post(lesson(51, sound, 3));
+    expect(await posts()).toHaveLength(1);
+    expect(rows(sqlite, "SELECT used FROM channels_notes")).toEqual([{ used: 1 }]);
+  });
+
+  it("changes its name when that's changed there, and not when the recording is", async () => {
+    telegram();
+    const { send, post, posts } = await connected({ takes: "sound" });
+    await post(lesson(50, { text: third }));
+    await post(lesson(51, sound, 3));
+    await send({ edited_channel_post: message(lesson(51, { voice: { file_id: "v3-again", duration: 1801 } }, 3)) });
+    expect(await posts()).toMatchObject([{ title: "The third lesson of Bread at home", files: [{ telegramId: "v3-again" }] }]);
+    await send({ edited_channel_post: message(lesson(50, { text: "The 3rd lesson of Bread at home\nBring an apron." })) });
+    expect(await posts()).toMatchObject([{ kind: "sound", title: "The 3rd lesson of Bread at home", text: "Bring an apron." }]);
+  });
+
+  it("takes its name from a note the page doesn't take", async () => {
+    telegram();
+    const { post, posts } = await connected({ takes: "sound" });
+    await post(lesson(50, { text: "Tonight's class is at six." }));
+    expect(await posts()).toEqual([]);
+    await post(lesson(60, { text: third }, 200));
+    await post(lesson(61, sound, 201));
+    expect(await posts()).toMatchObject([{ kind: "sound", title: "The third lesson of Bread at home" }]);
+  });
+
+  it("goes on where the one before it stopped, when there are two", async () => {
+    telegram();
+    const { post, posts } = await connected();
+    await post(lesson(50, { text: third }));
+    await post(lesson(51, sound, 1));
+    await post(lesson(52, { voice: { file_id: "v3b" } }, 2));
+    await post(lesson(53, { voice: { file_id: "v3c" } }, 3));
+    expect((await posts()).map((entry) => [entry.title, entry.files.length])).toEqual([
+      ["The third lesson of Bread at home", 1],
+      ["The third lesson of Bread at home (part 2)", 1],
+      ["The third lesson of Bread at home (part 3)", 1],
+    ]);
+  });
+
+  it("isn't called what was said an hour before, or has words of its own", async () => {
+    telegram();
+    const { post, posts } = await connected();
+    await post(lesson(50, { text: "Tonight's class is at six." }));
+    await post(lesson(51, sound, 60));
+    await post(lesson(52, { text: "The one everybody asked for" }, 100));
+    await post(lesson(53, { ...sound, caption: "Questions about flour" }, 101));
+    expect((await posts()).map((entry) => [entry.kind, entry.title])).toEqual([
+      ["text", ""],
+      ["sound", ""],
+      ["text", ""],
+      ["sound", "Questions about flour"],
+    ]);
+  });
+
+  it("has all of the words when there's no name in them", async () => {
+    telegram();
+    const { post, posts } = await connected();
+    const long = `${"A long story about flour. ".repeat(12)}`.trim();
+    await post(lesson(50, { text: long }));
+    await post(lesson(51, sound, 1));
+    expect(await posts()).toMatchObject([{ kind: "sound", title: "", text: long }]);
+  });
+
+  it("plays here once it's sent again, when the site only had a link to it", async () => {
+    telegram();
+    const { db, page, post, posts } = await connected();
+    await addPost(db, page.id, { kind: "sound", title: "The third lesson of Bread at home", linkUrl: "https://t.me/c/1234567890/51", source: "telegram:-1001234567890:50", files: [{ kind: "sound", source: "telegram:-1001234567890:51" }] });
+    expect((await posts())[0]!.files[0]).toMatchObject({ telegramId: null });
+    await post(lesson(50, { text: third }));
+    await post(lesson(51, sound, 1));
+    expect(await posts()).toMatchObject([{ title: "The third lesson of Bread at home", files: [{ telegramId: "v3", seconds: 1800 }] }]);
+  });
+
+  it("goes in the playlist of what it's a lesson of", async () => {
+    telegram();
+    const { db, page, post } = await connected();
+    for (const [index, name] of ["The first lesson of Bread at home", "Flour, and where it's from", "Lesson 2 of Bread at home"].entries()) {
+      await post(lesson(70 + index * 2, { text: name }, index * 30));
+      await post(lesson(71 + index * 2, sound, index * 30 + 1));
+    }
+    const [list, ...others] = await listPlaylists(db, { of: page.id });
+    expect(others).toEqual([]);
+    expect(list).toMatchObject({ title: "Bread at home", slug: "bread-at-home", sort: "oldest", series: "bread at home", count: 2, sounds: 2, seconds: 3600 });
+    expect((await listPosts(db, list!)).posts.map((entry) => entry.title)).toEqual(["The first lesson of Bread at home", "Lesson 2 of Bread at home"]);
   });
 });
 
@@ -444,6 +548,20 @@ describe("older posts", () => {
     sqlite.prepare("INSERT INTO channels_sources (id, page_id, kind, title, checked_at) VALUES ('telegram:555', ?, 'person', 'Nora', ?)").run(page.id, new Date(Date.now() - 2 * 86_400_000).toISOString());
     await send({ message: message({ message_id: 3, chat: nora, from: nora, text: "One more" }) });
     expect(await posts()).toEqual([]);
+  });
+
+  it("name the recordings that were posted after them, as if they came by themselves", async () => {
+    const asked = telegram({ getChatMember: { status: "creator" } });
+    const { send, posts } = await connected({ takes: "sound" });
+    const cem = { ...nora, id: 556, first_name: "Cem" };
+    const forward = (number: number, more: Partial<TelegramMessage>, minutes: number) => send({ message: message({ message_id: number + 100, chat: cem, from: cem, forward_origin: { ...from, message_id: number, date: from.date + minutes * 60 }, ...more }) });
+    await forward(7, { text: "The first lesson of Bread at home" }, 0);
+    // It isn't on the site, so there's no thumbs up, and nothing to say about it.
+    expect(asked.filter(({ method }) => method !== "getChatMember")).toEqual([]);
+    await forward(8, { voice: { file_id: "v1" } }, 4);
+    await forward(9, { text: "No class next week." }, 30);
+    expect(await posts()).toMatchObject([{ kind: "sound", title: "The first lesson of Bread at home", postedAt: "2025-11-02T18:04:00.000Z" }]);
+    expect(asked.filter(({ method }) => method === "setMessageReaction").map(({ body }) => body.message_id)).toEqual([108]);
   });
 
   it("go to their own channel's page when an administrator of it forwards them", async () => {

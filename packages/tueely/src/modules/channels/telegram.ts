@@ -13,6 +13,10 @@
  * No file is copied. The site keeps what Telegram calls it, asks for it when
  * someone opens it, and passes it on: see files.ts.
  *
+ * Many people write what a recording is, and then send the recording without
+ * a word. So one that comes without a name takes what was written right
+ * before it. That's why posts have to arrive one at a time, in their order.
+ *
  * Telegram has three limits. A bot is told nothing from before it joined, so
  * older posts are forwarded to it. It only gets files of up to 20 MB, so a
  * bigger one is shown with a link to its post. And it isn't told when a post
@@ -22,7 +26,9 @@
  */
 import { absoluteUrl, readEmbed } from "../../core/index.js";
 import { hmac, safeEqual, saveUpload, sha256, type Database, type TueelyServerContext } from "../../server/index.js";
+import { arrange } from "./lists.js";
 import { addFile, addPage, addPost, getPage, getPost, getSource, titleFromFile, type ChannelSource, type NewFile, type NewPost, type PostKind } from "./posts.js";
+import { nameIn } from "./series.js";
 import { mapAddress, readRich, type RichBlock } from "./telegram-rich.js";
 import { hashtags, markdownPlain, telegramMarkdown, withoutTagLines, type TextEntity } from "./telegram-text.js";
 
@@ -33,6 +39,10 @@ export const MAX_TELEGRAM_FILE = 20 * 1024 * 1024;
 const UPDATES = ["message", "edited_message", "channel_post", "edited_channel_post", "my_chat_member"];
 /** How many chats nobody has put on the site are remembered: anyone can add the bot to one. */
 const FOUND = 30;
+/** A recording without a word is what was written about at most this long before it. */
+const RIGHT_BEFORE = 15 * 60_000;
+/** How many days what was said in words is remembered. */
+const REMEMBERED = 7;
 
 /** The bot's token, or null when there isn't one that looks right. */
 export function telegramToken({ env }: Pick<TueelyServerContext, "env">): string | null {
@@ -89,7 +99,7 @@ export async function connectTelegram(tueely: TueelyServerContext, origin: strin
   try {
     const { username } = await ask<{ username: string }>(token, "getMe");
     const before = await ask<{ url?: string; last_error_date?: number; last_error_message?: string }>(token, "getWebhookInfo");
-    await ask(token, "setWebhook", { url: address, secret_token: await secretFor(token), allowed_updates: UPDATES });
+    await ask(token, "setWebhook", { url: address, secret_token: await secretFor(token), allowed_updates: UPDATES, max_connections: 1 });
     await settings.set("channels.bot", { name: username, address, mark: await markOf(token) });
     const isRecent = before.url === address && before.last_error_date !== undefined && Date.now() / 1000 - before.last_error_date < RECENT;
     return isRecent ? { ok: false, why: before.last_error_message ?? "" } : { ok: true };
@@ -305,8 +315,8 @@ function fileTitle(file: TelegramFile | undefined): string {
   return /^(audio|voice|record(ing)?|track|untitled|unknown|video|document|file|img|vid|pxl)?[\s\d_.:-]*$/i.test(said) ? "" : said;
 }
 
-/** Everything a message says, ready to keep. Null when there's nothing for a site in it, such as a sticker. */
-export function readMessage(message: TelegramMessage): Said | null {
+/** Everything a message says, ready to keep. Null when there's nothing for a site in it, such as a sticker. In a recording's words, its name is the line in the letters of `locale`. */
+export function readMessage(message: TelegramMessage, locale = "en"): Said | null {
   const topic = message.reply_to_message?.forum_topic_created?.name?.replaceAll("|", "").trim();
   const tagged = (tags: readonly string[]) => [...new Map([...(topic ? [topic] : []), ...tags].map((tag) => [tag.toLowerCase(), tag])).values()];
   if (message.rich_message?.blocks) {
@@ -330,8 +340,10 @@ export function readMessage(message: TelegramMessage): Said | null {
   const shown = withoutTagLines(whole, entities);
   const first = after(shown.text, shown.entities, 0);
   const own = file?.kind === "sound" || file?.kind === "file" ? fileTitle(message.audio ?? message.voice ?? message.document) : "";
-  // A recording is called something in its list. Without a name of its own, the first line is it.
-  const cut = own ? 0 : titleIn(first.text, first.entities) || (file?.kind === "sound" && first.text ? firstLine(first.text) : 0);
+  // A recording is called something in its list. Without a name of its own, it's in the words with it.
+  const name = file?.kind === "sound" && !own ? nameIn(telegramMarkdown(first.text, first.entities), locale) : null;
+  if (name) return { ...name, tags, files: [file!], link: null };
+  const cut = own ? 0 : titleIn(first.text, first.entities);
   const rest = after(first.text, first.entities, cut);
   const text = telegramMarkdown(rest.text, rest.entities);
   const link = file ? null : linkIn(message, whole, entities);
@@ -339,12 +351,6 @@ export function readMessage(message: TelegramMessage): Said | null {
   const said = link ? text.split("\n").filter((line) => line.trim() !== link).join("\n").replace(/\n{3,}/g, "\n\n").trim() : text;
   return { title: own || first.text.slice(0, cut).trim(), text: said, tags, files: file ? [file] : [], link };
 }
-
-const firstLine = (text: string) => {
-  const end = text.indexOf("\n");
-  const length = end === -1 ? text.length : end;
-  return length <= 200 ? length : 0;
-};
 
 /**
  * Whether what's sent in a group is meant for the site. Only administrators
@@ -402,8 +408,8 @@ export async function receive(tueely: TueelyServerContext, update: TelegramUpdat
   if (!source.pageId || !(await isForSite(token, message))) return;
   // A channel's post in the group that goes with it is the channel's: the same one, whichever way it comes.
   const origin = message.is_automatic_forward ? originOf(message) : null;
-  if (isEdit) await changePost(db, origin ?? { chat: message.chat, id: message.message_id }, message);
-  else await takePost(db, source, origin ?? { chat: message.chat, id: message.message_id }, message);
+  if (isEdit) await changePost(tueely, origin ?? { chat: message.chat, id: message.message_id }, message);
+  else await takePost(tueely, source, origin ?? { chat: message.chat, id: message.message_id }, message);
 }
 
 interface Origin {
@@ -452,15 +458,51 @@ async function noteLive(db: Database, id: string, message: TelegramMessage): Pro
 /** What a post is, by what's in it. Words with a link to a video are a video here, as they are for whoever reads them there. */
 const kindOf = ({ files, link }: Said): PostKind => files[0]?.kind ?? (link && readEmbed(link)?.kind === "video" ? "video" : "text");
 
-/** Adds what a message says to the page its chat is on. */
-async function takePost(db: Database, source: Pick<ChannelSource, "id" | "pageId" | "showsAtOnce" | "takes">, from: Origin, message: TelegramMessage): Promise<"added" | "known" | "nothing"> {
-  const said = readMessage(message);
+/** What was only said in words, whole. */
+const noteText = ({ title, text }: Said) => [title ? `**${markdownPlain(title)}**` : "", text].filter(Boolean).join("\n\n");
+const tagText = (tags: readonly string[]) => (tags.length > 0 ? `|${tags.join("|")}|` : "");
+
+/** Remembers it for a while, whether or not the page takes notes: it can be the name of the recording that comes next, or say that tonight's class is off. */
+async function rememberNote(db: Database, key: string, chat: string, postedAt: string, said: Said): Promise<void> {
+  await db.batch([
+    db.prepare("INSERT INTO channels_notes (id, chat_id, text, tags, posted_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING").bind(key, chat, noteText(said), tagText(said.tags), postedAt),
+    db.prepare(`DELETE FROM channels_notes WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${REMEMBERED} days')`),
+  ]);
+}
+
+interface Note {
+  readonly id: string;
+  readonly text: string;
+  readonly tags: string;
+  readonly used: number;
+}
+
+/** What was written right before a recording. */
+const noteBefore = (db: Database, chat: string, postedAt: string) =>
+  db
+    .prepare("SELECT id, text, tags, used FROM channels_notes WHERE chat_id = ? AND posted_at <= ? AND posted_at >= ? ORDER BY posted_at DESC, created_at DESC LIMIT 1")
+    .bind(chat, postedAt, new Date(Date.parse(postedAt) - RIGHT_BEFORE).toISOString())
+    .first<Note>();
+
+/** What a recording is called, in what was written before it. All of it are its words when there's no name in there. */
+const nameFrom = (text: string, locale: string) => nameIn(text, locale) ?? { title: "", text };
+
+/** Adds what a message says to the page its chat is on. "kept back" is something the page doesn't take. */
+async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelSource, "id" | "pageId" | "showsAtOnce" | "takes">, from: Origin, message: TelegramMessage): Promise<"added" | "known" | "kept back" | "nothing"> {
+  const { locale } = site.site;
+  const said = readMessage(message, locale);
   if (!said || !source.pageId) return "nothing";
   const kind = kindOf(said);
-  if (!source.takes.includes(kind) && !(said.link && source.takes.includes("text"))) return "nothing";
   const key = `${idOf(from.chat)}:${from.id}`;
+  const postedAt = moment(message.forward_origin?.date && (message.chat.type === "private" || message.is_automatic_forward) ? message.forward_origin.date : message.date);
+  if (kind === "text") await rememberNote(db, key, idOf(from.chat), postedAt, said);
+  if (!source.takes.includes(kind) && !(said.link && source.takes.includes("text"))) return "kept back";
   const isHere = await db.prepare("SELECT 1 AS found FROM channels_posts WHERE source = ?1 UNION ALL SELECT 1 FROM channels_files WHERE source = ?1").bind(key).first();
-  if (isHere) return "known";
+  if (isHere) {
+    // One the site only had a link to, such as a lesson from before it was connected. Now it can be played.
+    if (said.files[0]) await setFile(db, key, said.files[0], "AND telegram_id IS NULL AND url IS NULL");
+    return "known";
+  }
 
   // Photos sent together are one post here too.
   const group = message.media_group_id ? `${idOf(message.chat)}:g${message.media_group_id}` : null;
@@ -471,14 +513,16 @@ async function takePost(db: Database, source: Pick<ChannelSource, "id" | "pageId
     text: said.text,
     credit: creditIn(message),
     tags: said.tags,
-    postedAt: moment(message.forward_origin?.date && (message.chat.type === "private" || message.is_automatic_forward) ? message.forward_origin.date : message.date),
+    postedAt,
     linkUrl: messageAddress(from.chat, from.id),
     isVisible: source.showsAtOnce,
     isWaiting: !source.showsAtOnce,
     source: group ?? key,
     files: files.map((file, index) => ({ ...file, position: group ? from.id : index })),
   };
-  const added = await addPost(db, source.pageId, post);
+  const note = kind === "sound" && !said.title && !said.text ? await noteBefore(db, idOf(from.chat), postedAt) : null;
+  const added = note ? await addNamed(db, source.pageId, post, note, nameFrom(note.text, locale), (values) => site.t("channels.nextPart", values)) : await addPost(db, source.pageId, post);
+  if (added) await arrange(db, source.pageId, [added]);
   if (!added && group) {
     const first = await getPost(db, { source: group });
     for (const file of first ? files : []) await addFile(db, first!.id, file, from.id);
@@ -487,6 +531,31 @@ async function takePost(db: Database, source: Pick<ChannelSource, "id" | "pageId
   }
   await db.prepare("UPDATE channels_sources SET last_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(source.id).run();
   return "added";
+}
+
+/**
+ * Adds a recording with what was written before it as its words. A note that's
+ * on the page already becomes the recording's post, and a change made to it on
+ * Telegram still finds it. A second recording after the same note is its next part.
+ */
+async function addNamed(db: Database, pageId: string, post: NewPost, note: Note, words: { readonly title: string; readonly text: string }, nextPart: (values: { name: string; number: number }) => string): Promise<string | null> {
+  const written = await getPost(db, { source: note.id });
+  const tags = [...new Set([...note.tags.split("|").filter(Boolean), ...(post.tags ?? [])])];
+  let added: string | null;
+  if (written?.kind === "text" && written.files.length === 0) {
+    await db
+      .prepare(
+        `UPDATE channels_posts SET kind = ?, posted_at = ?, link_url = ?, credit = ?, title = CASE is_changed WHEN 1 THEN title ELSE ? END, text = CASE is_changed WHEN 1 THEN text ELSE ? END,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+      )
+      .bind(post.kind, post.postedAt!, post.linkUrl ?? null, post.credit ?? "", words.title, words.text, written.id)
+      .run();
+    for (const [index, file] of (post.files ?? []).entries()) await addFile(db, written.id, file, index);
+    added = written.id;
+  } else if (written) added = await addPost(db, pageId, { ...post, ...words, tags, title: words.title && nextPart({ name: words.title, number: Math.max(1, note.used) + 1 }) });
+  else added = await addPost(db, pageId, { ...post, ...words, tags, source: note.id });
+  await db.prepare("UPDATE channels_notes SET used = used + 1 WHERE id = ?").bind(note.id).run();
+  return added;
 }
 
 /** What a link leads to is kept like a file, at its own address. */
@@ -500,27 +569,42 @@ function creditIn({ audio, chat, forward_origin: origin }: TelegramMessage): str
   return chat.type !== "private" && from?.title && from.id !== chat.id ? from.title.slice(0, 120) : "";
 }
 
-const setWords = (db: Database, id: string, said: Said) =>
+const setWords = (db: Database, id: string, said: Pick<Said, "title" | "text" | "tags">) =>
   db
     .prepare("UPDATE channels_posts SET title = ?, text = ?, tags = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND is_changed = 0")
-    .bind(said.title.slice(0, 200), said.text, said.tags.length > 0 ? `|${said.tags.join("|")}|` : "", id)
+    .bind(said.title.slice(0, 200), said.text, tagText(said.tags), id)
+    .run();
+
+/** What Telegram calls the file of a message now, and what it is. */
+const setFile = (db: Database, key: string, file: NewFile, when = "") =>
+  db
+    .prepare(`UPDATE channels_files SET telegram_id = ?, preview_id = ?, name = ?, content_type = ?, size = ?, seconds = ?, width = ?, height = ? WHERE source = ? ${when}`)
+    .bind(file.telegramId ?? null, file.previewId ?? null, file.name ?? "", file.contentType ?? "", file.size ?? null, file.seconds ?? null, file.width ?? null, file.height ?? null, key)
     .run();
 
 /** A post was changed there. Words someone has changed here stay as they are. One that isn't here isn't added: it may have been deleted. */
-async function changePost(db: Database, from: Origin, message: TelegramMessage): Promise<void> {
-  const said = readMessage(message);
+async function changePost({ db, site }: TueelyServerContext, from: Origin, message: TelegramMessage): Promise<void> {
+  const said = readMessage(message, site.site.locale);
   if (!said) return;
   const key = `${idOf(from.chat)}:${from.id}`;
-  const post = await db.prepare("SELECT id, source FROM channels_posts WHERE source = ?1 OR id = (SELECT post_id FROM channels_files WHERE source = ?1)").bind(key).first<{ id: string; source: string }>();
+  if (kindOf(said) === "text") await db.prepare("UPDATE channels_notes SET text = ?, tags = ? WHERE id = ?").bind(noteText(said), tagText(said.tags), key).run();
+  const post = await db
+    .prepare("SELECT id, page_id, kind, source FROM channels_posts WHERE source = ?1 OR id = (SELECT post_id FROM channels_files WHERE source = ?1)")
+    .bind(key)
+    .first<{ id: string; page_id: string; kind: string; source: string }>();
   if (!post) return;
   const [file] = said.files;
-  if (file)
-    await db
-      .prepare("UPDATE channels_files SET telegram_id = ?, preview_id = ?, name = ?, content_type = ?, size = ?, seconds = ?, width = ?, height = ? WHERE source = ?")
-      .bind(file.telegramId ?? null, file.previewId ?? null, file.name ?? "", file.contentType ?? "", file.size ?? null, file.seconds ?? null, file.width ?? null, file.height ?? null, key)
-      .run();
-  // One of several photos without words says nothing about the others'.
-  if (post.source === key || said.text || said.title) await setWords(db, post.id, said);
+  // The note that a recording has its name from.
+  if (post.kind === "sound" && !file) {
+    await setWords(db, post.id, { ...nameFrom(noteText(said), site.site.locale), tags: said.tags });
+    return arrange(db, post.page_id, [post.id]);
+  }
+  if (file) await setFile(db, key, file);
+  // One of several photos without words says nothing about the others', and neither does a recording about the note it's named by.
+  if (post.source === key || said.text || said.title) {
+    await setWords(db, post.id, said);
+    await arrange(db, post.page_id, [post.id]);
+  }
   const before = await db.prepare("SELECT url FROM channels_files WHERE source = ?").bind(`${key}:link`).first<{ url: string }>();
   if ((before?.url ?? null) === said.link) return;
   await db.batch([
@@ -562,9 +646,11 @@ async function receiveForwarded(tueely: TueelyServerContext, token: string, mess
   const channel = origin ? await getSource(db, idOf(origin.chat)) : null;
   const to = channel?.pageId && origin && (await isAdministrator(token, origin.chat.id, (message.from ?? message.chat).id)) ? channel : theirs?.pageId ? theirs : null;
   if (!to) return void (await reply("channels.telegram.reply.hello"));
-  // Whoever sends one kind of post here by hand wants it there.
-  const taken = await takePost(db, { ...to, takes: ["text", "photo", "video", "sound", "file"] }, origin ?? { chat: message.chat, id: message.message_id }, message);
+  // What's from a channel that's on the site follows that one's settings, as if it had come by itself. Anything else was sent here to be there.
+  const taken = await takePost(tueely, to === channel ? to : { ...to, takes: ["text", "photo", "video", "sound", "file"] }, origin ?? { chat: message.chat, id: message.message_id }, message);
   if (taken === "nothing") return void (await reply("channels.telegram.reply.nothing"));
+  // Such as a note that's only there to name the recording after it.
+  if (taken === "kept back") return;
   await ask(token, "setMessageReaction", { chat_id: message.chat.id, message_id: message.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
 }
 

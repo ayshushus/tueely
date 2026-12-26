@@ -8,6 +8,7 @@ export {
   getPage,
   getPost,
   listPages,
+  listPlaylists,
   listPosts,
   listSounds,
   listSources,
@@ -15,6 +16,6 @@ export {
   soundsAfter,
 } from "./posts.js";
 export type { ChannelFile, ChannelPage, ChannelPost, ChannelSource, NewFile, NewPost, PostKind, PostQuery } from "./posts.js";
-export { currentLive, liveViews, pageView, postView, tracksHref } from "./views.js";
-export type { LiveView, PageView, PostView } from "./views.js";
+export { allLabel, currentLive, liveViews, pageView, postView, postViews, shelfViews, tracksHref } from "./views.js";
+export type { LiveView, PageView, PostView, ShelfPage } from "./views.js";
 export { refreshYouTube } from "./youtube.js";

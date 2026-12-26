@@ -1,6 +1,7 @@
-// One page of posts: what's on it, what it says about itself, and the
-// channels that bring posts to it.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// One page of posts: what's on it, what it says about itself, its playlists,
+// and the channels that bring posts to it. A playlist has the same address,
+// and an editor of its own.
+import { useEffect, useState, type ReactNode } from "react";
 import { Form, redirect, useActionData, useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import {
   ActionButton,
@@ -13,12 +14,10 @@ import {
   FileField,
   fillWords,
   MarkdownEditor,
-  moved,
   PhotoField,
   soundLength,
   UnsavedGuard,
   useAdminWords,
-  useDragRows,
   wordsUnder,
 } from "../../../admin/index.js";
 import { localDate, numberFormat, readEmbed, siteOrigin } from "../../../core/index.js";
@@ -37,10 +36,14 @@ import {
   staffPictures,
   takesBigFiles,
 } from "../../../server/index.js";
-import { Badge, Button, buttonClass, Field, IconArrowDown, IconArrowUp, IconButton, IconChevronDown, IconExternalLink, IconPlus, Input, Pager, PictureButton, Select, Switch, TextArea } from "../../../ui/index.js";
+import { Badge, Button, buttonClass, Checkbox, Field, IconChevronDown, IconExternalLink, IconPlus, Input, Pager, PictureButton, Switch, TextArea } from "../../../ui/index.js";
 import { SourcesCard, TelegramCard, YouTubeCard } from "../connect.js";
 import { CHANNELS_VOCABULARY } from "../index.js";
 import { SHOWN, SORTS, TAKES, type ChannelShown, type ChannelSort } from "../kinds.js";
+import { addPlaylist, arrange, playlistsOf, setMakesLists, setPlaylists } from "../lists.js";
+import { Arrows, useOrdered } from "../ordered.js";
+import { changePlaylist, onlyThereText, playlistContents, playlistRows } from "../playlist-admin.js";
+import { Chosen, PlaylistEditor, PlaylistsCard } from "../playlist-editor.js";
 import {
   addPost,
   deletePage,
@@ -51,6 +54,7 @@ import {
   listPosts,
   listSources,
   longDay,
+  movePage,
   orderPosts,
   postName,
   savePage,
@@ -78,21 +82,37 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const { db, site } = tueely;
   const page = await getPage(db, { id: params.id ?? "" });
   if (!page) throw new Response(site.t("channels.notFound"), { status: 404 });
+  const every = {
+    page,
+    lock: editing("channels.adminPage", page.id),
+    address: page.shown === "none" ? null : site.href("channels.page", { page: page.slug }),
+    words: { delete: site.t("core.admin.delete"), ...wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.field.", "channels.telegram.", "channels.youtube.", "channels.source.", "channels.allPlaylists") } as Readonly<Record<string, string>>,
+  };
+  if (page.parent) return { ...every, back: { href: site.href("channels.adminPage", { id: page.parent.id }), label: page.parent.title }, contents: await playlistContents(tueely, page) };
   tueely.waitUntil(refreshYouTube(tueely));
   const asked = Math.max(1, Math.trunc(Number(new URL(request.url).searchParams.get("page") ?? "1")) || 1);
   const size = page.sort === "order" ? ORDERED : LISTED;
-  const [{ posts, total }, sources, found, bot] = await Promise.all([listPosts(db, page, { all: true, limit: size, offset: (asked - 1) * size }), listSources(db, page.id), listSources(db, null), connectedBot(tueely)]);
+  const [{ posts, total }, sources, found, bot, lists] = await Promise.all([
+    listPosts(db, page, { all: true, limit: size, offset: (asked - 1) * size }),
+    listSources(db, page.id),
+    listSources(db, null),
+    connectedBot(tueely),
+    playlistRows(tueely, page),
+  ]);
+  const listsOf = lists.length > 0 ? await playlistsOf(db, posts.map((post) => post.id), { all: true }) : new Map<string, readonly { readonly id: string; readonly title: string }[]>();
   const pages = Math.max(1, Math.ceil(total / size));
   const here = site.href("channels.adminPage", { id: page.id });
   const live = (source: ChannelSource) => liveViews(site, [page], [source])[0]?.text ?? null;
   const number = numberFormat(site.site.locale);
   const pictureOf = await staffPictures(context, request, staff);
   return {
-    page,
-    lock: editing("channels.adminPage", page.id),
+    ...every,
+    contents: null,
+    lists,
     posts: posts.map((post) => {
       const view = postView(site, page, post);
       const sound = post.files.find((file) => file.kind === "sound");
+      const listed = listsOf.get(post.id) ?? [];
       return {
         id: post.id,
         kind: post.kind,
@@ -107,16 +127,18 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
         isWaiting: post.isWaiting,
         length: view.length,
         about: [
-          site.t(`channels.admin.kind.${post.kind}`),
+          // A playlist says it's a recording, and is what people look for.
+          ...(listed.length > 0 ? listed.map((list) => list.title) : [site.t(`channels.admin.kind.${post.kind}`)]),
           longDay(site, post.postedAt),
           post.plays === 0 ? "" : post.plays === 1 ? site.t("channels.admin.playsOne") : site.t("channels.admin.plays", { count: number.format(post.plays) }),
-          view.onlyThere ? site.t("channels.admin.onlyThere") : "",
+          onlyThereText(site, view),
         ]
           .filter(Boolean)
           .join(", "),
         picture: view.photos[0]?.small ?? view.videos[0]?.poster ?? view.link?.embed?.poster ?? null,
         // Hidden ones can't be played from here: their files aren't given to anyone.
         plays: sound && post.isVisible ? (view.play?.src ?? null) : null,
+        lists: listed.map((list) => list.id),
         /** A recording that's this site's own file, which can be changed for another. */
         file: sound && !sound.telegramId ? { url: sound.url } : null,
         href: post.isVisible && page.shown !== "none" ? view.href : null,
@@ -136,6 +158,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
       showsAtOnce: source.showsAtOnce,
       takes: source.takes as readonly string[],
       isThere: source.isThere,
+      isNew: !source.isThere && source.lastAt === null,
       last: source.lastAt ? site.t("channels.source.last", { date: longDay(site, source.lastAt) }) : site.t("channels.source.lastNone"),
       live: live(source),
       isLost: source.service === "telegram" && source.kind !== "person" && source.username === null && page.joinUrl === null && page.shown !== "none",
@@ -148,9 +171,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     },
     forward: bot ? await forwardingAddress(tueely, bot, page.id) : null,
     takesBig: takesBigFiles(tueely),
-    address: page.shown === "none" ? null : site.href("channels.page", { page: page.slug }),
     back: { href: site.href("channels.admin"), label: site.t("channels.admin.back") },
-    words: { delete: site.t("core.admin.delete"), ...wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.field.", "channels.telegram.", "channels.youtube.", "channels.source.") } as Readonly<Record<string, string>>,
   };
 }
 
@@ -162,6 +183,8 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   const refuse = (message: string, field: string | null = null, post: string | null = null) => ({ ok: false as const, field, post, message });
   const page = await getPage(db, { id: params.id ?? "" });
   if (!page) return refuse(site.t("channels.notFound"));
+  const isFree = () => editingProblem(tueely, form, editing("channels.adminPage", page.id));
+  if (page.parent) return changePlaylist(tueely, staff.name, page, form, isFree);
   const id = formText(form, "id", 60);
   const log = (key: string, values: Record<string, string>) => logActivity(db, { actor: staff.name, module: "channels", summary: site.t(`channels.activity.${key}`, values) });
 
@@ -172,6 +195,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       const title = titleFromFile(file);
       const added = await addPost(db, page.id, { kind: "sound", title, files: [{ kind: "sound", url, name: file, contentType: formText(form, "type", 60), size: formInteger(form, "size"), seconds: formInteger(form, "seconds") }] });
       if (!added) return refuse(site.t("channels.problem.link"), "link");
+      await arrange(db, page.id, [added]);
       await log("post", { name: title, page: page.title });
       return { ok: true as const };
     }
@@ -180,8 +204,9 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       if (!/^https:\/\/\S+$/.test(url)) return refuse(site.t("channels.problem.link"), "link");
       const isSound = /\.(mp3|m4a|aac|ogg|oga|opus|wav)(?:[?#]|$)/i.test(url);
       const title = formText(form, "title", 200) || (await nameAt(url)) || (isSound ? titleFromFile(url.split(/[?#]/)[0]!) : "");
-      const isAdded = await addPost(db, page.id, isSound ? { kind: "sound", title, files: [{ kind: "sound", url }] } : { kind: readEmbed(url)?.kind === "video" ? "video" : "link", title, linkUrl: url });
-      if (!isAdded) return refuse(site.t("channels.problem.link"), "link");
+      const added = await addPost(db, page.id, isSound ? { kind: "sound", title, files: [{ kind: "sound", url }] } : { kind: readEmbed(url)?.kind === "video" ? "video" : "link", title, linkUrl: url });
+      if (!added) return refuse(site.t("channels.problem.link"), "link");
+      await arrange(db, page.id, [added]);
       await log("post", { name: title || url, page: page.title });
       return { ok: true as const };
     }
@@ -200,6 +225,9 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
         sound: { url: file.url, contentType: formText(form, "fileType", 60), size: formInteger(form, "fileSize"), seconds: formInteger(form, "fileSeconds") },
       });
       if (!saved.ok) return refuse(site.t(`channels.problem.${saved.problem}`), saved.problem, id);
+      // What was chosen here first: another name can bring it to one more, or take it out of one.
+      if (form.has("hasLists")) await setPlaylists(db, id, form.getAll("lists").map(String));
+      await arrange(db, page.id, [id]);
       const post = await getPost(db, { id });
       await log("postSaved", { name: post ? postName(site, post) : title });
       return { ok: true as const };
@@ -211,7 +239,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       await showWaiting(db, page.id);
       return null;
     case "order":
-      await orderPosts(db, page.id, formText(form, "ids", 200_000).split(","));
+      await orderPosts(db, page, formText(form, "ids", 200_000).split(","));
       return null;
     case "remove": {
       const post = await getPost(db, { id });
@@ -219,6 +247,19 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       if (post) await log("postDeleted", { name: postName(site, post) });
       return null;
     }
+    case "list": {
+      const title = formText(form, "title", 120);
+      const added = await addPlaylist(db, page.id, title);
+      if (!added) return refuse(site.t("channels.problem.title"), "list");
+      await log("listAdded", { name: title });
+      throw redirect(site.href("channels.adminPage", { id: added }));
+    }
+    case "makes":
+      await setMakesLists(db, page.id, formText(form, "on", 1) === "1");
+      return null;
+    case "move":
+      await movePage(db, id, formText(form, "by", 3) === "-1" ? -1 : 1);
+      return null;
     case "connect": {
       const connected = await connectTelegram(tueely, siteOrigin(site, request.url));
       return connected.ok ? { ok: true as const, message: site.t("channels.telegram.checked") } : refuse(site.t("channels.telegram.failed", { why: connected.why }));
@@ -258,7 +299,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       throw redirect(site.href("channels.admin"));
   }
 
-  const problem = await editingProblem(tueely, form, editing("channels.adminPage", page.id));
+  const problem = await isFree();
   if (problem) return refuse(problem);
   const image = await readImageField(tueely, form, "image", page.imageUrl);
   if (!image.ok) return refuse(photoProblem(tueely, image.problem), "picture");
@@ -275,24 +316,60 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     joinUrl: formText(form, "join", 300) || null,
     sort: SORTS.includes(sort as ChannelSort) ? (sort as ChannelSort) : "newest",
     shown: SHOWN.includes(shown as ChannelShown) ? (shown as ChannelShown) : "none",
+    look: page.look,
     canSave: formChecked(form, "canSave"),
+    makesLists: page.makesLists,
+    names: page.names,
   });
   if (saved !== "ok") return refuse(site.t(`channels.problem.${saved}`), saved);
   await log("saved", { name: title });
   return { ok: true as const };
 }
 
-type Post = Awaited<ReturnType<typeof loader>>["posts"][number];
+type Loaded = Awaited<ReturnType<typeof loader>>;
+type PageLoaded = Extract<Loaded, { readonly contents: null }>;
+type PlaylistLoaded = Exclude<Loaded, PageLoaded>;
+type Post = PageLoaded["posts"][number];
 type Words = Readonly<Record<string, string>>;
 
 export default function AdminChannel() {
-  const { page, lock, posts, pager, sources, telegram, forward, takesBig, address, back, words: w } = useLoaderData<typeof loader>();
+  const loaded = useLoaderData<typeof loader>();
+  // With a key: going from a page to one of its playlists begins afresh.
+  return loaded.contents ? <Playlist key={loaded.page.id} loaded={loaded} /> : <Channel key={loaded.page.id} loaded={loaded} />;
+}
+
+function SeeIt({ address, words: w }: { readonly address: string | null; readonly words: Words }) {
+  return address ? (
+    <a href={address} className={buttonClass("secondary", "sm")}>
+      <IconExternalLink className="size-4" />
+      {w["channels.admin.see"]}
+    </a>
+  ) : null;
+}
+
+function Playlist({ loaded: { page, contents, lock, address, back, words: w } }: { readonly loaded: PlaylistLoaded }) {
+  const result = useActionData<typeof action>();
+  const word = useAdminWords();
+  return (
+    <AdminPage title={page.title} back={back} actions={<SeeIt address={address} words={w} />}>
+      <ActionNotice result={result ?? null} saved={word("core.admin.saved")} />
+      <UnsavedGuard form={FORM} />
+      <EditingLock editing={lock} form={FORM}>
+        <PlaylistEditor list={page} {...contents} form={FORM} errorFor={(field) => (result && !result.ok && result.field === field ? { error: result.message } : {})} words={w} />
+      </EditingLock>
+    </AdminPage>
+  );
+}
+
+function Channel({ loaded: { page, lock, lists, posts, pager, sources, telegram, forward, takesBig, address, back, words: w } }: { readonly loaded: PageLoaded }) {
   const result = useActionData<typeof action>();
   const word = useAdminWords();
   const [isSending, setSending] = useState(false);
   const wrong = result && !result.ok ? result : null;
   const errorFor = (name: string) => (wrong && !wrong.post && wrong.field === name ? { error: wrong.message } : {});
-  const isConnected = sources.some((source) => source.kind !== "person");
+  const channels = sources.filter((source) => source.kind !== "person");
+  const isConnected = channels.some((source) => source.isThere);
+  const playlists = <PlaylistsCard lists={lists} makes={page.makesLists} error={errorFor("list").error} words={w} />;
   const connect = (
     <>
       <TelegramCard telegram={telegram} words={w} />
@@ -300,23 +377,13 @@ export default function AdminChannel() {
     </>
   );
   return (
-    <AdminPage
-      title={page.title}
-      back={back}
-      actions={
-        address ? (
-          <a href={address} className={buttonClass("secondary", "sm")}>
-            <IconExternalLink className="size-4" />
-            {w["channels.admin.see"]}
-          </a>
-        ) : undefined
-      }
-    >
-      <ActionNotice result={wrong?.post || wrong?.field === "youtube" || wrong?.field === "link" ? null : (result ?? null)} saved={word("core.admin.saved")} />
+    <AdminPage title={page.title} back={back} actions={<SeeIt address={address} words={w} />}>
+      <ActionNotice result={wrong?.post || ["youtube", "link", "list"].includes(wrong?.field ?? "") ? null : (result ?? null)} saved={word("core.admin.saved")} />
       <UnsavedGuard form={FORM} busy={isSending ? w["channels.admin.sendingLeave"] : null} />
       <EditingLock editing={lock} form={FORM}>
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
           <div className="grid gap-6">
+            {lists.length > 0 ? playlists : null}
             <AdminSection
               title={w["channels.admin.posts"]!}
               flush
@@ -329,9 +396,9 @@ export default function AdminChannel() {
               }
             >
               {posts.length === 0 ? (
-                <p className="px-5 pb-5 text-[0.9375rem] text-muted-foreground sm:px-6">{w[isConnected ? "channels.admin.postsNone" : "channels.admin.postsNoneOwn"]}</p>
+                <p className="px-5 py-5 text-[0.9375rem] text-muted-foreground sm:px-6">{w[isConnected ? "channels.admin.postsNone" : "channels.admin.postsNoneOwn"]}</p>
               ) : (
-                <Posts posts={posts} canMove={page.sort === "order"} problem={wrong?.post ? { post: wrong.post, field: wrong.field, message: wrong.message } : null} words={w} />
+                <Posts posts={posts} lists={lists} canMove={page.sort === "order"} problem={wrong?.post ? { post: wrong.post, field: wrong.field, message: wrong.message } : null} words={w} />
               )}
               <Pager {...pager} className="border-t border-border px-5 py-4 sm:px-6" />
             </AdminSection>
@@ -355,9 +422,11 @@ export default function AdminChannel() {
                 </div>
               </div>
             </AdminSection>
+            {lists.length === 0 && page.sounds > 0 ? playlists : null}
           </div>
           <div className="grid gap-6">
-            {isConnected ? <SourcesCard sources={sources} bot={telegram.bot} forward={forward} words={w} /> : connect}
+            {channels.length > 0 ? <SourcesCard sources={sources} bot={telegram.bot} forward={forward} words={w} /> : null}
+            {isConnected ? null : connect}
             <AdminSection title={w["channels.admin.details"]!}>
               <Form method="post" encType="multipart/form-data" id={FORM} className="grid gap-5">
                 <Field label={w["channels.field.title"]!} {...errorFor("title")}>
@@ -366,28 +435,8 @@ export default function AdminChannel() {
                 <Field label={w["channels.field.text"]!}>{(ids) => <TextArea {...ids} name="text" defaultValue={page.text} maxLength={2000} rows={4} dir="auto" />}</Field>
                 <PhotoField name="image" label={w["channels.field.picture"]!} hint={w["channels.field.pictureHint"]!} current={page.imageUrl} shape="aspect-square" {...errorFor("picture")} />
                 <Field label={w["channels.field.alt"]!}>{(ids) => <Input {...ids} name="imageAlt" defaultValue={page.imageAlt} maxLength={300} />}</Field>
-                <Field label={w["channels.field.shown"]!}>
-                  {(ids) => (
-                    <Select {...ids} name="shown" defaultValue={page.shown}>
-                      {SHOWN.map((shown) => (
-                        <option key={shown} value={shown}>
-                          {w[`channels.field.shown.${shown}`]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field label={w["channels.field.sort"]!}>
-                  {(ids) => (
-                    <Select {...ids} name="sort" defaultValue={page.sort}>
-                      {SORTS.map((sort) => (
-                        <option key={sort} value={sort}>
-                          {w[`channels.field.sort.${sort}`]}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
+                <Chosen name="shown" label={w["channels.field.shown"]!} value={page.shown} options={SHOWN.map((shown) => [shown, w[`channels.field.shown.${shown}`]!])} />
+                <Chosen name="sort" label={w["channels.field.sort"]!} value={page.sort} options={SORTS.map((sort) => [sort, w[`channels.field.sort.${sort}`]!])} />
                 <Field label={w["channels.field.join"]!} hint={w["channels.field.joinHint"]!} {...errorFor("join")}>
                   {(ids) => <Input {...ids} name="join" type="url" defaultValue={page.joinUrl ?? ""} placeholder="https://t.me/+" maxLength={300} />}
                 </Field>
@@ -428,34 +477,22 @@ interface Problem {
   readonly message: string;
 }
 
-/** What's on it. Moving one shows at once, and is saved when it's let go. */
-function Posts({ posts: saved, canMove, problem, words: w }: { readonly posts: readonly Post[]; readonly canMove: boolean; readonly problem: Problem | null; readonly words: Words }) {
-  const fetcher = useFetcher();
+interface PostsProps {
+  readonly posts: readonly Post[];
+  /** The page's playlists, for a recording to be put in. */
+  readonly lists: readonly { readonly id: string; readonly title: string }[];
+  readonly canMove: boolean;
+  readonly problem: Problem | null;
+  readonly words: Words;
+}
+
+/** What's on it. */
+function Posts({ posts: saved, lists, canMove, problem, words: w }: PostsProps) {
   const word = useAdminWords();
-  const [posts, setPosts] = useState(saved);
-  const [from, setFrom] = useState(saved);
+  const { rows: posts, drag, move } = useOrdered(saved);
   const [open, setOpen] = useState<string | null>(null);
-  if (from !== saved) {
-    setFrom(saved);
-    setPosts(saved);
-  }
-  const latest = useRef(posts);
-  latest.current = posts;
-  const store = (next: readonly Post[]) => void fetcher.submit({ intent: "order", ids: next.map((post) => post.id).join(",") }, { method: "post" });
-  const drag = useDragRows((at, to) => setPosts((all) => moved(all, at, to)));
-  const isDragging = drag.dragging !== null;
-  const wasDragging = useRef(false);
-  useEffect(() => {
-    if (wasDragging.current && !isDragging) store(latest.current);
-    wasDragging.current = isDragging;
-  });
-  const move = (at: number, to: number) => {
-    const next = moved(posts, at, to);
-    setPosts(next);
-    store(next);
-  };
   return (
-    <ol className="border-t border-border">
+    <ol>
       {posts.map((post, index) => {
         const isOpen = open === post.id;
         return (
@@ -480,6 +517,7 @@ function Posts({ posts: saved, canMove, problem, words: w }: { readonly posts: r
             {isOpen ? (
               <PostForm
                 post={post}
+                lists={lists}
                 problem={problem?.post === post.id ? problem : null}
                 onSaved={() => setOpen(null)}
                 // On a phone there's no room for these in the row, and nothing to drag with.
@@ -491,28 +529,6 @@ function Posts({ posts: saved, canMove, problem, words: w }: { readonly posts: r
         );
       })}
     </ol>
-  );
-}
-
-interface ArrowsProps {
-  readonly name: string;
-  readonly index: number;
-  readonly total: number;
-  readonly onMove: (to: number) => void;
-  readonly className: string;
-}
-
-function Arrows({ name, index, total, onMove, className }: ArrowsProps) {
-  const word = useAdminWords();
-  return (
-    <span className={`flex shrink-0 ${className}`}>
-      <IconButton aria-label={word("core.admin.up", { name })} disabled={index === 0} onClick={() => onMove(index - 1)} className="min-h-9!">
-        <IconArrowUp className="size-4" />
-      </IconButton>
-      <IconButton aria-label={word("core.admin.down", { name })} disabled={index === total - 1} onClick={() => onMove(index + 1)} className="min-h-9!">
-        <IconArrowDown className="size-4" />
-      </IconButton>
-    </span>
   );
 }
 
@@ -534,13 +550,14 @@ function ShowSwitch({ post }: { readonly post: Post }) {
 
 interface PostFormProps {
   readonly post: Post;
+  readonly lists: PostsProps["lists"];
   readonly problem: Problem | null;
   readonly onSaved: () => void;
   readonly arrows: ReactNode;
   readonly words: Words;
 }
 
-function PostForm({ post, problem, onSaved, arrows, words: w }: PostFormProps) {
+function PostForm({ post, lists, problem, onSaved, arrows, words: w }: PostFormProps) {
   const fetcher = useFetcher<typeof action>();
   const word = useAdminWords();
   const [file, setFile] = useState<{ readonly type: string; readonly size: number; readonly seconds: number | null } | null>(null);
@@ -583,6 +600,17 @@ function PostForm({ post, problem, onSaved, arrows, words: w }: PostFormProps) {
             {(ids) => <Input {...ids} name="link" defaultValue={post.linkUrl ?? ""} maxLength={1000} placeholder="https://" />}
           </Field>
         </div>
+        {lists.length > 0 && (isSound || post.kind === "video") ? (
+          <fieldset>
+            <legend className="mb-3 text-sm font-semibold">{w["channels.field.lists"]}</legend>
+            <input type="hidden" name="hasLists" value="1" />
+            <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+              {lists.map((list) => (
+                <Checkbox key={list.id} name="lists" value={list.id} label={list.title} defaultChecked={post.lists.includes(list.id)} />
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         {post.file ? (
           <FileField
             name="file"

@@ -3,9 +3,11 @@
 import { dateFormat, excerptOf, numberFormat, readEmbed, serviceOf, type Embed, type PicturePage, type ResolvedSite } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 import { fileHref, previewHref } from "./files.js";
+import { playlistsOf, type ListOfPost } from "./lists.js";
 import type { PlayerTrack } from "./player.js";
-import { clockLength, fileSize, listSources, longDay, postName, roughLength, type ChannelPage, type ChannelPost, type ChannelSource } from "./posts.js";
-import { liveAddress } from "./telegram.js";
+import { clockLength, fileSize, firstSounds, listSources, longDay, postName, roughLength, type ChannelPage, type ChannelPost, type ChannelSource } from "./posts.js";
+import { initialOf, placeIn } from "./series.js";
+import { liveAddress, MAX_TELEGRAM_FILE } from "./telegram.js";
 import { youtubeAddress } from "./youtube.js";
 
 /** A live session that's going on, or the next one. */
@@ -24,11 +26,19 @@ export interface PageView {
   readonly text: string;
   readonly credit: string;
   readonly image: { readonly src: string; readonly alt: string } | null;
+  /** What its cover is painted with when there's no picture: one of the site's own colours, by its place on the shelf, and the letter it goes by. See Cover. */
+  readonly paint: number;
+  readonly initial: string;
   /** "42 posts", or for recordings also how long they are together. */
   readonly size: string;
   /** "The latest on March 3, 2026", or empty. */
   readonly latest: string;
+  /** What's posted last is first on it. */
+  readonly isNewest: boolean;
 }
+
+/** A page of its own is in the brand's colour, and playlists go on from there. */
+const paintOf = (page: Pick<ChannelPage, "parent" | "position">) => (page.parent ? page.position : 0);
 
 export function pageView(site: ResolvedSite, page: ChannelPage): PageView {
   const length = page.sounds === page.count ? roughLength(page.seconds, site.site.locale) : "";
@@ -40,13 +50,32 @@ export function pageView(site: ResolvedSite, page: ChannelPage): PageView {
     text: page.text,
     credit: page.credit,
     image: page.imageUrl ? { src: page.imageUrl, alt: page.imageAlt } : null,
+    paint: paintOf(page),
+    initial: initialOf(page.title),
     size: page.count === 0 ? "" : [count, length].filter(Boolean).join(", "),
+    isNewest: page.sort === "newest",
     latest: page.lastAt && page.sort === "newest" ? site.t("channels.latest", { date: longDay(site, page.lastAt) }) : "",
   };
 }
 
 /** Where the player finds everything on a page that plays, when the page itself has only some of it. */
 export const tracksHref = (site: ResolvedSite, page: Pick<ChannelPage, "slug">): string => site.href("channels.tracks", { page: page.slug });
+
+/** A page or a playlist with what its button plays: the first at once, and the rest once somebody presses it. */
+export type ShelfPage = PageView & { readonly tracks: readonly PlayerTrack[]; readonly all: string | null };
+
+export async function shelfViews(db: Database, site: ResolvedSite, pages: readonly ChannelPage[]): Promise<ShelfPage[]> {
+  const first = await firstSounds(db, pages.filter((page) => page.sounds > 0));
+  return pages.map((page) => {
+    const post = first.get(page.id);
+    const track = post ? postView(site, page, post).play : null;
+    return { ...pageView(site, page), tracks: track ? [track] : [], all: track && page.sounds > 1 ? tracksHref(site, page) : null };
+  });
+}
+
+/** The way from some of a page's playlists to the rest of them, when there are more, or to everything on it: "All 15 playlists", "All 201 recordings". */
+export const allLabel = (site: ResolvedSite, page: Pick<ChannelPage, "count" | "sounds">, playlists = 0): string =>
+  site.t(playlists > 0 ? "channels.allPlaylists" : page.sounds === page.count ? "channels.allRecordings" : "channels.allPosts", { count: numberFormat(site.site.locale).format(playlists || page.count) });
 
 /** Where people join the channel or group itself. */
 export function joinView(site: ResolvedSite, page: Pick<ChannelPage, "joinUrl">, sources: readonly ChannelSource[]): { readonly href: string; readonly label: string } | null {
@@ -124,6 +153,8 @@ export interface PostView {
   readonly kind: ChannelPost["kind"];
   /** Never empty: for links, lists and search engines. */
   readonly name: string;
+  /** What it's called on this page: "Lesson 3" in a playlist that's a series of them. */
+  readonly label: string;
   /** Empty for one that's only its words. */
   readonly title: string;
   readonly text: string;
@@ -152,6 +183,8 @@ export interface PostView {
   readonly onlyThere: {
     readonly href: string;
     readonly label: string;
+    /** The file is known to be bigger than a site can get. */
+    readonly isTooBig: boolean;
     /** In a private channel, which people have to join first, and how they do. */
     readonly isPrivate: boolean;
     readonly join: { readonly href: string; readonly label: string } | null;
@@ -185,12 +218,40 @@ export function postsHref(site: ResolvedSite, slug: string, only: { readonly kin
   return `${site.href("channels.page", { page: slug })}${query.size > 0 ? `?${query}` : ""}`;
 }
 
-export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "title" | "credit" | "imageUrl" | "joinUrl" | "sort">, post: ChannelPost): PostView {
+/** What a recording is called in a playlist of lessons, where everything but its number is the playlist's own name. Null when it has a name of its own there. */
+function labelIn(site: ResolvedSite, { series }: Pick<ChannelPage, "series">, name: string): string | null {
+  const place = placeIn(name, series);
+  if (!place) return null;
+  const numbered = site.t("channels.numbered", { number: place.number });
+  const label = place.part ? site.t("channels.nextPart", { name: numbered, number: place.part }) : numbered;
+  return place.topic ? `${label}: ${place.topic}` : label;
+}
+
+/** And next to other things: "Bread at home, part 3". */
+function labelAmong(site: ResolvedSite, lists: readonly ListOfPost[], name: string): string | null {
+  for (const list of lists) {
+    const label = labelIn(site, list, name);
+    if (label) return site.t("channels.listed", { list: list.title, name: label });
+  }
+  return null;
+}
+
+/** Posts for a page with more on it than one playlist. A lesson has a short name there, whatever it was posted as. */
+export async function postViews(db: Database, site: ResolvedSite, posts: readonly ChannelPost[], pageOf: (post: ChannelPost) => ChannelPage | undefined): Promise<PostView[]> {
+  const lists = await playlistsOf(db, posts.filter((post) => post.kind === "sound").map((post) => post.id));
+  return posts.flatMap((post) => {
+    const page = pageOf(post);
+    return page ? [postView(site, page, post, page.parent ? [] : lists.get(post.id))] : [];
+  });
+}
+
+export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "title" | "credit" | "imageUrl" | "joinUrl" | "sort" | "series" | "parent" | "position">, post: ChannelPost, lists: readonly ListOfPost[] = []): PostView {
   const { locale, timezone } = site.site;
   const params = { page: page.slug, post: post.slug };
   const href = site.href("channels.post", params);
   const from = { title: page.title, href: site.href("channels.page", { page: page.slug }) };
   const name = postName(site, post);
+  const label = labelIn(site, page, name) ?? labelAmong(site, lists, name) ?? name;
   const there = post.linkUrl ? { href: post.linkUrl, label: site.t("channels.elsewhere", { service: serviceOf(post.linkUrl) }) } : null;
   const isPrivate = there !== null && PRIVATE.test(there.href);
   const elsewhere = isPrivate ? null : there;
@@ -207,6 +268,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
     href,
     kind: post.kind,
     name,
+    label,
     title: post.title,
     text: post.text,
     excerpt: excerptOf(post.text, 160),
@@ -218,7 +280,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
     videos: addressed.flatMap(({ file, href: src, preview }) => (file.kind === "video" && src ? [{ src, type: file.contentType || "video/mp4", poster: preview, shape: shape(file.width, file.height) ?? 16 / 9 }] : [])),
     files: addressed.flatMap(({ file, href: address }) => (file.kind === "file" && address ? [documentView(locale, file, address)] : [])),
     play: sound?.href
-      ? { id: post.id, title: name, credit, src: sound.href, seconds: sound.file.seconds, href, played: site.href("channels.played", params), elsewhere: elsewhere?.href ?? null, page: { ...from, image: page.imageUrl } }
+      ? { id: post.id, title: label, credit, src: sound.href, seconds: sound.file.seconds, href, played: site.href("channels.played", params), elsewhere: elsewhere?.href ?? null, page: { ...from, image: page.imageUrl, paint: paintOf(page), initial: initialOf(page.title) } }
       : null,
     length: sound?.file.seconds ? clockLength(sound.file.seconds) : null,
     link: isAbout ? { href: post.linkUrl!, embed: readEmbed(post.linkUrl!) } : shown ? { href: shown.url!, embed: readEmbed(shown.url!) } : null,
@@ -227,7 +289,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
     elsewhere: isAbout ? null : elsewhere,
     onlyThere:
       there && addressed.some((entry) => entry.href === null)
-        ? { ...there, isPrivate, join: isPrivate && page.joinUrl ? { href: page.joinUrl, label: site.t("channels.join", { service: serviceOf(page.joinUrl) }) } : null }
+        ? { ...there, isTooBig: addressed.some((entry) => entry.href === null && (entry.file.size ?? 0) > MAX_TELEGRAM_FILE), isPrivate, join: isPrivate && page.joinUrl ? { href: page.joinUrl, label: site.t("channels.join", { service: serviceOf(page.joinUrl) }) } : null }
         : null,
   };
 }
