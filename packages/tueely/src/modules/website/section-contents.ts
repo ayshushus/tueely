@@ -152,6 +152,15 @@ export async function sectionContents(context: Context, staff: StaffMember, sect
         pages.filter((page) => (from ? page.id === from : times.size === 0 || times.has(page.id))).map((page) => ({ id: page.id, name: page.title, detail: pageView(site, page).size, photo: page.imageUrl, href: site.href("channels.adminPage", { id: page.id }) })),
       );
     }
+    case "quotes": {
+      if (!may("channels.edit")) return null;
+      const pages = (await listChannelPages(db, { all: true, look: "quotes" })).filter((page) => !from || page.id === from);
+      return entries(
+        site.t("website.contents.quotes"),
+        everything("channels.admin", "channels.title"),
+        pages.map((page) => ({ id: page.id, name: page.title, detail: pageView(site, page).size, photo: page.imageUrl, href: site.href("channels.adminPage", { id: page.id }) })),
+      );
+    }
     case "giving": {
       if (!may("giving.edit")) return null;
       const goals = from ? (await getPlan(db)).goals.filter((goal) => goal.id === from) : [];

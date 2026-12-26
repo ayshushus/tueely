@@ -30,9 +30,10 @@ interface ProgramRow {
   program_at: string | null;
   program_text: string;
   reads_program: number;
+  look: string;
 }
 
-interface TimesRow extends Omit<ProgramRow, "program_text"> {
+interface TimesRow extends Omit<ProgramRow, "program_text" | "look"> {
   id: string;
   times_from: string | null;
   shows_news: number;
@@ -100,8 +101,9 @@ export interface Posted {
  * it is. With `isHeld` it's only remembered, for someone to look at first.
  */
 export async function followProgram(db: Database, place: ProgramPlace, pageId: string, { key, at, text }: Posted, { pinned = false, isHeld = false }: { readonly pinned?: boolean; readonly isHeld?: boolean } = {}): Promise<boolean> {
-  const page = await db.prepare("SELECT program, program_at, program_text, reads_program FROM channels_pages WHERE id = ?").bind(pageId).first<ProgramRow>();
-  if (!page) return false;
+  const page = await db.prepare("SELECT program, program_at, program_text, reads_program, look FROM channels_pages WHERE id = ?").bind(pageId).first<ProgramRow>();
+  // Where quotes are passed on, somebody passing on a program too isn't the one who says when it's live.
+  if (!page || page.look === "quotes") return false;
   const isKnown = page.program === key;
   const program = readProgram(text, place, { pinned: pinned || isKnown });
   const setTimes = page.reads_program === 1 && !isHeld;

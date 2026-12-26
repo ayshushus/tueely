@@ -15,13 +15,23 @@ export type WeekWords = Readonly<Record<(typeof WEEK_WORDS)[number], string>>;
 const ROW = "gap-x-[clamp(2rem,5cqw,5rem)] lg:grid-cols-[34cqw_minmax(0,1fr)]";
 const BOXED = "gap-x-[clamp(2rem,5cqw,5rem)] rounded-[min(var(--radius-card),1.5rem)] p-6 sm:p-9 lg:grid-cols-[calc(34cqw-2.75rem)_minmax(0,1fr)] lg:p-11";
 
+export interface PaintedProps {
+  readonly sign: ReactNode;
+  /** Under the sign. */
+  readonly small?: ReactNode;
+  /** On something that's painted already, which brings a heading of its own for the sign. */
+  readonly isBare?: boolean;
+  readonly tone?: string;
+  readonly children: ReactNode;
+}
+
 /** What it's about on the left, as big as a sign, and what there is to say about it beside that. */
-function Painted({ sign, small, children }: { readonly sign: ReactNode; /** Under the sign. */ readonly small?: ReactNode; readonly children: ReactNode }) {
+export function Painted({ sign, small, isBare = false, tone = "tone-brand", children }: PaintedProps) {
   return (
     <div className="[container-type:inline-size]">
-      <div className={`tone-brand grid gap-y-6 ${BOXED}`}>
+      <div className={`grid gap-y-6 ${isBare ? ROW : `${tone} ${BOXED}`}`}>
         <div>
-          <p className="display-lg text-balance">{sign}</p>
+          {isBare ? sign : <p className="display-lg text-balance">{sign}</p>}
           {small ? <p className="mt-2 text-lg font-medium">{small}</p> : null}
         </div>
         <div className="min-w-0 lg:pt-1.5">{children}</div>

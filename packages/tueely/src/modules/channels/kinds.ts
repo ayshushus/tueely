@@ -17,3 +17,5 @@ export type FileKind = Exclude<PostKind, "text" | "link">;
 
 /** The kinds a source can bring in. */
 export const TAKES = ["text", "photo", "video", "sound", "file"] as const;
+/** Those a page for quotes is for. */
+export const QUOTE_TAKES = "text,photo";

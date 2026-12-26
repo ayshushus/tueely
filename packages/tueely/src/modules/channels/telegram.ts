@@ -29,8 +29,10 @@
  */
 import { absoluteUrl, readEmbed } from "../../core/index.js";
 import { hmac, safeEqual, saveUpload, sha256, type Database, type TueelyServerContext } from "../../server/index.js";
+import { QUOTE_TAKES } from "./kinds.js";
 import { arrange } from "./lists.js";
-import { addFile, addPage, addPost, getPage, getPost, getSource, titleFromFile, type ChannelSource, type NewFile, type NewPost, type PostKind } from "./posts.js";
+import { addFile, addPage, addPost, getPage, getPost, getSource, titleFromFile, type ChannelLook, type ChannelSource, type NewFile, type NewPost, type PostKind } from "./posts.js";
+import { isToPassOn, joinTitle } from "./quotes.js";
 import { nameIn } from "./series.js";
 import { mapAddress, readRich, type RichBlock } from "./telegram-rich.js";
 import { hashtags, markdownPlain, telegramMarkdown, withoutTagLines, type TextEntity } from "./telegram-text.js";
@@ -525,10 +527,12 @@ const noteBefore = (db: Database, chat: string, postedAt: string) =>
 const nameFrom = (text: string, locale: string) => nameIn(text, locale) ?? { title: "", text };
 
 /** Adds what a message says to the page its chat is on. "kept back" is something the page doesn't take. */
-async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelSource, "id" | "pageId" | "showsAtOnce" | "takes">, from: Origin, message: TelegramMessage): Promise<"added" | "known" | "kept back" | "nothing"> {
+async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelSource, "id" | "kind" | "pageId" | "showsAtOnce" | "takes">, from: Origin, message: TelegramMessage): Promise<"added" | "known" | "kept back" | "nothing"> {
   const { locale } = site.site;
-  const said = readMessage(message, locale);
-  if (!said || !source.pageId) return "nothing";
+  const read = readMessage(message, locale);
+  if (!read || !source.pageId) return "nothing";
+  const isQuotes = await isForQuotes(db, source.pageId);
+  const said = isQuotes ? joinTitle(read) : read;
   const kind = kindOf(said);
   const key = `${idOf(from.chat)}:${from.id}`;
   const postedAt = moment(message.forward_origin?.date && (message.chat.type === "private" || message.is_automatic_forward) ? message.forward_origin.date : message.date);
@@ -542,6 +546,9 @@ async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelS
     return "known";
   }
 
+  // What someone brings in by hand is meant to be there. From a chat by itself, only what reads like a quote goes on a wall of them.
+  const isShown = source.showsAtOnce && (source.kind === "person" || !isQuotes || isToPassOn(said, said.files.some((file) => file.kind === "photo")));
+
   // Photos sent together are one post here too.
   const group = message.media_group_id ? `${idOf(message.chat)}:g${message.media_group_id}` : null;
   const files = [...said.files.map((file, index) => ({ ...file, source: index === 0 ? key : `${key}:${index}` })), ...linkFile(said, key)];
@@ -553,8 +560,8 @@ async function takePost({ db, site }: TueelyServerContext, source: Pick<ChannelS
     tags: said.tags,
     postedAt,
     linkUrl: messageAddress(from.chat, from.id),
-    isVisible: source.showsAtOnce,
-    isWaiting: !source.showsAtOnce,
+    isVisible: isShown,
+    isWaiting: !isShown,
     source: group ?? key,
     files: files.map((file, index) => ({ ...file, position: group ? from.id : index })),
   };
@@ -641,7 +648,7 @@ async function changePost({ db, site }: TueelyServerContext, source: Pick<Channe
   if (file) await setFile(db, key, file);
   // One of several photos without words says nothing about the others', and neither does a recording about the note it's named by.
   if (post.source === key || said.text || said.title) {
-    await setWords(db, post.id, said);
+    await setWords(db, post.id, (await isForQuotes(db, post.page_id)) ? joinTitle(said) : said);
     await arrange(db, post.page_id, [post.id]);
   }
   const before = await db.prepare("SELECT url FROM channels_files WHERE source = ?").bind(`${key}:link`).first<{ url: string }>();
@@ -693,8 +700,14 @@ async function receiveForwarded(tueely: TueelyServerContext, token: string, mess
   await ask(token, "setMessageReaction", { chat_id: message.chat.id, message_id: message.message_id, reaction: [{ type: "emoji", emoji: "👍" }] }).catch(() => {});
 }
 
-/** Puts a chat that was found on the site: on a page of its own, which starts with what the chat says about itself, or on one that's there. */
-export async function putOnSite(tueely: TueelyServerContext, id: string, pageId: string | null): Promise<string | null> {
+const isForQuotes = async (db: Database, pageId: string) => (await getPage(db, { id: pageId }))?.look === "quotes";
+
+/**
+ * Puts a chat that was found on the site: on a page of its own, which starts
+ * with what the chat says about itself and has the look it's given, or on one
+ * that's there. On a page for quotes it brings in words and photos.
+ */
+export async function putOnSite(tueely: TueelyServerContext, id: string, pageId: string | null, look: ChannelLook = "posts"): Promise<string | null> {
   const { db } = tueely;
   const source = await getSource(db, id);
   if (!source) return null;
@@ -703,10 +716,10 @@ export async function putOnSite(tueely: TueelyServerContext, id: string, pageId:
   let to = pageId;
   if (!to) {
     const picture = token && chat?.photo?.big_file_id ? await copyPicture(tueely, token, chat.photo.big_file_id).catch(() => null) : null;
-    to = await addPage(db, source.title, { text: chat?.description ?? "", imageUrl: picture });
+    to = await addPage(db, source.title, { text: chat?.description ?? "", imageUrl: picture, look });
   }
   if (!to) return null;
-  await db.prepare("UPDATE channels_sources SET page_id = ? WHERE id = ?").bind(to, id).run();
+  await db.prepare(`UPDATE channels_sources SET page_id = ?1, takes = CASE WHEN (SELECT look FROM channels_pages WHERE id = ?1) = 'quotes' THEN '${QUOTE_TAKES}' ELSE takes END WHERE id = ?2`).bind(to, id).run();
   if (chat?.pinned_message) await readPinned(tueely, { ...source, pageId: to }, chat.pinned_message, chat.pinned_message.date);
   return to;
 }

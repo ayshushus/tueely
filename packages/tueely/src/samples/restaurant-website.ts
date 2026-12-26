@@ -128,6 +128,7 @@ const STREET_SECTIONS = [
   { id: "table", kind: "giving", title: "The free table" },
   { id: "notes", kind: "channels", from: "oven-notes", count: 3 },
   { id: "live", kind: "live", count: 2 },
+  { id: "line", kind: "quotes" },
   { id: "board", kind: "sharing", title: "From the board by the door", tone: "muted", count: 3 },
   {
     id: "ask",

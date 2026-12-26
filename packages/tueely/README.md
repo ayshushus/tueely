@@ -25,7 +25,7 @@ Each is a module: `modules: [catalog(), ordering({ till: true }), blog(), websit
 | `tueely/reviews` | What customers say, read before it goes up |
 | `tueely/enquiries` | A contact form and, with `enquiries({ quotes: true })`, one to ask for a price, with an inbox |
 | `tueely/forms` | Forms the owner writes, with the answers in one place |
-| `tueely/channels` | What it posts on Telegram and YouTube, on its own site by itself: classes to listen to, videos, photos, files and live sessions |
+| `tueely/channels` | What it posts on Telegram and YouTube, on its own site by itself: classes to listen to, videos, photos, files, live sessions and the quote of the day |
 | `tueely/giving` | A page to support the place: amounts, goals, bank details, other ways to help |
 | `tueely/sharing` | Flyers and cards people send to friends or print |
 | `tueely/loyalty` | A stamp card on a customer's phone |

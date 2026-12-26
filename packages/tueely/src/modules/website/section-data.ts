@@ -3,9 +3,9 @@
  * nothing to show, or whose feature is off or in trouble, is left out.
  */
 import type { RouterContextProvider } from "react-router";
-import { localDate, readEmbed, siteOrigin, withoutLinks, type Embed, type NavLink, type ResolvedSite } from "../../core/index.js";
+import { localDate, readEmbed, shareView, siteOrigin, withoutLinks, type Embed, type NavLink, type PictureView, type ResolvedSite, type ShareView } from "../../core/index.js";
 import { wordsFor } from "../../admin/index.js";
-import { getSiteData, getTueely } from "../../server/index.js";
+import { getSiteData, getTueely, visitorPicture } from "../../server/index.js";
 import { EMBED_WORDS, type EmbedWords } from "../../ui/index.js";
 import {
   allLabel,
@@ -19,12 +19,16 @@ import {
   postViews,
   readWeek,
   refreshYouTube,
+  sayingForToday,
+  sayingPicture,
+  sayingView,
   shelfViews,
   tracksHref,
   type LiveView,
   type LiveWeek,
   type PageView as ChannelPageView,
   type PostView as ChannelPostView,
+  type SayingView,
   type ShelfPage,
 } from "../channels/server.js";
 import { CHANNEL_WORDS, playable, WEEK_WORDS, type ChannelWords, type PlayerTrack, type WeekWords } from "../channels/ui.js";
@@ -108,6 +112,7 @@ export type SectionView = {
       readonly words: ChannelWords;
     } & Written)
   | ({ readonly kind: "live"; readonly week: LiveWeek; readonly most: number; readonly words: WeekWords } & Written)
+  | { readonly kind: "quotes"; readonly saying: SayingView; readonly date: string; readonly share: ShareView; readonly picture: PictureView | null }
   | ({ readonly kind: "giving"; readonly giving: GivingView } & Written)
   | ({ readonly kind: "sharing"; readonly flyers: readonly FlyerView[] } & Written)
   | { readonly kind: "newsletter"; readonly text: string; readonly form: NewsletterFormData }
@@ -316,6 +321,22 @@ async function sectionView(context: Context, request: Request, section: PageSect
       // Between two seasons there's nothing to come for.
       if (week.live.length === 0 && week.news.length === 0 && week.sessions.length === 0) return null;
       return { ...shown(site.t("channels.live.title"), "channels.live", "channels.live.all"), kind, week, most: count, words: wordsFor(site.t, WEEK_WORDS), ...written(site, section) };
+    }
+    case "quotes": {
+      const chosen = from ? await getChannelPage(db, { id: from }) : null;
+      if (from && (chosen?.shown !== "all" || chosen.look !== "quotes")) return null;
+      const today = await sayingForToday(db, site, { page: chosen });
+      const page = today && (chosen ?? (await getChannelPage(db, { id: today.post.pageId })));
+      if (!page) return null;
+      const saying = sayingView(site, page, { ...today.post, text: withoutLinks(today.post.text, site.isOff) });
+      return {
+        ...shown(page.title, "channels.quotes", "channels.quotes.back"),
+        kind,
+        saying,
+        date: today.date,
+        share: shareView(site, siteOrigin(site, request.url), { path: saying.href, title: saying.name }),
+        picture: await visitorPicture(context, request, sayingPicture(site, page, saying)),
+      };
     }
     case "giving": {
       const plan = await getPlan(db);

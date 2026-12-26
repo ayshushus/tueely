@@ -19,6 +19,7 @@ interface Draft {
   readonly title: string;
   readonly line: string;
   readonly text: string;
+  readonly by: string;
   /** Which photo is on the front. -1 for none at all. */
   readonly photo: number;
   readonly address: PictureAddress;
@@ -43,6 +44,7 @@ export default function PictureMaker({ picture, onClose }: PictureMakerProps) {
     title: picture.title,
     line: picture.line,
     text: picture.text,
+    by: picture.by ?? "",
     photo: picture.photos.length > 0 ? 0 : -1,
     address: look.address === "list" && !picture.list ? "page" : look.address,
     own: look.own,
@@ -118,6 +120,7 @@ function orderOf(picture: PictureView, photos: readonly string[], { photo, addre
     title: draft.title.trim(),
     line: draft.line.trim(),
     text: draft.text.trim(),
+    by: picture.by === null ? null : draft.by.trim(),
     photos: photo < 0 ? [] : [photos[photo]!, ...photos.filter((_, index) => index !== photo)],
     plays: picture.plays,
     name: picture.name,
@@ -287,6 +290,7 @@ function Desk({ picture, desk, photos, draft, change, onPhoto }: { readonly pict
         <Field label={w.title}>{(ids) => <Input {...ids} value={draft.title} onChange={(event) => change({ title: event.target.value })} maxLength={160} dir="auto" />}</Field>
         <Field label={w.line}>{(ids) => <Input {...ids} value={draft.line} onChange={(event) => change({ line: event.target.value })} maxLength={160} dir="auto" />}</Field>
         <Field label={w.text}>{(ids) => <TextArea {...ids} value={draft.text} onChange={(event) => change({ text: event.target.value })} rows={5} dir="auto" />}</Field>
+        {picture.by === null ? null : <Field label={w.by}>{(ids) => <TextArea {...ids} value={draft.by} onChange={(event) => change({ by: event.target.value })} rows={2} maxLength={300} dir="auto" />}</Field>}
         {hasText ? <HowMuch value={draft.words} of={draft.shape === "long" ? ["all", "title"] : PICTURE_WORDS} onChange={(words) => change({ words })} words={w} /> : null}
       </div>
 

@@ -1,7 +1,7 @@
 // One page of posts, such as a class: what it is, what's live, its
 // playlists, and everything that was posted, all together or only the
 // recordings, the videos, the photos or the files. A playlist is one too.
-import { Form, Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
+import { Form, Link, redirect, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { wordsFor } from "../../../admin/index.js";
 import { absoluteUrl, shareView, siteOrigin } from "../../../core/index.js";
 import { getPageMeta, getTueely } from "../../../server/index.js";
@@ -9,7 +9,7 @@ import { buttonClass, EmbedBox, IconButton, IconExternalLink, IconSearch, Input,
 import { Sleeve } from "../head.js";
 import { countPosts, getPage, listPages, listPlaylists, listPosts, listSounds, listSources, type PostKind } from "../posts.js";
 import { CHANNEL_WORDS, FileRows, FollowButton, LiveStrip, playable, PlayButton, PostFeed, PostPhotos, PostVideo, ShelfSection, TrackList } from "../ui.js";
-import { joinView, pageView, postsHref, postViews, shelfViews, tracksHref } from "../views.js";
+import { isOnWall, joinView, pageView, postsHref, postViews, shelfViews, tracksHref } from "../views.js";
 import { NextStrip } from "../week-ui.js";
 import { nextOf, readWeek } from "../week.js";
 import { refreshYouTube } from "../youtube.js";
@@ -30,6 +30,8 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const { db, site } = tueely;
   const page = await getPage(db, { slug: params.page ?? "" });
   if (!page || page.shown === "none") throw new Response(site.t("channels.notFound"), { status: 404 });
+  // Sayings are on a wall, with those of other pages. Of this one only, when there are more.
+  if (isOnWall(page)) throw redirect(`${site.href("channels.quotes")}?${new URLSearchParams({ in: page.slug })}`);
   tueely.waitUntil(refreshYouTube(tueely));
 
   const query = new URL(request.url).searchParams;
@@ -63,7 +65,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const tracks = playable(hasAll ? shown : start);
   const feed = site.href("channels.feed", { page: page.slug });
   const origin = siteOrigin(site, request.url);
-  const go = (to: { readonly kind?: string | null; readonly tag?: string | null; readonly page?: number }) => postsHref(site, page.slug, { kind: tab === "all" || only ? null : tab, tag, text, ...to });
+  const go = (to: { readonly kind?: string | null; readonly tag?: string | null; readonly page?: number }) => postsHref(site, page, { kind: tab === "all" || only ? null : tab, tag, text, ...to });
   const tabs = only || page.count < FEW || has.length === 0 || (has.length === 1 && kinds[has[0]!] === page.count) ? [] : (["all", ...has] as const);
   return {
     meta: [
@@ -83,7 +85,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     live: week?.live ?? [],
     upcoming: week && week.live.length === 0 ? nextOf(site, page, week) : null,
     join: joinView(site, page, sources),
-    tabs: tabs.map((kind) => ({ key: kind, label: site.t(`channels.show.${kind}`), count: kind === "all" ? page.count : (kinds[kind] ?? 0), href: postsHref(site, page.slug, { kind: kind === "all" ? null : kind }), isCurrent: kind === tab })),
+    tabs: tabs.map((kind) => ({ key: kind, label: site.t(`channels.show.${kind}`), count: kind === "all" ? page.count : (kinds[kind] ?? 0), href: postsHref(site, page, { kind: kind === "all" ? null : kind }), isCurrent: kind === tab })),
     tags: tags.length > 1 || tag ? tags.slice(0, TAGS).map((entry) => ({ name: entry.tag, isCurrent: entry.tag.toLowerCase() === tag?.toLowerCase(), href: go({ tag: entry.tag.toLowerCase() === tag?.toLowerCase() ? null : entry.tag }) })) : [],
     tagsLabel: site.t("channels.tags"),
     // A list that's all on the page is looked through right there.

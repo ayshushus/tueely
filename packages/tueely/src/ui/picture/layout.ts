@@ -7,7 +7,7 @@
  * It only works out places and sizes. See words.ts for the text, and
  * paint.ts for what draws it.
  */
-import { parseMarkdown, type Block, type Logo, type PictureShape, type PictureWords } from "../../core/index.js";
+import { markdownText, parseMarkdown, type Block, type Logo, type PictureShape, type PictureWords } from "../../core/index.js";
 import { cutShort, filled, heightOf, inset, isRtl, linesOf, paragraph, placed, rowsOf, stacked, type Face, type Measure, type Part, type Row } from "./words.js";
 
 export interface PictureContent {
@@ -16,6 +16,8 @@ export interface PictureContent {
   readonly line: string;
   /** In markdown. */
   readonly text: string;
+  /** For a saying: who said it and where it's from, or "". It stands on the foot. */
+  readonly by?: string | null;
   /** Photos and how wide each is for its height. The first is on the front. */
   readonly photos: readonly { readonly src: string; readonly shape: number }[];
   /** There's something to play at the address. */
@@ -74,6 +76,8 @@ const GAP = 52;
 const BELOW = 56;
 /** The size of the words where there's room to read, in a picture that's 1080 wide. */
 const READING = 40;
+/** And of what's around them: when and where it is, or who said it. */
+const SMALL = 34;
 
 export function layPictures(content: PictureContent, foot: PictureFoot, choices: PictureChoices, measure: Measure): Picture[] {
   return choices.shape === "long" ? [longPicture(content, foot, choices, measure)] : severalPictures(content, foot, choices, measure);
@@ -96,6 +100,9 @@ function severalPictures(content: PictureContent, footer: PictureFoot, choices: 
   const width = sheet.width - sheet.edge * 2;
   const chunks: (readonly Row[])[] = [];
   let rows: readonly Row[] = front.rest ?? textRows(parseMarkdown(content.text).slice(front.from), READING, width, room * 0.72, choices, measure);
+  // A saying that's too long for one picture begins with who's heard, and ends with where it's from.
+  if (isSaying(content) && rows.length > 0)
+    rows = [...(front.isEmpty ? smallRows(content.line, width, measure) : []), ...rows.slice(0, -1), { ...rows.at(-1)!, keeps: true }, ...smallRows(content.by, width, measure)];
   while (rows.length > 0 && chunks.length < most) {
     const [here, after] = filled(rows, room);
     chunks.push(chunks.length === most - 1 && after.length > 0 ? cutShort(here) : here);
@@ -122,6 +129,12 @@ function severalPictures(content: PictureContent, footer: PictureFoot, choices: 
     ...others.map((photo) => picture([photoIn(photo, sheet.width, bottom)])),
   ];
 }
+
+/** Up to here a saying is set bold, and as big as it fits. */
+const SHORT_SAYING = 420;
+const isSaying = ({ by }: PictureContent) => by !== undefined && by !== null;
+/** What's around the words of a saying, where it stands between or under them. */
+const smallRows = (text: string | null | undefined, width: number, measure: Measure) => (text ? paragraph([{ text, face: "strong" }], SMALL * 1.1, { size: SMALL, width, colour: "mark", leading: 1.32 }, measure, true) : []);
 
 /** Cut to fill the picture when that takes little of it, else whole. */
 function photoIn({ src, shape }: PictureContent["photos"][number], width: number, height: number): Part {
@@ -152,7 +165,8 @@ interface Front {
 function frontOf(content: PictureContent, sheet: Sheet, bottom: number, choices: PictureChoices, measure: Measure): Front {
   const { width, height, edge } = sheet;
   const [photo] = content.photos;
-  const isBeside = photo !== undefined && choices.shape === "wide";
+  const saying = isSaying(content);
+  const isBeside = photo !== undefined && choices.shape === "wide" && Boolean(content.title || content.line || content.text);
   const isOver = photo !== undefined && !isBeside;
   const column = isBeside ? Math.round(width / 2) - edge : width - edge * 2;
   const left = Math.round(width * 0.55);
@@ -161,10 +175,14 @@ function frontOf(content: PictureContent, sheet: Sheet, bottom: number, choices:
 
   // Without a name, the words are what it's about.
   const text = choices.words === "title" && (content.title || photo) ? "" : content.text;
+  // Who said it stands on the foot, under the words.
+  const source = saying && text ? smallRows(content.by, column, measure).slice(0, 4) : [];
+  const sourceHeight = source.length > 0 ? heightOf(source) - inset(SMALL, 1.32) * 2 : 0;
+  const under = sourceHeight > 0 ? sourceHeight + GAP : 0;
   const title = choices.display(content.title);
   const build = (words: string) => {
     const start = isOver ? least + GAP : sheet.top;
-    const room = bottom - GAP - start;
+    const room = bottom - GAP - under - start;
     const head = headOf({ ...content, title }, column, { sign: height * (words ? (isOver ? 0.2 : 0.4) : isOver ? 0.3 : 0.64), all: words ? room * 0.62 : room }, !isOver, measure);
     const between = head.height > 0 && words ? BELOW : 0;
     return { head, between, room: room - head.height - between };
@@ -177,8 +195,10 @@ function frontOf(content: PictureContent, sheet: Sheet, bottom: number, choices:
   let size = READING;
   if (text) {
     const blocks = parseMarkdown(text);
-    const isNote = head.height === 0 && text.length < 260;
-    const sizes = head.height === 0 ? [...(isNote && !isOver ? [112, 100, 90, 80, 71] : []), 63, 56, 50, 45, 40, 36] : isOver ? [46, 42, 38, 35] : [64, 58, 52, 47, 43, 39, 35];
+    // Without a name over them the words are the biggest thing there is, and a saying's always are.
+    const isAlone = head.height === 0 || (saying && !content.title);
+    const isNote = isAlone && text.length < (saying ? SHORT_SAYING : 260);
+    const sizes = isAlone ? [...(isNote && !isOver ? [...(saying ? [148, 128] : []), 112, 100, 90, 80, 71] : []), 63, 56, 50, 45, 40, 36] : isOver ? [46, 42, 38, 35] : [64, 58, 52, 47, 43, 39, 35];
     const set = (at: number, count = blocks.length) => textRows(blocks.slice(0, count), at, column, 0, choices, measure, isNote ? "strong" : "text");
     const tall = (at: number, count?: number) => heightOf(set(at, count)) - inset(at) * 2;
     /** As many whole paragraphs as fit at that size, if they say enough. */
@@ -188,7 +208,9 @@ function frontOf(content: PictureContent, sheet: Sheet, bottom: number, choices:
       while (count > 0 && blocks[count - 1]!.type === "heading") count--;
       return count > 0 && tall(at, count) >= room * 0.28 ? count : 0;
     };
-    const fits = sizes.find((at) => tall(at) <= room);
+    // The biggest sizes are wide enough to break a word in two.
+    const longest = Math.max(0, ...markdownText(text).split(/\s+/).map((word) => measure(word, "strong", 100).width / 100));
+    const fits = sizes.find((at) => tall(at) <= room && (at <= 71 || longest * at <= column));
     const isAll = choices.words === "all";
     const starts = fits ? undefined : sizes.find((at) => at < 60 && opening(at, isAll ? 1 : blocks.length) > 0);
     if (fits) {
@@ -214,20 +236,24 @@ function frontOf(content: PictureContent, sheet: Sheet, bottom: number, choices:
   }
 
   const words = rows.length > 0 ? heightOf(rows) - inset(size) * 2 : 0;
+  // When the words go on in the next picture, who said them is under the last of them.
+  const says = rest?.length === 0 ? source : [];
+  const said = says.length > 0 ? under : 0;
   const parts: Part[] = [];
   let at = sheet.top;
   if (photo && isBeside) parts.push({ type: "photo", src: photo.src, x: left, y: 0, width: width - left, height: bottom });
   if (photo && isOver) {
     const isAlone = head.height === 0 && words === 0;
-    const tall = isAlone ? bottom : bottom - GAP * 2 - head.height - between - words;
-    parts.push({ type: "photo", src: photo.src, x: 0, y: 0, width, height: tall });
+    const tall = isAlone ? bottom : bottom - GAP * 2 - head.height - between - words - said;
+    parts.push({ type: "photo", src: photo.src, x: 0, y: 0, width, height: tall, whole: saying });
     at = tall + GAP;
   }
   if (photo && content.plays) parts.push({ type: "play", x: isBeside ? (left + width) / 2 : width / 2, y: isBeside ? bottom / 2 : (at - GAP) / 2, size: 150 });
   parts.push(...head.draw(edge, at));
-  // Over nothing but colour, the name hangs from the top and the words stand on the foot.
-  const begins = isOver || head.height === 0 ? at + head.height + between : bottom - GAP - words;
+  // Over nothing but colour, the name hangs from the top and the words stand on the foot. Those of a saying hang there too, with who said it on the foot.
+  const begins = isOver || saying || head.height === 0 ? at + head.height + between : bottom - GAP - words;
   parts.push(...stacked(rows, edge, begins - inset(size)));
+  if (says.length > 0) parts.push(...stacked(says, edge, bottom - GAP - sourceHeight - inset(SMALL, 1.32)));
   return { parts, rest, from, isEmpty: false };
 }
 
@@ -237,12 +263,13 @@ interface Piece {
 }
 
 /** The small line and the sign. With something to play and no photo to put the button on, that's here too. `tallest` is for the sign, and for all of it. */
-function headOf({ title, line, plays, photos }: PictureContent, width: number, tallest: { readonly sign: number; readonly all: number }, isWide: boolean, measure: Measure): Piece {
+function headOf({ title, line, plays, photos, by }: PictureContent, width: number, tallest: { readonly sign: number; readonly all: number }, isWide: boolean, measure: Measure): Piece {
   const hasButton = plays && photos.length === 0;
   const button = hasButton ? 112 : 0;
   const beside = hasButton ? button + 32 : 0;
-  const small = line ? paragraph([{ text: line, face: "strong" }], 0, { size: 34, width: width - beside, colour: "mark", leading: 1.32 }, measure).slice(0, 3) : [];
-  const smallHeight = small.length > 0 ? heightOf(small) - inset(34, 1.32) * 2 : 0;
+  // Who's heard in a saying can be a chain of names.
+  const small = line ? paragraph([{ text: line, face: "strong" }], 0, { size: SMALL, width: width - beside, colour: "mark", leading: 1.32 }, measure).slice(0, by || by === "" ? 8 : 3) : [];
+  const smallHeight = small.length > 0 ? heightOf(small) - inset(SMALL, 1.32) * 2 : 0;
   const over = Math.max(smallHeight, button);
   const between = over > 0 && title ? (hasButton ? 44 : 34) : 0;
   const sign = title ? signOf(title, width, Math.max(90, Math.min(tallest.sign, tallest.all - over - between)), isWide ? 6 : 4, measure) : null;
@@ -250,7 +277,7 @@ function headOf({ title, line, plays, photos }: PictureContent, width: number, t
     height: over + between + (sign?.height ?? 0),
     draw: (x, y) => [
       ...(hasButton ? [{ type: "play" as const, x: x + button / 2, y: y + button / 2, size: button }] : []),
-      ...stacked(small, x + beside, y + (over - smallHeight) / 2 - inset(34, 1.32)),
+      ...stacked(small, x + beside, y + (over - smallHeight) / 2 - inset(SMALL, 1.32)),
       ...(sign?.draw(x, y + over + between) ?? []),
     ],
   };
@@ -426,12 +453,17 @@ function longPicture(content: PictureContent, footer: PictureFoot, choices: Pict
   parts.push(...head.draw(edge, at));
   if (head.height > 0) at += head.height + BELOW;
   const more: Row[] = others.map(({ src, shape }) => ({ height: Math.min(column / shape, 1250), before: 28, draw: (x, y) => [{ type: "photo", src, x, y, width: column, height: Math.min(column / shape, 1250), round: 18 }] }));
-  const all = [...(choices.words === "title" && content.title ? [] : textRows(parseMarkdown(content.text), READING, column, 1100, choices, measure)), ...more];
+  const text = parseMarkdown(choices.words === "title" && content.title ? "" : content.text);
+  const isShort = isSaying(content) && !content.title && content.text.length < SHORT_SAYING;
+  const set = (at: number) => textRows(text, at, column, 1100, choices, measure, isShort ? "strong" : "text");
+  // A few words would be lost in the size a long text is read in.
+  const size = (isShort ? [100, 90, 80, 71, 63, 56, 50, 45] : []).find((at) => heightOf(set(at)) < 900) ?? READING;
+  const all = [...set(size), ...(isSaying(content) && text.length > 0 ? smallRows(content.by, column, measure) : []), ...more];
   if (all.length > 0) {
     const [here, after] = filled(all, TALLEST - at - foot.height - GAP);
     const rows = after.length > 0 ? cutShort(here) : here;
-    parts.push(...stacked(rows, edge, at - inset(READING)));
-    at += heightOf(rows) - inset(READING);
+    parts.push(...stacked(rows, edge, at - inset(size)));
+    at += heightOf(rows) - inset(size);
   } else if (head.height > 0) at -= BELOW;
   const height = Math.round(at + (photo && head.height === 0 && all.length === 0 ? -GAP : GAP - inset(READING) / 2) + foot.height);
   return { width, height, parts: [...parts, ...foot.draw(height - foot.height)] };

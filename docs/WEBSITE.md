@@ -144,6 +144,7 @@ From the rest of the site, each for the feature it comes from:
 | Events, Posts | The next ones or the newest, or one topic |
 | From your channels | The latest from [Telegram and YouTube](CHANNELS.md), or from one channel: its [playlists](CHANNELS.md#playlists) when it has them. One in the owner's own order, such as a book read aloud, isn't news and waits to be asked for |
 | When you're live | The next few [live sessions](CHANNELS.md#when-its-live), and where to join. Left out when nothing is planned |
+| Quote of the day | [The one for today](CHANNELS.md#quotes-and-reminders), from all of them or one page: the newest while it's new, and then another one each day. With buttons to share it and save it as a picture |
 | Reviews, Gallery | The featured ones. Four photos or more go from edge to edge of the window, with one open and the others a point away |
 | People | Everyone, or one team |
 | Questions | Those for the home page, or one topic |

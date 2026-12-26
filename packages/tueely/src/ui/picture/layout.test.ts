@@ -65,6 +65,11 @@ const CONTENTS: Readonly<Record<string, PictureContent>> = {
   "a long note": content({ title: "", line: "", text: LONG }),
   "a photo": content({ title: "", line: "", text: "", photos: [photo("pot")] }),
   "something to play": content({ text: PARAGRAPH, plays: true }),
+  "a saying": content({ title: "", line: "", text: "Bread is for sharing.", by: "Nadia" }),
+  "a saying, and who's heard": content({ title: "", line: "Nadia, who had it from her grandmother and she from the baker on the corner, said:", text: PARAGRAPH, by: "The Baker's Notes, volume two, page 114" }),
+  "a long saying": content({ title: "", line: "Nadia said:", text: LONG, by: "The Baker's Notes" }),
+  "a saying on a photo": content({ title: "", line: "", text: PARAGRAPH, by: "The Baker's Notes", photos: [photo("pot")] }),
+  "a saying that's a picture": content({ title: "", line: "", text: "", by: "", photos: [photo("words", 1)] }),
 };
 const FEET: readonly PictureFoot[] = [FOOT, { ...FOOT, code: scanCode("https://www.example.com/journal/overnight-ragu"), scan: "Point your phone's camera at it" }, { ...FOOT, name: "The Neighbourhood Bakery and Sunday Kitchen", logo: null }, { ...FOOT, address: "" }];
 
@@ -131,6 +136,41 @@ describe("where everything goes", () => {
       expect(left).toBeCloseTo(72);
       expect((right - left) / (1080 - 144)).toBeGreaterThan(0.5);
     }
+  });
+
+  it("sets a saying from the top down with who said it on the foot, and says all of it", () => {
+    const saying = (over: Partial<PictureContent> = {}) => content({ title: "", line: "Nadia said:", text: "Bread is for sharing.", by: "The Baker's Notes", ...over });
+    const [picture] = lay(saying(), "portrait");
+    const [lead, first, ...more] = texts(picture!).filter((part) => part.colour !== "onFoot");
+    const by = more.at(-1)!;
+    expect([lead!.text, first!.size, first!.face, by.text]).toEqual(["Nadia said:", 148, "strong", "The Baker's Notes"]);
+    expect(first!.y - lead!.y).toBeLessThan(220);
+    expect(footTop(picture!).y - by.y).toBeLessThan(70);
+    // The longer it is the smaller it's set, and what doesn't fit on one goes on in the next.
+    const sizeOf = (text: string) => texts(lay(saying({ text }), "portrait")[0]!).find((part) => part.colour === "letters")!.size;
+    expect(sizeOf(PARAGRAPH)).toBeLessThan(112);
+    expect(sizeOf(`${PARAGRAPH} ${PARAGRAPH}`)).toBeLessThan(sizeOf(PARAGRAPH));
+    const several = lay(saying({ text: LONG }), "square");
+    expect(several.length).toBeGreaterThan(1);
+    const whole = said(several);
+    expect(whole.startsWith("1/")).toBe(true);
+    expect(whole).toContain("Nadia said:");
+    expect(whole.endsWith("The Baker's Notes")).toBe(true);
+    // A long word is on one line, however big the others could be.
+    const long = texts(lay(saying({ text: "Breadmakers understandably overcomplicate everything." }), "portrait")[0]!).filter((part) => part.colour === "letters");
+    expect(long.map((part) => part.text).join(" ")).toContain("overcomplicate");
+    expect(long[0]!.size).toBeLessThan(148);
+    // On one picture of a long one there's still who said it.
+    const one = lay(saying({ text: LONG }), "square", "first");
+    expect([one.length, said(one).startsWith("Nadia said:"), said(one).endsWith("The Baker's Notes"), said(one).length < whole.length / 2]).toEqual([1, true, true, true]);
+    expect(said(lay(saying(), "long"))).toBe("Nadia said: Bread is for sharing. The Baker's Notes");
+    expect(texts(lay(saying(), "long")[0]!).some((part) => part.size === 100)).toBe(true);
+  });
+
+  it("shows all of a saying's picture, which has the words in it", () => {
+    const wholes = PICTURE_SHAPES.filter((shape) => shape !== "long").map((shape) => lay(content({ title: "", line: "", text: "", by: "", photos: [photo("words", 1)] }), shape)[0]!.parts.find((part) => part.type === "photo" && part.src.includes("words")));
+    expect(wholes.map((part) => part?.type === "photo" && part.whole)).toEqual([true, true, true, true]);
+    expect(wholes.map((part) => part?.type === "photo" && part.x)).toEqual([0, 0, 0, 0]);
   });
 
   it("puts the logo in the foot the way the site shows it, and the name only when the logo doesn't have it", () => {

@@ -1,11 +1,12 @@
 // What the pages with posts on them are given: everything in the site's
 // words, and nothing a visitor shouldn't get.
-import { dateFormat, excerptOf, numberFormat, readEmbed, serviceOf, type Embed, type PicturePage, type ResolvedSite } from "../../core/index.js";
+import { dateFormat, excerptOf, numberFormat, photoSize, readEmbed, serviceOf, type Embed, type PicturePage, type ResolvedSite } from "../../core/index.js";
 import type { Database } from "../../server/index.js";
 import { fileHref, previewHref } from "./files.js";
 import { playlistsOf, type ListOfPost } from "./lists.js";
 import type { PlayerTrack } from "./player.js";
 import { clockLength, fileSize, firstSounds, listSources, longDay, postName, roughLength, type ChannelPage, type ChannelPost, type ChannelSource } from "./posts.js";
+import { readQuote } from "./quotes.js";
 import { initialOf, placeIn } from "./series.js";
 import { liveAddress, MAX_TELEGRAM_FILE } from "./telegram.js";
 import { listTimes, timeAt, type PageTimes } from "./times.js";
@@ -42,6 +43,13 @@ export interface PageView {
   readonly isNewest: boolean;
 }
 
+/** Its posts are sayings, on the wall of those: see wall.ts. What only people with a link may read stays on a page of its own. */
+export const isOnWall = (page: Pick<ChannelPage, "look" | "shown">): boolean => page.look === "quotes" && page.shown === "all";
+/** What's on the wall is words and pictures. Anything else is played or opened on the usual page of a post. */
+export const isSaying = (page: Pick<ChannelPage, "look" | "shown">, post: Pick<ChannelPost, "kind">): boolean => isOnWall(page) && (post.kind === "text" || post.kind === "photo");
+
+export const pageHref = (site: ResolvedSite, page: Pick<ChannelPage, "slug" | "look" | "shown">): string => (isOnWall(page) ? site.href("channels.quotes") : site.href("channels.page", { page: page.slug }));
+
 /** A page of its own is in the brand's colour, and playlists go on from there. */
 const paintOf = (page: Pick<ChannelPage, "parent" | "position">) => (page.parent ? page.position : 0);
 
@@ -50,7 +58,7 @@ export function pageView(site: ResolvedSite, page: ChannelPage): PageView {
   const count = page.count === 1 ? site.t(page.sounds === 1 ? "channels.recordingsOne" : "channels.postsOne") : site.t(page.sounds === page.count ? "channels.recordings" : "channels.posts", { count: numberFormat(site.site.locale).format(page.count) });
   return {
     id: page.id,
-    href: site.href("channels.page", { page: page.slug }),
+    href: pageHref(site, page),
     title: page.title,
     text: page.text,
     credit: page.credit,
@@ -120,7 +128,7 @@ export function liveViews(site: ResolvedSite, pages: readonly ChannelPage[], sou
             at: isOn ? null : at,
             text: isOn ? site.t("channels.liveNow") : site.t("channels.liveNext", { when: when.format(at!) }),
             what: timeAt(times?.get(page.id)?.times ?? [], isOn ? since : at!, site.site.timezone)?.title ?? null,
-            page: { id: page.id, title: page.title, href: site.href("channels.page", { page: page.slug }) },
+            page: { id: page.id, title: page.title, href: pageHref(site, page) },
             join: join ? { href: join, label: site.t("channels.liveJoin", { service: serviceOf(join) }) } : null,
           },
         },
@@ -225,13 +233,13 @@ export function channelPicture(post: PostView): PicturePage {
 const PRIVATE = /^https:\/\/t\.me\/c\//;
 
 /** An address of a page's posts, narrowed down. */
-export function postsHref(site: ResolvedSite, slug: string, only: { readonly kind?: string | null; readonly tag?: string | null; readonly text?: string; readonly page?: number } = {}): string {
+export function postsHref(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "look" | "shown">, only: { readonly kind?: string | null; readonly tag?: string | null; readonly text?: string; readonly page?: number } = {}): string {
   const query = new URLSearchParams();
   if (only.kind) query.set("show", only.kind);
   if (only.tag) query.set("tag", only.tag);
   if (only.text) query.set("q", only.text);
   if (only.page && only.page > 1) query.set("page", String(only.page));
-  return `${site.href("channels.page", { page: slug })}${query.size > 0 ? `?${query}` : ""}`;
+  return `${pageHref(site, page)}${query.size > 0 ? `?${query}` : ""}`;
 }
 
 /** What a recording is called in a playlist of lessons, where everything but its number is the playlist's own name. Null when it has a name of its own there. */
@@ -261,12 +269,13 @@ export async function postViews(db: Database, site: ResolvedSite, posts: readonl
   });
 }
 
-export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "title" | "credit" | "imageUrl" | "joinUrl" | "sort" | "series" | "parent" | "position">, post: ChannelPost, lists: readonly ListOfPost[] = []): PostView {
+export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "title" | "credit" | "imageUrl" | "joinUrl" | "sort" | "series" | "parent" | "position" | "look" | "shown">, post: ChannelPost, lists: readonly ListOfPost[] = []): PostView {
   const { locale, timezone } = site.site;
   const params = { page: page.slug, post: post.slug };
-  const href = site.href("channels.post", params);
-  const from = { title: page.title, href: site.href("channels.page", { page: page.slug }) };
-  const name = postName(site, post);
+  const href = isSaying(page, post) ? site.href("channels.quote", { post: post.slug }) : site.href("channels.post", params);
+  const from = { title: page.title, href: pageHref(site, page) };
+  // Half of all sayings begin with the same names. What's said tells them apart.
+  const name = postName(site, page.look === "quotes" && !post.files.some((file) => file.kind === "sound") ? { ...post, title: "", text: readQuote(post).words } : post);
   const label = labelIn(site, page, name) ?? labelAmong(site, lists, name) ?? name;
   const there = post.linkUrl ? { href: post.linkUrl, label: site.t("channels.elsewhere", { service: serviceOf(post.linkUrl) }) } : null;
   const isPrivate = there !== null && PRIVATE.test(there.href);
@@ -278,7 +287,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
   const credit = post.credit || page.credit;
   // A post that came from Telegram links to its message there. Any other link is what the post is about.
   const isAbout = post.linkUrl !== null && (post.source === null || post.source.startsWith("youtube:")) && post.files.length === 0;
-  const shape = (width: number | null, height: number | null) => (width && height ? Math.round((width / height) * 1000) / 1000 : null);
+  const shape = (width: number | null | undefined, height: number | null | undefined) => (width && height ? Math.round((width / height) * 1000) / 1000 : null);
   return {
     id: post.id,
     href,
@@ -292,7 +301,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
     date: { time: post.postedAt, long: longDay(site, post.postedAt), day: dateFormat(locale, { month: "short", day: "numeric", timeZone: timezone }).format(new Date(post.postedAt)) },
     isDated: page.sort !== "order",
     page: from,
-    photos: addressed.flatMap(({ file, href: src, preview }) => (file.kind === "photo" && src ? [{ src, small: preview ?? src, alt: "", shape: shape(file.width, file.height) }] : [])),
+    photos: addressed.flatMap(({ file, href: src, preview }) => (file.kind === "photo" && src ? [{ src, small: preview ?? src, alt: "", shape: shape(file.width ?? photoSize(file.url)?.width, file.height ?? photoSize(file.url)?.height) }] : [])),
     videos: addressed.flatMap(({ file, href: src, preview }) => (file.kind === "video" && src ? [{ src, type: file.contentType || "video/mp4", poster: preview, shape: shape(file.width, file.height) ?? 16 / 9 }] : [])),
     files: addressed.flatMap(({ file, href: address }) => (file.kind === "file" && address ? [documentView(locale, file, address)] : [])),
     play: sound?.href
@@ -300,7 +309,7 @@ export function postView(site: ResolvedSite, page: Pick<ChannelPage, "slug" | "t
       : null,
     length: sound?.file.seconds ? clockLength(sound.file.seconds) : null,
     link: isAbout ? { href: post.linkUrl!, embed: readEmbed(post.linkUrl!) } : shown ? { href: shown.url!, embed: readEmbed(shown.url!) } : null,
-    tags: post.tags.map((tag) => ({ name: tag, href: postsHref(site, page.slug, { tag }) })),
+    tags: post.tags.map((tag) => ({ name: tag, href: postsHref(site, page, { tag }) })),
     from: post.kind !== "sound" && post.credit ? site.t("channels.from", { name: post.credit }) : null,
     elsewhere: isAbout ? null : elsewhere,
     onlyThere:

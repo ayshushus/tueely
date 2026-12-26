@@ -12,6 +12,8 @@ export interface PictureOrder {
   readonly line: string;
   /** In markdown. */
   readonly text: string;
+  /** Who said it, for a saying. */
+  readonly by: string | null;
   readonly photos: readonly string[];
   readonly plays: boolean;
   readonly name: string;
@@ -40,7 +42,7 @@ export async function paintPictures(order: PictureOrder, signal?: AbortSignal): 
   const type = readType();
   const display = (text: string) => (type.isCapitals ? text.toLocaleUpperCase(document.documentElement.lang || undefined) : text);
   const inText = [...order.text.matchAll(/!\[[^\]]*\]\(([^\s)]+)/g)].map((found) => found[1]!);
-  const everything = `${order.title} ${order.line} ${order.text} ${order.name} ${order.address} ${order.scan} 0123456789/…•`;
+  const everything = `${order.title} ${order.line} ${order.text} ${order.by ?? ""} ${order.name} ${order.address} ${order.scan} 0123456789/…•`;
   const [images] = await Promise.all([
     loadImages([...order.photos, ...(order.words === "all" ? inText : []), ...(order.logo ? [order.logo.src] : [])]),
     // Asked for by the letters there are: a typeface comes in several files.
@@ -53,7 +55,7 @@ export async function paintPictures(order: PictureOrder, signal?: AbortSignal): 
   const shaped = (sources: readonly string[]) => sources.flatMap((src) => (shapeOf(src) ? [{ src, shape: shapeOf(src)! }] : []));
 
   const pictures = layPictures(
-    { title: order.title, line: order.line, text: order.text, photos: shaped(order.photos), plays: order.plays },
+    { title: order.title, line: order.line, text: order.text, by: order.by, photos: shaped(order.photos), plays: order.plays },
     { name: order.name, logo: order.logo && shapeOf(order.logo.src) ? { ...order.logo, shape: shapeOf(order.logo.src)! } : null, address: order.address, code: order.leadsTo ? scanCode(order.leadsTo) : null, scan: order.scan },
     { shape: order.shape, words: order.words, display, shapeOf },
     measurer(type),

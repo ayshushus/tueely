@@ -198,6 +198,7 @@ export const CORE_VOCABULARY = {
   "core.picture.title": "Title",
   "core.picture.line": "Small line over it",
   "core.picture.text": "Text",
+  "core.picture.by": "Who said it, and where it's from",
   "core.picture.photo": "Photo",
   "core.picture.photoOf": "Photo {number}",
   "core.picture.photoNone": "No photo",

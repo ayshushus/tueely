@@ -11,6 +11,7 @@ const view = (over: Partial<PictureView> = {}, desk: PictureView["desk"] = null)
   text: "It rises.",
   photos: ["/photos/bread.webp"],
   plays: false,
+  by: null,
   name: "Demo",
   logo: null,
   page: "https://www.example.com/blog/bread",

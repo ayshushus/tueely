@@ -4,6 +4,9 @@ import type { Database } from "../../server/index.js";
 
 const page = (file: string) => `dist/modules/channels/routes/${file}.js`;
 
+/** A page for everyone with sayings on it, if there is one. */
+const HAS_QUOTES = `SELECT p.id, p.title FROM channels_pages p WHERE p.shown = 'all' AND p.look = 'quotes' AND EXISTS (SELECT 1 FROM channels_posts q WHERE q.page_id = p.id AND q.is_visible = 1) ORDER BY p.position`;
+
 /** A page for everyone that's live every week, now or soon, if there is one. */
 const HAS_LIVE = `SELECT p.id FROM channels_pages p WHERE p.shown = 'all' AND (EXISTS (SELECT 1 FROM channels_times t WHERE t.page_id = p.id)
   OR EXISTS (SELECT 1 FROM channels_sources s WHERE s.page_id = p.id AND s.is_there = 1 AND (s.live_since IS NOT NULL OR s.live_at IS NOT NULL))) ORDER BY p.position LIMIT 1`;
@@ -14,6 +17,8 @@ const HAS_LIVE = `SELECT p.id FROM channels_pages p WHERE p.shown = 'all' AND (E
  * the live sessions there, and new videos on YouTube. Each channel has a page
  * where it can be read, watched and listened to, looked through and passed on.
  * What's live on them every week is read from the channel too, and has a page.
+ * So do quotes and reminders: each is on a card there, to pass on as a link or
+ * as a picture in the site's colours.
  *
  * Telegram needs a bot of the business's own, a TELEGRAM_BOT_TOKEN: see
  * modules/channels/telegram.ts. Nothing it brings is copied, so the site
@@ -37,6 +42,8 @@ export function channels() {
     routes: [
       { id: "channels.index", path: "channels", file: page("channels") },
       { id: "channels.live", path: "live", file: page("live"), listed: false },
+      { id: "channels.quotes", path: "quotes", file: page("quotes"), listed: false },
+      { id: "channels.quote", path: "quotes/:post", file: page("quote") },
       { id: "channels.page", path: "channels/:page", file: page("channel") },
       { id: "channels.post", path: "channels/:page/:post", file: page("post") },
       { id: "channels.feed", path: "channels/:page/feed.xml", file: page("feed"), area: "api", private: false },
@@ -48,8 +55,12 @@ export function channels() {
       { id: "channels.adminPage", path: "admin/channels/:id", file: page("admin-channel"), area: "admin" },
     ],
     nav: [{ route: "channels.index", label: "channels.title" }],
-    // Only when something is on, or comes up.
-    menuLinks: async (db, href, t) => ((await db.prepare(HAS_LIVE).first()) ? [{ href: href("channels.live"), label: t("channels.live.title") }] : []),
+    // Only when something is on or comes up, and when there are sayings to read.
+    menuLinks: async (db, href, t) => {
+      const [live, quotes] = await Promise.all([db.prepare(HAS_LIVE).first(), db.prepare(HAS_QUOTES).all<{ title: string }>()]);
+      const [first, second] = quotes.results;
+      return [...(live ? [{ href: href("channels.live"), label: t("channels.live.title") }] : []), ...(first ? [{ href: href("channels.quotes"), label: second ? t("channels.quotes.title") : first.title }] : [])];
+    },
     adminNav: [
       {
         route: "channels.admin",
@@ -70,15 +81,21 @@ export function channels() {
       "channels.post": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
       // The times are with the channel they're of.
       "channels.live": { route: "channels.adminPage", permission: "channels.edit", find: async (db) => (await db.prepare(HAS_LIVE).first<{ id: string }>())?.id ?? null },
+      "channels.quotes": { route: "channels.adminPage", permission: "channels.edit", find: async (db) => (await db.prepare(HAS_QUOTES).first<{ id: string }>())?.id ?? null },
+      "channels.quote": {
+        route: "channels.adminPage",
+        permission: "channels.edit",
+        find: async (db, { post }) => (await db.prepare("SELECT p.id FROM channels_posts q JOIN channels_pages p ON p.id = q.page_id AND p.look = 'quotes' WHERE q.slug = ? ORDER BY q.is_visible DESC LIMIT 1").bind(post ?? "").first<{ id: string }>())?.id ?? null,
+      },
     },
     migrations: "migrations/channels",
     vocabulary: CHANNELS_VOCABULARY,
     sitemapPaths: async (db, href) => {
-      const [{ results }, playlists, live] = await Promise.all([
+      const [{ results }, playlists, live, quotes] = await Promise.all([
         db
           .prepare(
             `SELECT c.slug, c.title, p.slug AS post, p.title AS name FROM channels_pages c JOIN channels_posts p ON p.page_id = c.id AND p.is_visible = 1
-             WHERE c.shown = 'all' ORDER BY c.position, p.posted_at DESC LIMIT 5000`,
+             WHERE c.shown = 'all' AND c.look != 'quotes' ORDER BY c.position, p.posted_at DESC LIMIT 5000`,
           )
           .all<{ slug: string; title: string; post: string; name: string }>(),
         db
@@ -88,10 +105,12 @@ export function channels() {
           )
           .all<{ slug: string; title: string }>(),
         db.prepare(HAS_LIVE).first(),
+        db.prepare(HAS_QUOTES).first(),
       ]);
       const pages = new Map([...results, ...playlists.results].map((row) => [row.slug, row.title]));
       return [
         ...(live ? [href("channels.live")] : []),
+        ...(quotes ? [href("channels.quotes")] : []),
         ...[...pages].map(([slug, title]) => ({ path: href("channels.page", { page: slug }), title })),
         // A few words without a title are a post to read there, not a page of their own to find.
         ...results.filter((row) => row.name).map((row) => ({ path: href("channels.post", { page: row.slug, post: row.post }), title: row.name })),
@@ -189,6 +208,13 @@ export const CHANNELS_VOCABULARY = {
   "channels.live.recorded": "Recordings:",
   "channels.live.zone": "Times are in {zone}.",
   "channels.live.all": "The whole week",
+
+  // Unless there's one page of them: then it's called what that is.
+  "channels.quotes.title": "Quotes",
+  "channels.quotes.intro": "Words worth keeping. Take one with you, or send it to someone.",
+  "channels.quotes.none": "Nothing has been posted here yet.",
+  "channels.quotes.back": "All quotes",
+  "channels.quotes.more": "More quotes",
   // A recording that goes on where another one stopped, after the same words.
   "channels.nextPart": "{name} (part {number})",
   // What a post without words is called.
@@ -228,7 +254,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.admin.see": "See it on the site",
   "channels.admin.back": "Channels",
   "channels.admin.own": "Start a page yourself",
-  "channels.admin.ownAbout": "For recordings from your computer, or links to posts elsewhere.",
+  "channels.admin.ownAbout": "For recordings from your computer, links to posts elsewhere, or quotes you write here.",
   "channels.admin.ownName": "What's it called?",
   "channels.admin.add": "Add",
   "channels.admin.more": "Bring in another channel too",
@@ -236,6 +262,11 @@ export const CHANNELS_VOCABULARY = {
   "channels.admin.posts": "What's on it",
   "channels.admin.postsNone": "Nothing yet. What you post from now on shows up here by itself.",
   "channels.admin.postsNoneOwn": "Nothing yet. Connect a channel, or add something yourself.",
+  "channels.admin.quote": "Write one",
+  "channels.admin.quoteAbout": "Or paste one from WhatsApp or anywhere else, the way it was sent.",
+  "channels.admin.quoteMore": "A picture, or topics",
+  "channels.admin.quoteAdd": "Put it on the site",
+  "channels.admin.quotesNone": "Nothing yet. Write one above, or connect the channel or group where they're sent.",
   "channels.admin.showWaiting": "Show all {count}",
   "channels.admin.waiting": "Waiting",
   "channels.admin.kind.text": "Note",
@@ -306,7 +337,15 @@ export const CHANNELS_VOCABULARY = {
   "channels.field.sort.newest": "The newest first",
   "channels.field.sort.oldest": "The oldest first, as in a course",
   "channels.field.sort.order": "The order you put them in",
+  "channels.field.look": "How it looks",
+  "channels.field.look.posts": "Posts, one after another",
+  "channels.field.look.quotes": "Quotes, each on a card",
   "channels.field.save": "People can save recordings",
+  "channels.field.quote": "What it says",
+  "channels.field.quoteHint": "Who said it goes on the last line, after a dash or in brackets.",
+  "channels.field.quotePicture": "A picture",
+  "channels.field.quotePictureHint": "With the words on it, or beside those above.",
+  "channels.field.quoteTags": "With commas between them. People can choose one to see everything about it.",
   "channels.field.postTitle": "Title",
   "channels.field.postTitleHint": "Leave it empty for one that's only its words.",
   "channels.field.postText": "Words",
@@ -334,6 +373,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.telegram.put": "Put it on the site",
   "channels.telegram.putWhere": "On which page",
   "channels.telegram.putNew": "A page of its own",
+  "channels.telegram.putQuotes": "A page of its own, for quotes",
   "channels.telegram.leave": "Leave it",
   "channels.telegram.leaveConfirm": "Leave “{name}”? The site hears nothing more from it.",
   "channels.telegram.limit": "Telegram gives a site files of up to 20 MB: about two hours of a voice message, or 20 minutes of an MP3. Anything bigger is shown with a button that opens it on Telegram.",
@@ -377,6 +417,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.source.goneYoutube": "YouTube doesn't show it to the public any more.",
   "channels.source.shows": "Show what comes in straight away",
   "channels.source.showsOff": "It waits here until you've looked at it.",
+  "channels.source.showsQuotes": "Thanks, links and what names an hour wait here first: they aren't quotes.",
   "channels.source.takes": "What it brings in",
   "channels.source.takes.text": "Notes",
   "channels.source.takes.photo": "Photos",
@@ -401,6 +442,8 @@ export const CHANNELS_VOCABULARY = {
   "channels.problem.join": "An invite link starts with https://.",
   "channels.problem.date": "Choose a day.",
   "channels.problem.times": "Each one needs a day, a time and a name.",
+  "channels.problem.quote": "Write what it says, or add a picture.",
+  "channels.problem.same": "That one is here already.",
 
   "channels.activity.added": "Added the channel page “{name}”",
   "channels.activity.saved": "Changed the channel page “{name}”",

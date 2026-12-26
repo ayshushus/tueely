@@ -70,6 +70,12 @@ export interface PicturePage {
   readonly photos?: readonly (string | null | undefined)[];
   /** There's something to watch or listen to on the page. */
   readonly plays?: boolean;
+  /**
+   * For a saying: who said it and where it's written, or "" when it doesn't
+   * say. That stands under its words, which are as big as they fit. Its photo
+   * is shown whole, since there may be words in that.
+   */
+  readonly by?: string | null;
 }
 
 /** What <PictureButton> from "tueely/ui" takes. */
@@ -79,6 +85,8 @@ export interface PictureView {
   readonly text: string;
   readonly photos: readonly string[];
   readonly plays: boolean;
+  /** Who said it, for a saying. null for anything else. */
+  readonly by: string | null;
   /** The business's name and logo, for the foot. */
   readonly name: string;
   readonly logo: Logo | null;
@@ -123,6 +131,7 @@ const DESK_WORDS = [
   "title",
   "line",
   "text",
+  "by",
   "photo",
   "photoOf",
   "photoNone",

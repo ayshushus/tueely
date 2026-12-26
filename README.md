@@ -27,7 +27,7 @@ Each is a module. A site lists the ones it wants, and the owner can switch any o
 | `tueely/reviews` | What customers say, read before it goes up |
 | `tueely/enquiries` | A contact form, and optionally one to ask for a price, with an inbox |
 | `tueely/forms` | Forms the owner writes: registering, volunteering, a special request, with the answers in one place |
-| `tueely/channels` | What it posts on Telegram and YouTube, on its own site by itself: classes to listen to, videos, photos, files and live sessions ([guide](docs/CHANNELS.md)) |
+| `tueely/channels` | What it posts on Telegram and YouTube, on its own site by itself: classes to listen to, videos, photos, files, live sessions and the quote of the day ([guide](docs/CHANNELS.md)) |
 | `tueely/giving` | A page to support the place: amounts, goals, bank details, other ways to help |
 | `tueely/sharing` | Flyers and cards people send to friends or print |
 | `tueely/loyalty` | A stamp card on a customer's phone |

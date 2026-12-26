@@ -31,9 +31,11 @@ import {
   usePageViewer,
 } from "../../ui/index.js";
 import { everyTrack, HEARD, pause, play, usePlaces, usePlayer, type Places, type PlayerTrack } from "./player.js";
+import { coverTone, isDarkTone } from "./tones.js";
 import type { DocumentView, LiveView, PageView, PhotoView, PostView, ShelfPage, VideoView } from "./views.js";
 
 export { pause, play, usePlaces, usePlayer, type PlayerTrack } from "./player.js";
+export { SayingBoard, SayingWall, type SayingBoardProps, type SayingWallProps } from "./wall-ui.js";
 export { NextStrip, WEEK_WORDS, WholeWeek, type WeekWords } from "./week-ui.js";
 
 /** Words a page's loader gives: `wordsFor(site.t, CHANNEL_WORDS)`. */
@@ -97,15 +99,6 @@ export function AudioPlayer({ words }: { readonly words: PlayerWords }) {
     </Suspense>
   );
 }
-
-/**
- * What covers are painted with, all from the site's own colours. A shelf of
- * them goes through these in turn, so no two beside or above each other are
- * the same in rows of two, three, four or six.
- */
-const TONES = ["tone-brand", "tone-pale", "tone-ink", "tone-middle", "tone-deep"] as const;
-export const coverTone = (paint: number): string => TONES[paint % TONES.length]!;
-const isDark = (paint: number) => ["tone-ink", "tone-deep"].includes(coverTone(paint));
 
 export type CoverView = Pick<PageView, "title" | "image" | "paint" | "initial">;
 
@@ -690,7 +683,7 @@ function CoverPlay({ of: { title, image, paint, tracks: given, all: more }, word
         type="button"
         aria-label={`${w[isOn ? "channels.pause" : "channels.play"]}: ${title}`}
         onClick={() => play(tracks, at >= 0 ? at : going ? tracks.indexOf(going) : 0, all)}
-        className={`pointer-events-auto absolute grid cursor-pointer place-items-center rounded-full shadow-lg shadow-ink/25 transition-transform hover:scale-105 active:scale-100 ${!image && isDark(paint) ? "bg-ink-foreground text-ink" : "bg-primary-foreground text-primary"} ${isSmall ? "bottom-2.5 right-2.5 size-11 sm:bottom-3 sm:right-3 sm:size-12" : "bottom-4 right-4 size-16"}`}
+        className={`pointer-events-auto absolute grid cursor-pointer place-items-center rounded-full shadow-lg shadow-ink/25 transition-transform hover:scale-105 active:scale-100 ${!image && isDarkTone(paint) ? "bg-ink-foreground text-ink" : "bg-primary-foreground text-primary"} ${isSmall ? "bottom-2.5 right-2.5 size-11 sm:bottom-3 sm:right-3 sm:size-12" : "bottom-4 right-4 size-16"}`}
       >
         <Icon className={`fill-current ${isSmall ? "size-4.5" : "size-6"} ${isOn ? "" : "translate-x-0.5"}`} />
       </button>

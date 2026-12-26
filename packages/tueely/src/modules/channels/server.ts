@@ -20,6 +20,8 @@ export { listTimes } from "./times.js";
 export type { PageTimes, ProgramTime } from "./times.js";
 export { allLabel, currentLive, liveViews, pageView, postView, postViews, shelfViews, tracksHref } from "./views.js";
 export type { LiveView, PageView, PostView, ShelfPage } from "./views.js";
+export { cardView, sayingForToday, sayingPicture, sayingView } from "./wall.js";
+export type { CardView, SayingView } from "./wall.js";
 export { readWeek } from "./week.js";
 export type { LiveWeek } from "./week.js";
 export { refreshYouTube } from "./youtube.js";

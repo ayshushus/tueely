@@ -12,7 +12,7 @@ admin: true, // channels are connected there
 
 Then `tueely migrations` and `wrangler d1 migrations apply` add its tables, as with any module.
 
-With `school()` the pages are at `/classes`, and with `restaurant()` at `/kitchen`. Every other site's are at `/channels`.
+With `school()` the pages are at `/classes`, and with `restaurant()` at `/kitchen`. Every other site's are at `/channels`. [When it's live](#when-its-live) and [quotes and reminders](#quotes-and-reminders) have pages of their own.
 
 ![A channel's page: its picture, name and description on a dark block, and under that everything posted there, by kind and by topic](images/channel.webp)
 
@@ -24,7 +24,7 @@ With `school()` the pages are at `/classes`, and with `restaurant()` at `/kitche
 | **YouTube**, a channel or a playlist | By itself, within ten minutes | Watch it. An unlisted playlist works too, for videos that only people with the link should find |
 | **Instagram, Facebook, TikTok, X, Threads, LinkedIn, Vimeo** | Paste the post's address in the admin | See the post itself, on the page |
 | **Google Drive, Google Docs, the Internet Archive** | Paste its address | Read it or play it on the page. Anyone with the link has to be able to open it |
-| **WhatsApp** | Paste the channel's or group's address | Follow the link. WhatsApp has no way to show a post anywhere else |
+| **WhatsApp** | Paste the channel's or group's address. A [quote](#quotes-and-reminders) is pasted in as it was sent | Follow the link. WhatsApp has no way to show a post anywhere else, so there's nothing that could bring one in by itself |
 | Anywhere else | Paste its address | Follow the link |
 
 Nothing is loaded from another company until someone presses it, so there's no cookie banner to add for it.
@@ -144,6 +144,34 @@ A teacher sends every class to one channel: a lesson of this on Monday, a lesson
 
 A recording has one address, on the page it was posted to, and can be in several playlists. A playlist has its own page, plays from start to end, and can be followed as a podcast. It works for videos too.
 
+## Quotes and reminders
+
+Some groups send a few words every day: a saying, a reminder, a line from a book. They go on as they are, and on the site each one is on a card of its own, at `/quotes`. With `school()` it's `/reminders`, and with `restaurant()` `/chalkboard`.
+
+![The page with quotes: the one for today as big as a sign with buttons to share it and to save it as a picture, and under it the others, each on a card in one of the site's colours](images/quotes.webp)
+
+**There's one for every day.** The newest is on top while it's new, today or yesterday. When nobody has sent any since, it's another one each day, the way a calendar on the wall goes on by itself. The [section](WEBSITE.md#sections) **Quote of the day** puts that one on the home page or any other.
+
+**How they come in:**
+
+- **From a Telegram channel or group:** connect it [like any other](#set-it-up-once), and on the last step choose **A page of its own, for quotes**. A page that's there already becomes one under **How it looks**. Several groups can share a page, and what two of them send in the same month is there once.
+- **From WhatsApp, a book or anywhere else:** paste it under **Write one**, the way it was sent. Its lines and bold words stay.
+- **As a picture**, when the words are on it. It's shown whole, never cut.
+
+From Telegram, words and photos come in, and from a group only its administrators'. People also say thanks there, send links and tell each other when to come. What doesn't look like a quote waits in the admin until someone says yes: a few words, a link, a message with an hour in it. A picture by itself, words in quotation marks and anything with who said it under it go straight on.
+
+**Not a word is changed.** The site only finds out which part is which, from the way people write them, and sets the words as big as their card has room for:
+
+> Nadia said:\
+> "The first loaf is for you."\
+> [The Baker's Notes, p. 12]
+
+"Nadia said:" is small above it, and where it's from is small under it. That's what stands on the last line or two, after a dash, in brackets, or behind a 📖. A long one gets a card twice as wide, and what doesn't fit on that is on its own page.
+
+**In the site's own look, to send on.** Each card has two buttons: one to share its link, and one to save it as [a picture](PICTURES.md) with the business's colours, logo and address on it. So what a group sends as plain words, it gets back as something to post. The team has the same button beside each one in the admin, with more to choose from.
+
+A picture like that is made on the phone or computer of whoever presses the button. The site keeps none of them, so there's nothing to store and nothing to clear out. A photo that came from Telegram stays there too. Only one that somebody adds by hand is in the site's own [storage](GETTING-STARTED.md#6-photos-and-files-d1-or-r2), until its quote is deleted.
+
 ## YouTube
 
 In the admin, paste the address of a channel or a playlist. The site looks for new videos when someone opens the page, at most every ten minutes, in the public list YouTube keeps of the latest fifteen of each. It needs no key and no account.
@@ -154,7 +182,7 @@ A playlist is the way to bring in only some of a channel's videos. One that's un
 
 Every page in the admin has **Add something yourself**: paste an address from the table above, or drop in recordings from a computer. A page can also be started without any channel, for exactly that.
 
-Recordings from a computer are the one thing that takes storage: an [R2 bucket](GETTING-STARTED.md#6-photos-and-files-d1-or-r2) for files up to 1 GB, or up to 1.5 MB each without one. If they're already on Telegram, YouTube or Google Drive, there's no need for it. A recording that's in a file on another site can also be added by the file's address: it plays here, and stays there.
+Recordings from a computer take storage, and so does a picture somebody adds to a quote: an [R2 bucket](GETTING-STARTED.md#6-photos-and-files-d1-or-r2) for files up to 1 GB, or up to 1.5 MB each without one. If they're already on Telegram, YouTube or Google Drive, there's no need for it. A recording that's in a file on another site can also be added by the file's address: it plays here, and stays there.
 
 ### In an order of your own
 
@@ -162,6 +190,6 @@ A page shows the newest first, the oldest first, or everything in the order the 
 
 ## On other pages
 
-The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, one channel's, its playlists, or one playlist on the home page or any page the owner writes. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPlaylists`, `listPosts`, `getPost` and `readWeek`.
+The [section](WEBSITE.md#sections) **From your channels** puts the latest posts, one channel's, its playlists, or one playlist on the home page or any page the owner writes. **When you're live** and **Quote of the day** are sections too. In a page of a site's own, `tueely/channels/server` has `listPages`, `listPlaylists`, `listPosts`, `getPost`, `readWeek` and `sayingForToday`.
 
 Each post has a page of its own, with a button to share it and one to [save it as a picture](PICTURES.md).

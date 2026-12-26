@@ -85,11 +85,17 @@ export async function serveMedia(tueely: TueelyServerContext, id: string): Promi
 }
 
 /** Deletes an uploaded photo by its address. Addresses that aren't uploads are left alone. */
-export async function deleteUpload(tueely: TueelyServerContext, url: string | null): Promise<void> {
-  const id = url?.startsWith("/media/") ? url.slice("/media/".length) : null;
-  if (!id) return;
-  await mediaBucket(tueely)?.delete(`media/${id}`);
-  await tueely.db.prepare("DELETE FROM core_media WHERE id = ?").bind(id).run();
+export const deleteUpload = (tueely: TueelyServerContext, url: string | null): Promise<void> => deleteUploads(tueely, [url]);
+
+/** Deletes uploaded photos, however many, in a few calls. */
+export async function deleteUploads(tueely: TueelyServerContext, urls: Iterable<string | null>): Promise<void> {
+  const ids = [...new Set([...urls].flatMap((url) => /^\/media\/(.+)$/.exec(url ?? "")?.[1] ?? []))];
+  // D1 takes a hundred values at a time.
+  for (let at = 0; at < ids.length; at += 100) {
+    const some = ids.slice(at, at + 100);
+    await mediaBucket(tueely)?.delete(some.map((id) => `media/${id}`));
+    await tueely.db.prepare(`DELETE FROM core_media WHERE id IN (${some.map(() => "?").join(", ")})`).bind(...some).run();
+  }
 }
 
 /**

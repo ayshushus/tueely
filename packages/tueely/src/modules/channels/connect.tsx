@@ -39,6 +39,9 @@ function useWaiting(count: number): readonly [boolean, () => void] {
   return [isWaiting, () => setSince({ count })];
 }
 
+/** What the choice of a page says when a chat gets a new one that's for quotes. */
+export const FOR_QUOTES = "quotes";
+
 export interface TelegramCardProps {
   readonly telegram: TelegramView;
   /** The pages a found chat can go on, for the list of all of them. On one page's own admin page, it goes there. */
@@ -67,11 +70,12 @@ export function TelegramCard({ telegram, pages, words: w }: TelegramCardProps) {
                   <Form method="post" className="flex flex-wrap items-end gap-2.5">
                     <input type="hidden" name="intent" value="put" />
                     <input type="hidden" name="id" value={chat.id} />
-                    {pages && pages.length > 0 ? (
+                    {pages ? (
                       <Field label={w["channels.telegram.putWhere"]!} className="min-w-44 flex-1">
                         {(ids) => (
                           <Select {...ids} name="page" defaultValue="">
                             <option value="">{w["channels.telegram.putNew"]}</option>
+                            <option value={FOR_QUOTES}>{w["channels.telegram.putQuotes"]}</option>
                             {pages.map((page) => (
                               <option key={page.id} value={page.id}>
                                 {page.title}
@@ -167,14 +171,24 @@ export interface SourceView {
   readonly isLost: boolean;
 }
 
+export interface SourcesCardProps {
+  readonly sources: readonly SourceView[];
+  readonly bot: string | null;
+  /** Opens the bot, to forward older posts to it. */
+  readonly forward: string | null;
+  /** On a page for quotes, where not everything that comes in is one. */
+  readonly isForQuotes?: boolean;
+  readonly words: Words;
+}
+
 /** What brings posts to one page, and what each may bring. */
-export function SourcesCard({ sources, bot, forward, words: w }: { readonly sources: readonly SourceView[]; readonly bot: string | null; /** Opens the bot, to forward older posts to it. */ readonly forward: string | null; readonly words: Words }) {
+export function SourcesCard({ sources, bot, forward, isForQuotes = false, words: w }: SourcesCardProps) {
   const shown = sources.filter((source) => source.kind !== "person");
   return (
     <AdminSection title={w["channels.source.title"]!}>
       <div className="grid gap-5">
         {shown.map((source) => (
-          <Source key={source.id} source={source} words={w} />
+          <Source key={source.id} source={source} isForQuotes={isForQuotes} words={w} />
         ))}
         {forward && bot && shown.some((source) => source.service === "telegram") ? (
           <details className="group rounded-[min(var(--radius-card),0.75rem)] bg-muted px-4">
@@ -202,7 +216,7 @@ export function SourcesCard({ sources, bot, forward, words: w }: { readonly sour
   );
 }
 
-function Source({ source, words: w }: { readonly source: SourceView; readonly words: Words }) {
+function Source({ source, isForQuotes, words: w }: { readonly source: SourceView; readonly isForQuotes: boolean; readonly words: Words }) {
   const Icon = source.service === "youtube" ? IconYouTube : IconSend;
   const isTelegram = source.service === "telegram";
   return (
@@ -227,7 +241,7 @@ function Source({ source, words: w }: { readonly source: SourceView; readonly wo
         </div>
       ) : null}
       {source.isLost ? <p className="text-sm leading-snug">{w["channels.source.private"]}</p> : null}
-      <SourceChoices source={source} words={w}>
+      <SourceChoices source={source} on={isForQuotes && isTelegram ? w["channels.source.showsQuotes"] : undefined} words={w}>
         {isTelegram && source.kind === "group" ? <p className="text-[0.8125rem] leading-snug text-muted-foreground">{w["channels.source.group"]}</p> : null}
       </SourceChoices>
       <div className="-mb-1.5 -ml-3">
@@ -240,7 +254,7 @@ function Source({ source, words: w }: { readonly source: SourceView; readonly wo
 }
 
 /** Saved as soon as they're pressed. */
-function SourceChoices({ source, words: w, children }: { readonly source: SourceView; readonly words: Words; readonly children: ReactNode }) {
+function SourceChoices({ source, on, words: w, children }: { readonly source: SourceView; /** Said while what comes in is shown straight away. */ readonly on: string | undefined; readonly words: Words; readonly children: ReactNode }) {
   const fetcher = useFetcher();
   const sent = fetcher.formData;
   const isOn = sent ? sent.get("shows") === "1" : source.showsAtOnce;
@@ -253,9 +267,10 @@ function SourceChoices({ source, words: w, children }: { readonly source: Source
     for (const kind of next.takes ?? takes) form.append("takes", kind);
     void fetcher.submit(form, { method: "post" });
   };
+  const hint = isOn ? on : w["channels.source.showsOff"];
   return (
     <div className="grid gap-4">
-      <Switch label={w["channels.source.shows"]!} {...(isOn ? {} : { hint: w["channels.source.showsOff"]! })} checked={isOn} onChange={(event) => save({ shows: event.target.checked })} />
+      <Switch label={w["channels.source.shows"]!} {...(hint ? { hint } : {})} checked={isOn} onChange={(event) => save({ shows: event.target.checked })} />
       {source.service === "telegram" ? (
         <fieldset className="grid gap-2.5">
           <legend className="mb-2.5 text-sm font-semibold">{w["channels.source.takes"]}</legend>

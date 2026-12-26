@@ -1,7 +1,7 @@
 // Passing a page on. On a phone the button opens the phone's own list of
 // apps and people. Anywhere else, and when that doesn't work, it opens a
 // small panel with the usual ways and the address to copy.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { shareLinks, type ShareView, type ShareWay } from "../core/index.js";
 import { CopyButton } from "./copy-button.js";
 import { buttonClass, IconButton, type ButtonTone } from "./form.js";
@@ -43,50 +43,68 @@ export interface ShareButtonProps extends ShareProps {
   readonly className?: string;
   /** In place of "Share". */
   readonly label?: ReactNode;
+  /** Only the icon, for one of many on a page. Its panel is made once somebody asks for it. */
+  readonly isIcon?: boolean;
 }
 
-export function ShareButton({ share, onShare, tone = "outline", size = "md", className, label }: ShareButtonProps) {
+export function ShareButton({ share, onShare, tone = "outline", size = "md", className, label, isIcon = false }: ShareButtonProps) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const canHandOver = useCanHandOver();
+  const [isWanted, setWanted] = useState(!isIcon);
+  const isFirst = useRef(isIcon);
+  useEffect(() => {
+    if (!isWanted || !isFirst.current) return;
+    isFirst.current = false;
+    panel.current?.showPopover();
+  }, [isWanted]);
+  const show = () => (isWanted ? panel.current?.showPopover() : setWanted(true));
   return (
     <>
       <button
         type="button"
         popoverTarget={id}
-        className={`${buttonClass(tone, size)} ${className ?? ""}`}
+        {...(isIcon ? { "aria-label": `${share.words.share}: ${share.title}`, "aria-haspopup": "dialog" as const } : {})}
+        className={`${buttonClass(tone, size)} ${isIcon ? "aspect-square px-0!" : ""} ${className ?? ""}`}
         onClick={(event) => {
-          if (!canHandOver) return;
+          // From the second time on, the button opens and closes it by itself.
+          if (!canHandOver) return isWanted ? undefined : show();
           event.preventDefault();
           onShare?.();
-          void handOver({ title: share.title, text: share.text, url: share.url }).then((worked) => (worked ? null : panel.current?.showPopover()));
+          void handOver({ title: share.title, text: share.text, url: share.url }).then((worked) => (worked ? null : show()));
         }}
       >
-        <IconShare className="size-[1.15em]" />
-        {label ?? share.words.share}
+        <IconShare className={isIcon ? "size-5" : "size-[1.15em]"} />
+        {isIcon ? null : (label ?? share.words.share)}
       </button>
-      <div
-        ref={panel}
-        id={id}
-        popover="auto"
-        role="dialog"
-        aria-labelledby={`${id}-title`}
-        className="tueely-dialog on-card m-auto w-[min(27rem,calc(100vw-2rem))] rounded-[min(var(--radius-card),1.25rem)] p-0 text-left shadow-2xl max-sm:mb-4"
-      >
-        <div className="flex items-start justify-between gap-4 pb-1 pl-6 pr-3 pt-5">
-          <div className="min-w-0">
-            <p id={`${id}-title`} className="display-xs">
-              {share.words.heading}
-            </p>
-            <p className="mt-1 line-clamp-2 leading-snug text-muted-foreground">{share.title}</p>
-          </div>
-          <IconButton aria-label={share.words.close} popoverTarget={id} popoverTargetAction="hide">
-            <IconClose />
-          </IconButton>
-        </div>
-        <ShareWays share={share} onShare={onShare} className="p-6 pt-4" />
-      </div>
+      {isWanted ? <SharePanel ref={panel} id={id} share={share} onShare={onShare} /> : null}
     </>
+  );
+}
+
+function SharePanel({ ref, id, share, onShare }: ShareProps & { readonly ref: RefObject<HTMLDivElement | null>; readonly id: string }) {
+  return (
+    <div
+      ref={ref}
+      id={id}
+      popover="auto"
+      role="dialog"
+      aria-labelledby={`${id}-title`}
+      className="tueely-dialog on-card m-auto w-[min(27rem,calc(100vw-2rem))] rounded-[min(var(--radius-card),1.25rem)] p-0 text-left shadow-2xl max-sm:mb-4"
+    >
+      <div className="flex items-start justify-between gap-4 pb-1 pl-6 pr-3 pt-5">
+        <div className="min-w-0">
+          <p id={`${id}-title`} className="display-xs">
+            {share.words.heading}
+          </p>
+          <p className="mt-1 line-clamp-2 leading-snug text-muted-foreground">{share.title}</p>
+        </div>
+        <IconButton aria-label={share.words.close} popoverTarget={id} popoverTargetAction="hide">
+          <IconClose />
+        </IconButton>
+      </div>
+      <ShareWays share={share} onShare={onShare} className="p-6 pt-4" />
+    </div>
   );
 }
 

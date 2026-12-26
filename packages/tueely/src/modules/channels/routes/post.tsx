@@ -1,6 +1,6 @@
 // One post. Its link is what people send to someone. A recording has its
 // cover and what else there is to hear; anything else is read here.
-import { Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
+import { Link, redirect, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { wordsFor } from "../../../admin/index.js";
 import { absoluteUrl, excerptOf, shareView, siteOrigin, withoutLinks } from "../../../core/index.js";
 import { getPageMeta, getTueely, visitorPicture } from "../../../server/index.js";
@@ -9,7 +9,7 @@ import { Sleeve } from "../head.js";
 import { playlistsOf } from "../lists.js";
 import { besidePost, getPage, getPost, soundsAfter, soundType } from "../posts.js";
 import { CHANNEL_WORDS, playable, PlayButton, PostBody, TagLinks, TrackList } from "../ui.js";
-import { channelPicture, pageView, postView, postViews, tracksHref } from "../views.js";
+import { channelPicture, isSaying, pageView, postView, postViews, tracksHref } from "../views.js";
 
 /** How many other recordings are listed under one. */
 const OTHERS = 6;
@@ -19,6 +19,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const page = await getPage(db, { slug: params.page ?? "" });
   const post = page && page.shown !== "none" ? await getPost(db, { page, slug: params.post ?? "" }) : null;
   if (!page || !post?.isVisible) throw new Response(site.t("channels.notFound"), { status: 404 });
+  if (isSaying(page, post)) throw redirect(site.href("channels.quote", { post: post.slug }));
   // A lesson goes on with the next one, whichever way somebody came to it.
   const [list] = page.parent || post.kind !== "sound" ? [] : ((await playlistsOf(db, [post.id])).get(post.id) ?? []);
   const inList = (list && (await getPage(db, { id: list.id }))) || page;

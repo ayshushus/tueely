@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { BackLink, keepNames } from "../../ui/index.js";
-import { Cover, coverTone, type CoverView } from "./ui.js";
+import { coverTone } from "./tones.js";
+import { Cover, type CoverView } from "./ui.js";
 
 export interface SleeveProps {
   readonly cover: CoverView;

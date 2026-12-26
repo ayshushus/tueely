@@ -1,8 +1,9 @@
 // What's posted on the business's channels, from the database. Public, for a
 // client's own pages: import from "tueely/channels/server".
 import { dateFormat, excerptOf, isLocalDate, localDate, markdownText, numberFormat, slugify, type ResolvedSite } from "../../core/index.js";
-import { deleteFile, deleteFiles, freeSlug, keepFile, moveRow, newId, sqlContains, type Database, type TueelyServerContext } from "../../server/index.js";
-import { LOOKS, POST_KINDS, SHOWN, SORTS, TAKES, type ChannelLook, type ChannelShown, type ChannelSort, type FileKind, type PostKind } from "./kinds.js";
+import { deleteFile, deleteFiles, deleteUploads, freeSlug, keepFile, moveRow, newId, sqlContains, type Database, type TueelyServerContext } from "../../server/index.js";
+import { LOOKS, POST_KINDS, QUOTE_TAKES, SHOWN, SORTS, TAKES, type ChannelLook, type ChannelShown, type ChannelSort, type FileKind, type PostKind } from "./kinds.js";
+import { readQuote } from "./quotes.js";
 
 export type { ChannelLook, ChannelShown, ChannelSort, FileKind, PostKind } from "./kinds.js";
 
@@ -266,6 +267,8 @@ const toPost = (row: PostRow, files: readonly ChannelFile[]): ChannelPost => ({
 const POSTED = "SELECT *, page_id AS on_id, position AS place FROM channels_posts";
 const LISTED = "SELECT p.*, l.list_id AS on_id, l.position AS place FROM channels_listed l JOIN channels_posts p ON p.id = l.post_id WHERE l.how != 'out'";
 const postsOn = (page: Pick<ChannelPage, "parent">) => `(${page.parent ? LISTED : POSTED})`;
+/** The pages for everyone that look like this. */
+const pagesOf = (look: ChannelLook, more = "") => `(SELECT id FROM channels_pages WHERE shown = 'all' AND look = '${look}'${more})`;
 
 /** Pages with what's counted of what's on them. `which` narrows them down by columns of their own, on `p`. */
 const pages = (which: string) => `SELECT p.*, up.slug AS up_slug, up.title AS up_title, up.credit AS up_credit, up.join_url AS up_join_url, up.shown AS up_shown, up.can_save AS up_can_save,
@@ -352,7 +355,7 @@ export async function listPosts(db: Database, page: PageOfPosts | null, query: P
   const { kind, tag, text = "", limit = 30, offset = 0, all = false, waiting = false, news = false, look = "posts", sort = page?.sort ?? "newest" } = query;
   const words = text.trim().split(/\s+/).filter(Boolean).slice(0, 6);
   const from = page ? postsOn(page) : `(${POSTED})`;
-  const wheres = [page ? "on_id = ?" : `page_id IN (SELECT id FROM channels_pages WHERE shown = 'all' AND look = '${look}'${news ? " AND sort != 'order'" : ""})`];
+  const wheres = [page ? "on_id = ?" : `page_id IN ${pagesOf(look, news ? " AND sort != 'order'" : "")}`];
   const values: (string | number)[] = page ? [page.id] : [];
   if (!all) wheres.push("is_visible = 1");
   if (waiting) wheres.push("is_waiting = 1");
@@ -387,13 +390,17 @@ async function withFiles(db: Database, rows: readonly PostRow[]): Promise<Channe
   return rows.map((row) => toPost(row, files.get(row.id) ?? []));
 }
 
-export async function getPost(db: Database, by: { readonly id: string } | { readonly source: string } | { readonly page: Pick<ChannelPage, "id" | "parent">; readonly slug: string }): Promise<ChannelPost | null> {
+type PostAt = { readonly id: string } | { readonly source: string } | { readonly page: Pick<ChannelPage, "id" | "parent">; readonly slug: string } | { /** Of the pages for everyone that look like this. */ readonly look: ChannelLook; readonly slug: string };
+
+export async function getPost(db: Database, by: PostAt): Promise<ChannelPost | null> {
   const row =
     "id" in by
       ? await db.prepare("SELECT * FROM channels_posts WHERE id = ?").bind(by.id).first<PostRow>()
       : "source" in by
         ? await db.prepare("SELECT * FROM channels_posts WHERE source = ?").bind(by.source).first<PostRow>()
-        : await db.prepare(`SELECT * FROM ${postsOn(by.page)} WHERE on_id = ? AND slug = ?`).bind(by.page.id, by.slug).first<PostRow>();
+        : "look" in by
+          ? await db.prepare(`SELECT * FROM channels_posts WHERE slug = ? AND page_id IN ${pagesOf(by.look)} ORDER BY is_visible DESC, posted_at DESC LIMIT 1`).bind(by.slug).first<PostRow>()
+          : await db.prepare(`SELECT * FROM ${postsOn(by.page)} WHERE on_id = ? AND slug = ?`).bind(by.page.id, by.slug).first<PostRow>();
   return row ? (await withFiles(db, [row]))[0]! : null;
 }
 
@@ -407,12 +414,10 @@ export async function besidePost(db: Database, page: PageOfPosts, post: ChannelP
   return { previous: previous ?? null, next: next ?? null };
 }
 
-/** How many of a page's posts there are of each kind, and with each hashtag, the most used first. */
-export async function countPosts(db: Database, page: Pick<ChannelPage, "id" | "parent">): Promise<{ readonly kinds: Readonly<Partial<Record<PostKind, number>>>; readonly tags: readonly { readonly tag: string; readonly count: number }[] }> {
-  const { results } = await db
-    .prepare(`SELECT kind, tags, COUNT(*) AS count FROM ${postsOn(page)} WHERE on_id = ? AND is_visible = 1 GROUP BY kind, tags`)
-    .bind(page.id)
-    .all<{ kind: PostKind; tags: string; count: number }>();
+/** How many of a page's posts there are of each kind, and with each hashtag, the most used first. Or of all pages for everyone that look like something. */
+export async function countPosts(db: Database, page: Pick<ChannelPage, "id" | "parent"> | ChannelLook): Promise<{ readonly kinds: Readonly<Partial<Record<PostKind, number>>>; readonly tags: readonly { readonly tag: string; readonly count: number }[] }> {
+  const counted = (from: string, on: string) => db.prepare(`SELECT kind, tags, COUNT(*) AS count FROM ${from} WHERE ${on} AND is_visible = 1 GROUP BY kind, tags`);
+  const { results } = await (typeof page === "string" ? counted("channels_posts", `page_id IN ${pagesOf(page)}`) : counted(postsOn(page), "on_id = ?").bind(page.id)).all<{ kind: PostKind; tags: string; count: number }>();
   const kinds: Partial<Record<PostKind, number>> = {};
   const tags = new Map<string, { tag: string; count: number }>();
   for (const row of results) {
@@ -579,6 +584,12 @@ export interface PageInput {
 export async function savePage(db: Database, id: string, input: PageInput): Promise<"ok" | "title" | "join"> {
   if (!input.title.trim()) return "title";
   if (input.joinUrl && !/^https:\/\/\S+$/.test(input.joinUrl)) return "join";
+  // What's on Telegram brings in words from now on: a group's weren't asked for before.
+  if (input.look === "quotes")
+    await db
+      .prepare(`UPDATE channels_sources SET takes = '${QUOTE_TAKES}' WHERE page_id = ?1 AND kind IN ('channel', 'group') AND id LIKE 'telegram:%' AND (SELECT look FROM channels_pages WHERE id = ?1) != 'quotes'`)
+      .bind(id)
+      .run();
   await db
     .prepare(
       "UPDATE channels_pages SET title = ?, slug = ?, text = ?, credit = ?, image_url = ?, image_alt = ?, join_url = ?, sort = ?, shown = ?, look = ?, can_save = ?, makes_lists = ?, names = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
@@ -600,6 +611,12 @@ export async function savePage(db: Database, id: string, input: PageInput): Prom
       id,
     )
     .run();
+  // One whose address another saying had already, from before this page was one of those.
+  if (input.look === "quotes")
+    await db
+      .prepare("UPDATE channels_posts SET slug = slug || '-' || lower(hex(randomblob(3))) WHERE page_id = ?1 AND slug IN (SELECT o.slug FROM channels_posts o JOIN channels_pages p ON p.id = o.page_id WHERE p.look = 'quotes' AND p.id != ?1)")
+      .bind(id)
+      .run();
   return "ok";
 }
 
@@ -610,7 +627,7 @@ export const movePage = (db: Database, id: string, direction: -1 | 1) => moveRow
 export async function deletePage(tueely: TueelyServerContext, id: string): Promise<void> {
   const { db } = tueely;
   const { results } = await db.prepare("SELECT f.url FROM channels_files f JOIN channels_posts p ON p.id = f.post_id WHERE p.page_id = ? AND f.url IS NOT NULL").bind(id).all<{ url: string }>();
-  await deleteFiles(tueely, results.map((file) => file.url));
+  await deleteOurs(tueely, results.map((file) => file.url));
   await db.batch([
     db.prepare("DELETE FROM channels_listed WHERE list_id IN (SELECT id FROM channels_pages WHERE parent_id = ?)").bind(id),
     db.prepare("DELETE FROM channels_pages WHERE parent_id = ?").bind(id),
@@ -621,6 +638,12 @@ export async function deletePage(tueely: TueelyServerContext, id: string): Promi
     db.prepare("UPDATE channels_sources SET page_id = NULL WHERE page_id = ?").bind(id),
     db.prepare("DELETE FROM channels_pages WHERE id = ?").bind(id),
   ]);
+}
+
+/** Recordings, and pictures of quotes, that were sent to the site itself. What's on Telegram stays there. */
+async function deleteOurs(tueely: TueelyServerContext, addresses: readonly (string | null)[]): Promise<void> {
+  await deleteFiles(tueely, addresses);
+  await deleteUploads(tueely, addresses);
 }
 
 export interface NewFile {
@@ -658,11 +681,17 @@ export interface NewPost {
 const wholeOrNull = (value: number | null | undefined) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null);
 const tagText = (tags: readonly string[]) => (tags.length > 0 ? `|${tags.map((tag) => tag.replaceAll("|", "")).join("|")}|` : "");
 
-/** What a post's address is made from. A name without a letter of ours gets the day. */
-function slugText(post: Pick<NewPost, "title" | "text">, postedAt: string): string {
-  const words = post.title || markdownText(post.text ?? "");
-  return slugify(words.split(/\s+/).slice(0, 8).join(" ")) || postedAt.slice(0, 10);
+/** What a post's address is made from. A name without a letter of ours gets the day. For a saying it's the words: half of them begin with the same names. */
+function slugText(post: Pick<NewPost, "title" | "text">, postedAt: string, look: ChannelLook): string {
+  const text = post.text ?? "";
+  const words = (look === "quotes" && markdownText(readQuote({ text }).words)) || post.title || markdownText(text);
+  // "Baker's" is one word in an address too.
+  const plain = look === "quotes" ? words.replace(/(?<=\p{L})['’ʼ‘](?=\p{L})/gu, "") : words;
+  return slugify(plain.split(/\s+/).slice(0, 8).join(" ")) || postedAt.slice(0, 10);
 }
+
+/** Two groups can get the same reminder. Within this many days it's one. */
+const SAME_WITHIN = 30;
 
 /** Adds a post to a page, after the others. Null when there's nothing in it, or it was there already. */
 export async function addPost(db: Database, pageId: string, post: NewPost): Promise<string | null> {
@@ -672,6 +701,12 @@ export async function addPost(db: Database, pageId: string, post: NewPost): Prom
   if (files.length === 0 && !post.linkUrl && !post.text?.trim() && !post.title?.trim()) return null;
   const id = newId();
   const postedAt = post.postedAt ?? new Date().toISOString();
+  const [title, text] = [(post.title ?? "").trim().slice(0, 200), (post.text ?? "").trim()];
+  const look = (await db.prepare("SELECT look FROM channels_pages WHERE id = ?").bind(pageId).first<{ look: ChannelLook }>())?.look ?? "posts";
+  if (look === "quotes" && text) {
+    const same = "SELECT 1 FROM channels_posts WHERE page_id = ? AND text = ? AND title = ? AND source IS NOT ? AND ABS(julianday(posted_at) - julianday(?)) < ?";
+    if (await db.prepare(same).bind(pageId, text, title, post.source ?? "", postedAt, SAME_WITHIN).first()) return null;
+  }
   const { meta } = await db
     .prepare(
       `INSERT INTO channels_posts (id, page_id, slug, kind, title, text, credit, tags, posted_at, link_url, is_visible, is_waiting, source, position)
@@ -680,10 +715,11 @@ export async function addPost(db: Database, pageId: string, post: NewPost): Prom
     .bind(
       id,
       pageId,
-      await freeSlug(db, "channels_posts", slugText(post, postedAt), { otherwise: "post", within: { column: "page_id", value: pageId } }),
+      // Sayings from every page of them are on one wall, so their addresses can't be the same.
+      await freeSlug(db, "channels_posts", slugText(post, postedAt, look), { otherwise: "post", ...(look === "quotes" ? {} : { within: { column: "page_id", value: pageId } }) }),
       post.kind,
-      (post.title ?? "").trim().slice(0, 200),
-      (post.text ?? "").trim(),
+      title,
+      text,
       (post.credit ?? "").trim().slice(0, 120),
       tagText(post.tags ?? []),
       postedAt,
@@ -809,7 +845,7 @@ export async function deletePost(tueely: TueelyServerContext, id: string): Promi
   const { db } = tueely;
   const post = await getPost(db, { id });
   if (!post) return;
-  await deleteFiles(tueely, post.files.map((file) => file.url));
+  await deleteOurs(tueely, post.files.map((file) => file.url));
   await db.batch(["DELETE FROM channels_listed WHERE post_id = ?", "DELETE FROM channels_files WHERE post_id = ?", "DELETE FROM channels_posts WHERE id = ?"].map((sql) => db.prepare(sql).bind(id)));
 }
 

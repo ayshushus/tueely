@@ -223,6 +223,28 @@ describe("a section about something else on the site", () => {
     expect(html).not.toContain("Times are in");
   });
 
+  it("shows the quote for today, from every page of them or from one, and nothing without any", async () => {
+    expect(await show("quotes")).not.toContain("<section");
+    const door = (await addPage(db, "On the door", { look: "quotes" }))!;
+    await addPost(db, door, { kind: "text", text: "Nadia said:\nThe first loaf is for you.\n— The Baker's Notes" });
+    const one = await show("quotes");
+    expect(one).toMatch(/>On the door<\/h2>/);
+    expect(one).toMatch(/Nadia said:<\/p>.*The first loaf is for you\..*The Baker’s Notes<\/p>/s);
+    expect(one).toMatch(/href="\/quotes"[^>]*>All quotes/);
+
+    const floor = (await addPage(db, "From the floor", { look: "quotes" }))!;
+    await addPost(db, floor, { kind: "text", text: "Sweep first.", postedAt: "2026-01-02T12:00:00.000Z" });
+    const from = async (id: string, title: string) => {
+      const saved = await savePage(db, null, words({ title, body: "", sections: [{ ...emptySection("quotes", "one"), from: id }] }), RESERVED);
+      const { slug } = (await listPages(db)).find((entry) => saved.ok && entry.id === saved.id)!;
+      return ((await renderPage(testContext({ ...config, modules }, { db }).context, routes, `https://demo.example/${slug}`)) as { html: string }).html;
+    };
+    expect(await from(floor, "While it's there")).toContain("Sweep first.");
+    // One that's hidden since, or isn't for quotes any more, isn't shown from anywhere else.
+    await db.prepare("UPDATE channels_pages SET shown = 'none' WHERE id = ?").bind(floor).run();
+    expect(await from(floor, "Once it isn't")).not.toContain("<section");
+  });
+
   it("leads from giving to what it doesn't show", async () => {
     const pay = { id: "p", on: true, kind: "link" as const, title: "PayPal", text: "", url: "https://paypal.me/examplehall", button: "", details: [] };
     const cash = { ...pay, id: "c", kind: "cash" as const, title: "Cash", url: "" };
@@ -347,6 +369,18 @@ describe("the preview of a section", () => {
       await saveTimes(db, walks, { times: [{ weekday: 6, startsAt: "10:00", title: "The hill", text: "" }], from: null, showsNews: true });
       expect(await names()).toEqual(["Walks"]);
       expect(await names(evenings)).toEqual(["Evenings"]);
+    });
+
+    it("leads to the pages of quotes", async () => {
+      ({ db } = testDatabase("website", "channels"));
+      await addPage(db, "Evenings");
+      const [door, floor] = [(await addPage(db, "On the door", { look: "quotes" }))!, (await addPage(db, "From the floor", { look: "quotes" }))!];
+      const names = async (from = "") => {
+        const contents = await asked("manager", { kind: "quotes", from }, [channels()]);
+        return contents?.of === "entries" ? contents.entries.map((entry) => [entry.name, entry.href]) : contents;
+      };
+      expect(await names()).toEqual([["On the door", `/admin/channels/${door}`], ["From the floor", `/admin/channels/${floor}`]]);
+      expect(await names(floor)).toEqual([["From the floor", `/admin/channels/${floor}`]]);
     });
 
     it("leads to a form's own editor, for whoever may change forms", async () => {

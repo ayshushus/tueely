@@ -5,8 +5,10 @@ import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, 
 import { numberFormat, siteOrigin } from "../../../core/index.js";
 import { formText, getTueely, logActivity, requireStaff } from "../../../server/index.js";
 import { Badge, Button, Field, Input } from "../../../ui/index.js";
-import { TelegramCard, YouTubeCard } from "../connect.js";
+import { FOR_QUOTES, TelegramCard, YouTubeCard } from "../connect.js";
 import { CHANNELS_VOCABULARY } from "../index.js";
+import { LOOKS } from "../kinds.js";
+import { Chosen } from "../playlist-editor.js";
 import { addPage, getPage, getSource, listPages, listPlaylists, listSources, movePage } from "../posts.js";
 import { addingAddress, connectedBot, connectTelegram, dropSource, putOnSite, telegramToken } from "../telegram.js";
 import { Cover } from "../ui.js";
@@ -26,7 +28,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     return count === 0 ? "" : count === 1 ? site.t("channels.playlistsOne") : site.t("channels.playlistsCount", { count: numberFormat(site.site.locale).format(count) });
   };
   return {
-    words: wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.telegram.", "channels.youtube.") as Readonly<Record<string, string>>,
+    words: wordsUnder(site.t, CHANNELS_VOCABULARY, "channels.admin.", "channels.field.look", "channels.telegram.", "channels.youtube.") as Readonly<Record<string, string>>,
     pages: pages.map((page) => ({
       ...pageView(site, page),
       size: [pageView(site, page).size, listsOf(page.id)].filter(Boolean).join(", "),
@@ -61,7 +63,8 @@ export async function action({ context, request }: ActionFunctionArgs) {
     }
     case "put": {
       const source = await getSource(db, id);
-      const to = await putOnSite(tueely, id, formText(form, "page", 40) || null);
+      const where = formText(form, "page", 40);
+      const to = where === FOR_QUOTES ? await putOnSite(tueely, id, null, "quotes") : await putOnSite(tueely, id, where || null);
       const page = to ? await getPage(db, { id: to }) : null;
       if (!source || !page) return null;
       await log("connected", { chat: source.title, name: page.title });
@@ -83,7 +86,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     }
   }
   const title = formText(form, "title", 120);
-  const added = await addPage(db, title);
+  const added = await addPage(db, title, { look: LOOKS.find((look) => look === formText(form, "look", 10)) ?? "posts" });
   if (!added) return refuse(site.t("channels.problem.title"), "title");
   await log("added", { name: title });
   throw redirect(site.href("channels.adminPage", { id: added }));
@@ -133,13 +136,16 @@ export default function AdminChannels() {
         <div className="grid gap-6">
           <YouTubeCard error={errorFor("youtube")} words={w} />
           <AdminSection title={w["channels.admin.own"]!} description={w["channels.admin.ownAbout"]}>
-            <Form method="post" className="flex flex-wrap items-end gap-3">
-              <Field label={w["channels.admin.ownName"]!} className="min-w-48 flex-1" {...(nameError ? { error: nameError } : {})}>
-                {(ids) => <Input {...ids} name="title" required maxLength={120} />}
+            <Form method="post" className="grid gap-4">
+              <Field label={w["channels.admin.ownName"]!} {...(nameError ? { error: nameError } : {})}>
+                {(ids) => <Input {...ids} name="title" required maxLength={120} dir="auto" />}
               </Field>
-              <Button type="submit" tone="secondary">
-                {w["channels.admin.add"]}
-              </Button>
+              <Chosen name="look" label={w["channels.field.look"]!} value="posts" options={LOOKS.map((look) => [look, w[`channels.field.look.${look}`]!])} />
+              <div>
+                <Button type="submit" tone="secondary">
+                  {w["channels.admin.add"]}
+                </Button>
+              </div>
             </Form>
           </AdminSection>
         </div>

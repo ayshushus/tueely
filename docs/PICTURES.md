@@ -25,9 +25,11 @@ A poster for any other page, or a few words on their own, starts on the admin's 
 
 ## What visitors get
 
-On a post, an event, a program and a channel's post there's **Save as a picture** beside Share. They choose the shape and how much of the text; the rest looks the way the owner set it. **Visitors can save posts as pictures too** switches it off, and then only the team has the button.
+On a post, an event, a program, a channel's post and each of its [quotes](CHANNELS.md#quotes-and-reminders) there's **Save as a picture** beside Share. They choose the shape and how much of the text; the rest looks the way the owner set it. **Visitors can save posts as pictures too** switches it off, and then only the team has the button.
 
 The pictures are drawn in the browser, so making them costs the site nothing and nothing is kept.
+
+A quote's picture is its words, as big as they fit, with who said it under them. When it came with a photo, that's on it whole.
 
 ## Short addresses
 

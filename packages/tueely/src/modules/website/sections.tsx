@@ -27,7 +27,7 @@ import {
   SiteLink,
   usePageTops,
 } from "../../ui/index.js";
-import { Cover, LiveStrip, PlayButton, PostCards, Shelf, TrackList, WholeWeek } from "../channels/ui.js";
+import { Cover, LiveStrip, PlayButton, PostCards, SayingBoard, Shelf, TrackList, WholeWeek } from "../channels/ui.js";
 import { LeadPost, PostRows } from "../blog/ui.js";
 import { FeaturedItems } from "../catalog/ui.js";
 import { EventTicket } from "../events/ui.js";
@@ -204,6 +204,18 @@ function Section({ section }: { readonly section: SectionView }) {
           <WholeWeek week={section.week} words={section.words} most={section.most} />
         </Block>
       );
+    case "quotes": {
+      const { saying, date, share, picture, link } = section;
+      return (
+        <section {...named(section)} className={`section-pad ${TONES[section.tone]}`}>
+          <div className="site-width">
+            <SayingBoard saying={saying} sign={<Heading section={section} />} date={date} share={share} picture={picture} isBare>
+              {link ? <MoreLink {...link} className="max-sm:mt-3 sm:ml-3" /> : null}
+            </SayingBoard>
+          </div>
+        </section>
+      );
+    }
     case "giving": {
       const { giving } = section;
       const [goal] = giving.goals;

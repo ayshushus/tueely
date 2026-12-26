@@ -1,7 +1,8 @@
 // What the sample restaurant posts from its kitchen, the way it would arrive
-// from a channel of its own on Telegram, and a page of plain tones to try
-// the player and playlists with. The photos, the card and the tones are the
-// demo's own files: see fit.ts for a site without them.
+// from a channel of its own on Telegram, what it writes on the board outside,
+// and a page of plain tones to try the player and playlists with. The photos,
+// the card and the tones are the demo's own files: see fit.ts for a site
+// without them.
 import { slugify } from "../core/index.js";
 import type { SampleClock } from "./clock.js";
 import type { SampleRow, SampleTable } from "./sql.js";
@@ -80,6 +81,27 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
       tags: ["Bread", "Questions"],
     },
   ];
+  // A line a day, from the newest to the oldest: what was said, who said it, and what it's about.
+  const lines: readonly { readonly text: string; readonly by: string; readonly tags?: readonly string[]; readonly photo?: readonly [name: string, width: number, height: number] }[] = [
+    { text: "Bread is patient. Hungry people aren't. That's why we start at four.", by: "Odile", tags: ["Bread"] },
+    { text: "Order the one you can't pronounce. Point at it. We'll know.", by: "Wren", tags: ["At the table"] },
+    { text: "Salt the tomatoes first. Then go and do something else for ten minutes.", by: "Tomas", tags: ["In the kitchen"] },
+    { text: "A girl of six, to her father:\n\n“If you leave the crust, the bread will think it was something it said.”", by: "Table four, on Sunday", tags: ["At the table", "Bread"] },
+    { text: "Basil hates the fridge. Stand it in a glass of water, the way you would flowers.", by: "Tomas", tags: ["In the kitchen"], photo: ["herbs", 880, 1100] },
+    { text: "Arrive hungry. Leave slowly.", by: "Wren", tags: ["At the table"] },
+    {
+      text: "The baker I learned from gave me one job for a whole month: carry the loaves from the oven to the rack, and set them down without a sound. I thought it was about the bread. It was about my hands. After that he let me shape, and I've never since been in a hurry with anything that was still warm.",
+      by: "Odile",
+      tags: ["Bread"],
+    },
+    { text: "A burnt crust is a mistake. A black spot is a flavour. Know which is which and you can work here.", by: "Tomas", tags: ["In the kitchen"] },
+    { text: "If it rains, we're open. If it pours, we're open and there's soup.", by: "Kit" },
+    { text: "My grandmother never owned a scale, and never made the same loaf twice. I own three scales.", by: "Odile", tags: ["Bread"] },
+    { text: "Nobody remembers the chair. They remember who was in the one beside it.", by: "Wren", tags: ["At the table"] },
+    { text: "The secret of the sauce is that there isn't one. It's tomatoes and an hour.", by: "Tomas", tags: ["In the kitchen"] },
+    { text: "Good bread is quiet in the bag and loud in your hands.", by: "Odile", tags: ["Bread"] },
+    { text: "Coffee is for before. Iced tea is for after. The bit in between is why you came.", by: "Kit" },
+  ];
   // [file, title, seconds, bytes, what it's for]
   const tones = [
     ["two-tones", "Two tones, taking turns", 60, 240_336, "A low one and a high one, a second each."],
@@ -121,6 +143,14 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
     for (const [at, [name, width, height]] of (note.photos ?? []).entries()) files.push({ id: `${id}-${at + 1}`, post_id: id, kind: "photo", url: `/photos/${name}.webp`, content_type: "image/webp", width, height, position: at + 1 });
     if (note.file) files.push({ id: `${id}-1`, post_id: id, kind: "file", url: `/files/${note.file.name}`, name: note.file.name, content_type: note.file.type, size: note.file.size, position: 1 });
   }
+  for (const [index, { text, by, tags, photo }] of lines.entries()) {
+    const id = `line-${lines.length - index}`;
+    const at = index === 0 ? clock.minutes(-125) : on(index, "10:05");
+    // Its address is made from what's said, without who it was said to, and "can't" is one word in it.
+    const slug = slugify(text.split("\n").at(-1)!.replace(/['’]/g, "").split(" ").slice(0, 8).join(" "));
+    posts.push({ id, page_id: "chalkboard", slug, kind: photo ? "photo" : "text", title: "", text: `${text}\n\n— ${by}`, tags: tags ? `|${tags.join("|")}|` : "", posted_at: at, source: null, position: lines.length - index, created_at: at });
+    if (photo) files.push({ id: `${id}-1`, post_id: id, kind: "photo", url: `/photos/${photo[0]}.webp`, content_type: "image/webp", width: photo[1], height: photo[2], position: 1 });
+  }
   for (const [index, [name, title, seconds, size, text]] of tones.entries()) {
     posts.push({ id: `tone-${name}`, page_id: "sound-check", slug: name, kind: "sound", title, text, posted_at: on(40, "09:00"), position: index + 1, created_at: on(40, "09:00") });
     files.push({ id: `tone-${name}-1`, post_id: `tone-${name}`, kind: "sound", url: `/audio/${name}.mp3`, name: `${name}.mp3`, content_type: "audio/mpeg", seconds, size, position: 1 });
@@ -142,12 +172,20 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
           position: 1,
         },
         {
+          id: "chalkboard",
+          slug: "chalkboard",
+          title: "On the chalkboard",
+          text: "One line a day, on the board outside. Whoever opens writes it, and the rain takes it off again.",
+          look: "quotes",
+          position: 2,
+        },
+        {
           id: "sound-check",
           slug: "sound-check",
           title: "Sound check",
           text: "Plain tones, to try the player with. Press play, then open another page or turn the screen off: it keeps going.",
           sort: "order",
-          position: 2,
+          position: 3,
         },
         ...playlists.map(({ id, title, series, text }, index) => ({ id, slug: id, title, text, sort: "oldest", parent_id: "sound-check", names: title, series, position: index + 1 })),
       ],
