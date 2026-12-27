@@ -4,7 +4,7 @@ import { Link, redirect, useLoaderData, type LoaderFunctionArgs, type MetaFuncti
 import { wordsFor } from "../../../admin/index.js";
 import { absoluteUrl, excerptOf, shareView, siteOrigin, withoutLinks } from "../../../core/index.js";
 import { getPageMeta, getTueely, visitorPicture } from "../../../server/index.js";
-import { BackLink, buttonClass, IconDownload, IconExternalLink, JsonLd, Markdown, PAGE_TOP, PictureButton, SectionHeading, ShareButton } from "../../../ui/index.js";
+import { BackLink, buttonClass, IconDownload, IconExternalLink, JsonLd, Markdown, PAGE_TOP, PictureButton, SectionHeading, ShareButton, wholeWords } from "../../../ui/index.js";
 import { Sleeve } from "../head.js";
 import { playlistsOf } from "../lists.js";
 import { besidePost, getPage, getPost, soundsAfter, soundType } from "../posts.js";
@@ -136,9 +136,11 @@ function Post({ page, post, share, picture, previous, next, labels, words }: Dat
       <article className="site-width grid gap-x-12 gap-y-6 pb-16 pt-8 sm:pt-12 lg:grid-cols-[9rem_minmax(0,46rem)] lg:pb-24 lg:pt-16">
         <div className="lg:col-start-2">
           <BackLink href={page.href} label={page.title} className="mb-6" />
-          <h1 className={post.title ? (post.title.length > 60 ? "display-md text-pretty" : "display-lg text-pretty") : "sr-only"} dir="auto">
-            {post.name}
-          </h1>
+          <div className="[container-type:inline-size]">
+            <h1 className={post.title ? (post.title.length > 60 ? "display-md text-pretty" : "display-lg text-pretty") : "sr-only"} style={wholeWords(post.name)} dir="auto">
+              {post.name}
+            </h1>
+          </div>
         </div>
         {post.isDated ? (
           <p className="self-start text-muted-foreground lg:sticky lg:top-clear lg:col-start-1 lg:row-start-2">

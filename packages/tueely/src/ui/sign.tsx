@@ -65,6 +65,21 @@ export function signWidth(text: string): number {
   return width / 1000;
 }
 
+/**
+ * For a heading that may have a long word in it: it gets smaller, and the
+ * word isn't broken in two. It takes one of theme.css's display sizes, or
+ * page-sign, and what's around it has to be a container for its own width.
+ */
+export function wholeWords(text: string): CSSProperties {
+  const words = text.split(/[ \t\n]+/);
+  const longest = Math.max(0.01, ...words.map((word) => signWidth(word)));
+  const elsewhere = Math.max(longest, ...words.map((word) => signWidth(word) + widerBy(word)));
+  return { "--longest": longest.toFixed(3), "--longest-more": (elsewhere - longest).toFixed(3) } as CSSProperties;
+}
+
+/** Bayon's M and W are narrow. Other typefaces give them about this much more. */
+const widerBy = (word: string) => 0.15 * (word.match(/m/gi)?.length ?? 0) + 0.08 * (word.match(/w/gi)?.length ?? 0);
+
 // How tall a sign is: its capitals, what's between the lines, and a little
 // over and under them, all as shares of the letters' size. The same numbers
 // are in theme.css.

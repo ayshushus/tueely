@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { buttonClass } from "./form.js";
 import { IconArrowLeft, IconArrowRight, IconChevronRight, IconPlus, IconStar } from "./icons.js";
 import { usePageFrame, usePageTops } from "./page-frame.js";
-import { lettering, signWidth } from "./sign.js";
+import { lettering, signWidth, wholeWords } from "./sign.js";
 import { keepNames } from "./unbroken.js";
 
 export interface PageHeaderProps {
@@ -48,6 +48,7 @@ const BESIDE = 180;
  * on the page.
  */
 function PaintedTop({ title, intro, children, back, flush = false, className }: PageHeaderProps) {
+  const name = typeof title === "string" ? lettering(title) : "";
   const isShort = !intro || (typeof intro === "string" && intro.length <= BESIDE);
   const beside = isShort && Boolean(intro || children);
   const more =
@@ -64,7 +65,7 @@ function PaintedTop({ title, intro, children, back, flush = false, className }: 
           {/* Measured by its own width: see page-sign in theme.css. */}
           <div className="tone-sign pt-6 [container-type:inline-size] max-lg:site-gutter sm:pt-10 lg:pt-8">
             {back ? <BackLink {...back} className="mb-7 lg:mb-9" /> : null}
-            <h1 className="page-sign" style={{ "--sign-em": signWidth(typeof title === "string" ? lettering(title) : "").toFixed(3) } as CSSProperties}>
+            <h1 className="page-sign" style={{ "--sign-em": signWidth(name).toFixed(3), ...wholeWords(name) } as CSSProperties}>
               {typeof title === "string" ? lettering(title) : title}
             </h1>
           </div>
@@ -83,7 +84,11 @@ function PlainTop({ title, intro, children, back, quiet = false, className }: Pa
         <BackLink {...back} className="mb-6" />
       ) : null}
       <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <h1 className={quiet ? "display-lg" : "display-xl"}>{typeof title === "string" ? keepNames(title) : title}</h1>
+        <div className="[container-type:inline-size]">
+          <h1 className={quiet ? "display-lg" : "display-xl"} style={typeof title === "string" ? wholeWords(title) : undefined}>
+            {typeof title === "string" ? keepNames(title) : title}
+          </h1>
+        </div>
         {intro || children ? (
           <div className="grid max-w-xl gap-6 lg:pb-3">
             {intro ? <div className="text-pretty text-lg leading-relaxed text-muted-foreground">{typeof intro === "string" ? keepNames(intro) : intro}</div> : null}

@@ -3,7 +3,7 @@
 import { useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { listFormat, siteOrigin } from "../../../core/index.js";
 import { getPageMeta, getTueely, pageUrl } from "../../../server/index.js";
-import { BackLink, Badge, buttonClass, formatPrice, IconExternalLink, JsonLd, PAGE_TOP, Photo, Price, usePageViewer } from "../../../ui/index.js";
+import { BackLink, Badge, buttonClass, formatPrice, IconExternalLink, JsonLd, PAGE_TOP, Photo, Price, usePageViewer, wholeWords } from "../../../ui/index.js";
 import { AddToCart, CartBar } from "../../ordering/ui.js";
 import { itemLayout } from "../layout.js";
 import { orderingExtras } from "../ordering-extras.js";
@@ -88,9 +88,11 @@ export default function ItemPage() {
           <div className={place}>{photo}</div>
         ) : null}
         <div className={`flex flex-col gap-6 ${imageUrl ? "max-w-xl lg:py-4" : "max-w-3xl"}`}>
-          <div>
+          <div className="[container-type:inline-size]">
             {item.brand ? <p className="mb-2 text-muted-foreground">{item.brand}</p> : null}
-            <h1 className={imageUrl ? "display-lg" : "display-xl"}>{item.name}</h1>
+            <h1 className={imageUrl ? "display-lg" : "display-xl"} style={wholeWords(item.name)}>
+              {item.name}
+            </h1>
           </div>
           {data.showPrices ? (
             <p className="type-figures flex flex-wrap items-baseline gap-x-3">

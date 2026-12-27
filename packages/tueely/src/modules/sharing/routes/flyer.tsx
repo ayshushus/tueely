@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { siteOrigin } from "../../../core/index.js";
 import { getPageMeta, getTueely } from "../../../server/index.js";
-import { BackLink, Button, buttonClass, handOver, IconDownload, IconImage, IconPrinter, PAGE_TOP, ShareButton, ShareWays, SiteLink, useCanHandOver } from "../../../ui/index.js";
+import { BackLink, Button, buttonClass, handOver, IconDownload, IconImage, IconPrinter, PAGE_TOP, ShareButton, ShareWays, SiteLink, useCanHandOver, wholeWords } from "../../../ui/index.js";
 import { flyerView, getFlyer, isUp, type FlyerView } from "../server.js";
 import { countSent, FlyerPicture } from "../ui.js";
 
@@ -36,7 +36,11 @@ export default function FlyerPage() {
           <FlyerPicture image={flyer.image} priority className="print-alone aspect-[4/5] sm:aspect-square lg:aspect-auto lg:h-[min(46rem,calc(100dvh-9rem))]" />
         </a>
         <div className="lg:py-4">
-          <h1 className="display-lg">{flyer.title}</h1>
+          <div className="[container-type:inline-size]">
+            <h1 className="display-lg" style={wholeWords(flyer.title)}>
+              {flyer.title}
+            </h1>
+          </div>
           {flyer.until ? <p className="mt-4 text-lg font-semibold">{flyer.until}</p> : null}
           {flyer.message ? <p className="mt-4 max-w-lg whitespace-pre-line text-lg leading-relaxed text-muted-foreground">{flyer.message}</p> : null}
           {flyer.more ? (

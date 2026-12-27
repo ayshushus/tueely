@@ -43,7 +43,8 @@ export function AdminDialog({ title, onClose, children, wide = false }: AdminDia
     <dialog
       ref={dialog}
       aria-label={title}
-      onClose={onClose}
+      // React runs effects twice in development, so it's closed and opened again at once. The browser says it closed a moment later, when it's open.
+      onClose={() => (dialog.current?.open ? null : onClose())}
       onCancel={(event) => {
         // A file box inside it cancels too, when no file is chosen.
         if (event.target === dialog.current && !mayClose()) event.preventDefault();

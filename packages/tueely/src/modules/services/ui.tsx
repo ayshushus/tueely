@@ -199,7 +199,7 @@ export function ServiceCards({ services, isBrief = false }: { readonly services:
         // The rows are the whole grid's: see grid-rows-subgrid. The space between two rows of cards is under each card, the last ones too, or their parts wouldn't line up.
         <li
           key={service.id}
-          className={`group relative grid content-start grid-rows-subgrid pb-14 lg:pb-16 ${pictured ? "row-span-5" : "row-span-4"} ${cardWidth(index, services.length)} ${inLines ? `max-sm:row-span-1 max-sm:grid-rows-[auto_auto_1fr] max-sm:gap-x-5 max-sm:border-b max-sm:border-border max-sm:py-5 ${pictured ? "max-sm:grid-cols-[minmax(0,1fr)_6.5rem]" : ""}` : ""}`}
+          className={`group relative grid content-start grid-rows-subgrid pb-14 lg:pb-16 ${pictured ? "row-span-5" : "row-span-4"} ${cardWidth(index, services.length)} ${inLines ? `max-sm:row-span-1 max-sm:grid-rows-[auto_auto_1fr] max-sm:gap-x-5 max-sm:border-b max-sm:border-border max-sm:py-5 ${pictured ? "max-sm:grid-cols-[minmax(0,1fr)_clamp(5rem,26vw,6.5rem)]" : ""}` : ""}`}
         >
           {pictured ? (
             <Photo

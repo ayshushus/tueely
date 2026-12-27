@@ -2,7 +2,7 @@
 // Asking for support: an amount and where to give it, what it's for with how
 // much has come in, and the ways that aren't a payment page.
 import { useId, useState, type ReactNode } from "react";
-import { buttonClass, CopyButton, IconBank, IconBanknote, IconCreditCard, IconFileText, IconHandHeart, Markdown, Photo, SiteLink, type IconComponent } from "../../ui/index.js";
+import { buttonClass, CopyButton, EmailText, fitEmail, IconBank, IconBanknote, IconCreditCard, IconFileText, IconHandHeart, Markdown, Photo, SiteLink, type IconComponent } from "../../ui/index.js";
 import type { GivingView, GoalView, WayView } from "./server.js";
 
 const WAY_ICONS: Readonly<Record<WayView["kind"], IconComponent>> = { link: IconCreditCard, transfer: IconBank, cheque: IconFileText, cash: IconBanknote, other: IconHandHeart };
@@ -153,9 +153,11 @@ export function WayList({ ways, words: w, className }: { readonly ways: readonly
 function CopyLine({ label, value, copy, copied }: { readonly label: string; readonly value: string; readonly copy: string; readonly copied: string }) {
   return (
     <div className="relative flex items-center justify-between gap-4 border-t border-border py-3">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 [container-type:inline-size]">
         {label ? <dt className="text-sm text-muted-foreground">{label}</dt> : null}
-        <dd className="whitespace-pre-line font-semibold leading-snug [overflow-wrap:anywhere]">{value}</dd>
+        <dd className="whitespace-pre-line font-semibold leading-snug wrap-anywhere" style={fitEmail(value)}>
+          <EmailText>{value}</EmailText>
+        </dd>
       </div>
       <CopyButton text={value} label={copy} done={copied} name={`${copy}: ${label || value}`} tone="ghost" className="-mr-2" />
     </div>

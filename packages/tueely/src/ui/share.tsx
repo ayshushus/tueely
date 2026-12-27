@@ -139,7 +139,7 @@ function CopyAddress({ share, onShare }: ShareProps) {
   const box = useRef<HTMLInputElement>(null);
   return (
     <div className="relative flex items-stretch rounded-[min(var(--radius-control),0.875rem)] border border-border focus-within:border-ring">
-      <input ref={box} readOnly value={url.replace(/^https?:\/\//, "")} aria-label={w.address} onFocus={(event) => event.target.select()} className="min-w-0 flex-1 truncate bg-transparent pl-4 text-[0.9375rem] text-muted-foreground outline-none" />
+      <input ref={box} readOnly value={url.replace(/^https?:\/\//, "")} aria-label={w.address} onFocus={(event) => event.target.select()} className="w-0 min-w-0 flex-1 truncate bg-transparent pl-4 text-[0.9375rem] text-muted-foreground outline-none" />
       {/* Where it isn't allowed, the address is selected, to copy by hand. */}
       <CopyButton text={url} label={w.copy} done={w.copied} tone="ghost" size="md" onPress={onShare} onRefused={() => box.current?.select()} />
     </div>

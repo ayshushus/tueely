@@ -1,7 +1,7 @@
 // Emails, phone numbers and names in narrow places. A browser breaks an
 // address wherever the line ends, "someone@example." over "com", and a number
 // or a name at its hyphen. These keep them readable.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 
 /** An email address that goes on to the next line at its "@", if it has to. Its parent needs `wrap-anywhere`, for the ones that are too long even then. */
 export function EmailText({ children }: { readonly children: string }) {
@@ -14,6 +14,18 @@ export function EmailText({ children }: { readonly children: string }) {
       {children.slice(at)}
     </>
   );
+}
+
+/**
+ * In a narrow column even what's after the "@" can be too long for a line.
+ * Then the address gets a little smaller, and still isn't broken anywhere
+ * else. It's the style of what's around EmailText, in a container for its
+ * own width. Any other text is left at its size.
+ */
+export function fitEmail(text: string): CSSProperties | undefined {
+  const [, name = "", domain = ""] = /^(\S+)(@\S+)$/.exec(text) ?? [];
+  // A letter of Archivo sets 0.6 of its size at the most, on average.
+  return domain ? { fontSize: `clamp(0.8125rem, ${(100 / (0.6 * Math.max(name.length, domain.length))).toFixed(2)}cqi, 1em)` } : undefined;
 }
 
 /** Seven digits or more with the marks that go between them: "(555) 555-0123", "+44 20 7946 0958". */

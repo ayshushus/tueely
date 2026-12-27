@@ -1,12 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Markdown } from "./markdown.js";
-import { EmailText, keepNames, keepNumbers } from "./unbroken.js";
+import { EmailText, fitEmail, keepNames, keepNumbers } from "./unbroken.js";
 
 describe("an email address in a narrow place", () => {
   it("goes on to the next line at its @", () => {
     expect(renderToStaticMarkup(<EmailText>hello@example.com</EmailText>)).toBe("hello<wbr/>@example.com");
     expect(renderToStaticMarkup(<EmailText>not an address</EmailText>)).toBe("not an address");
+  });
+
+  it("gets smaller by the longer of its two parts, and nothing else does", () => {
+    const share = (text: string) => Number(/, ([\d.]+)cqi,/.exec(String(fitEmail(text)?.fontSize))?.[1]);
+    expect(share("info@blue-stairs-school.example")).toBeLessThan(share("info@example.com"));
+    expect(share("the-whole-front-desk@example.com")).toBe(share("info@abcdefghijk.example"));
+    expect(fitEmail("Blue Stairs School\n12 Example Street")).toBeUndefined();
+    expect(fitEmail("a note to desk@example.com")).toBeUndefined();
   });
 });
 

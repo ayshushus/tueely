@@ -82,7 +82,7 @@
   --display-leading: 1.05;
   /* Heading sizes, all at once. Narrow typefaces want more, wide ones less. */
   --display-scale: 0.7;
-  /* How wide the typeface sets next to Bayon, so the sign still fits its line: 1 is as wide. */
+  /* How wide the typeface sets next to Bayon, so the sign and long words still fit their line: 1 is as wide. */
   --display-ratio: 1.45;
 
   /* Corners */
@@ -400,6 +400,15 @@
   /* Not text-wrap, which would undo whitespace-nowrap and truncate beside it. */
   text-wrap-style: balance;
   overflow-wrap: break-word;
+  /*
+   * As big as its longest word can be on a line of its own, so that word is
+   * never broken in two. wholeWords in tueely/ui says how wide it sets, in
+   * ems of Bayon, and without that there's no limit. In any other typeface
+   * M and W take more: --longest-more is how much. It's still only a guess
+   * there, so the less it's like Bayon, the more room is left over.
+   */
+  --not-bayon: min(1, max(var(--display-ratio) - 1, 1 - var(--display-ratio)) * 99);
+  --word-room: calc((98cqi - max(0, var(--display-ratio) - 1) * 25cqi) / ((var(--longest, 0.01) + var(--longest-more, 0) * var(--not-bayon)) * var(--display-ratio)));
 }
 @utility display-xs {
   @apply type-display;
@@ -411,15 +420,15 @@
 }
 @utility display-md {
   @apply type-display;
-  font-size: calc(clamp(2.125rem, 1.75rem + 1.6vw, 3rem) * var(--display-scale));
+  font-size: min(clamp(2.125rem, 1.75rem + 1.6vw, 3rem) * var(--display-scale), var(--word-room));
 }
 @utility display-lg {
   @apply type-display;
-  font-size: calc(clamp(2.75rem, 2rem + 3.2vw, 4.75rem) * var(--display-scale));
+  font-size: min(clamp(2.75rem, 2rem + 3.2vw, 4.75rem) * var(--display-scale), var(--word-room));
 }
 @utility display-xl {
   @apply type-display;
-  font-size: calc(clamp(3.5rem, 2.25rem + 5.4vw, 7rem) * var(--display-scale));
+  font-size: min(clamp(3.25rem, 2.25rem + 5.4vw, 7rem) * var(--display-scale), var(--word-room));
 }
 
 /*
@@ -435,7 +444,7 @@
   --page-sign-least: 3rem;
   --page-sign-most: 6.5rem;
   margin-bottom: -0.17em;
-  font-size: clamp(var(--page-sign-least) * var(--display-scale), 98cqi / (max(var(--sign-em), 1) * var(--display-ratio)), var(--page-sign-most) * var(--display-scale));
+  font-size: min(clamp(var(--page-sign-least) * var(--display-scale), 98cqi / (max(var(--sign-em), 1) * var(--display-ratio)), var(--page-sign-most) * var(--display-scale)), var(--word-room));
   @supports (text-box: trim-both cap alphabetic) {
     margin-bottom: -0.01em;
     text-box: trim-both cap alphabetic;

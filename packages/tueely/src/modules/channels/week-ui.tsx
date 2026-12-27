@@ -3,7 +3,7 @@
 // of the week is a list under it.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { buttonClass, IconExternalLink, keepNames, Markdown } from "../../ui/index.js";
+import { buttonClass, IconExternalLink, keepNames, Markdown, wholeWords } from "../../ui/index.js";
 import type { LiveView } from "./views.js";
 import type { LiveWeek, NewsView, NextView, SessionView } from "./week.js";
 
@@ -17,6 +17,8 @@ const BOXED = "gap-x-[clamp(2rem,5cqw,5rem)] rounded-[min(var(--radius-card),1.5
 
 export interface PaintedProps {
   readonly sign: ReactNode;
+  /** What the sign says, when it isn't only text: a long word in it makes it smaller. */
+  readonly says?: string;
   /** Under the sign. */
   readonly small?: ReactNode;
   /** On something that's painted already, which brings a heading of its own for the sign. */
@@ -26,12 +28,12 @@ export interface PaintedProps {
 }
 
 /** What it's about on the left, as big as a sign, and what there is to say about it beside that. */
-export function Painted({ sign, small, isBare = false, tone = "tone-brand", children }: PaintedProps) {
+export function Painted({ sign, says = typeof sign === "string" ? sign : "", small, isBare = false, tone = "tone-brand", children }: PaintedProps) {
   return (
     <div className="[container-type:inline-size]">
       <div className={`grid gap-y-6 ${isBare ? ROW : `${tone} ${BOXED}`}`}>
-        <div>
-          {isBare ? sign : <p className="display-lg text-balance">{sign}</p>}
+        <div className="[container-type:inline-size]">
+          {isBare ? sign : <p className="display-lg text-balance" style={wholeWords(says)}>{sign}</p>}
           {small ? <p className="mt-2 text-lg font-medium">{small}</p> : null}
         </div>
         <div className="min-w-0 lg:pt-1.5">{children}</div>
@@ -215,6 +217,7 @@ export function WholeWeek({ week, words: w, most }: WholeWeekProps) {
               <time dateTime={next.at}>{next.time}</time>
             </>
           }
+          says={`${next.isFar ? next.date : next.day} ${next.time}`}
           small={next.isFar ? next.day : next.date}
         >
           <What session={next} words={w} isBig />

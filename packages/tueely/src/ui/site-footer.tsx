@@ -7,7 +7,7 @@ import { IconArrowUpRight } from "./icons.js";
 import { HoursLines } from "./hours-table.js";
 import { OpenStatus } from "./open-status.js";
 import { Sign } from "./sign.js";
-import { EmailText } from "./unbroken.js";
+import { EmailText, fitEmail } from "./unbroken.js";
 
 export interface SiteFooterProps {
   readonly site: Pick<ResolvedSiteInfo, "name" | "tagline" | "description"> & Partial<Pick<ResolvedSiteInfo, "timezone">>;
@@ -67,7 +67,7 @@ function FullFooter({ site, children, nav = [], contact, hours, links = [], smal
           {children}
           {columns ? (
             <div
-              className={`grid grid-cols-2 gap-x-6 gap-y-12 sm:gap-x-10 ${short ? "lg:grid-cols-[1.2fr_2fr]" : many ? "lg:grid-cols-[1.3fr_1fr_1.1fr_1.5fr]" : "lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]"} ${children ? "mt-14 border-t border-ink-foreground/15 pt-14" : ""}`}
+              className={`grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-10 ${short ? "lg:grid-cols-[1.2fr_2fr]" : many ? "lg:grid-cols-[1.3fr_1fr_1.1fr_1.5fr]" : "lg:grid-cols-[1.4fr_1fr_1.2fr_1fr]"} ${children ? "mt-14 border-t border-ink-foreground/15 pt-14" : ""}`}
             >
               <div className="col-span-2 max-w-sm sm:col-span-1">
                 <p className="display-md">{site.name}</p>
@@ -86,7 +86,7 @@ function FullFooter({ site, children, nav = [], contact, hours, links = [], smal
                 ) : null}
               </div>
               {contact ? (
-                <address className="grid content-start gap-3 text-[0.9375rem] not-italic leading-relaxed">
+                <address className="grid content-start gap-3 text-[0.9375rem] not-italic leading-relaxed [container-type:inline-size]">
                   <p className={`${HEADING} mb-1!`}>{contact.title}</p>
                   {contact.address ? (
                     <p>
@@ -102,7 +102,7 @@ function FullFooter({ site, children, nav = [], contact, hours, links = [], smal
                     </a>
                   ) : null}
                   {contact.email ? (
-                    <a href={contact.email.href} className={`w-fit wrap-anywhere ${LINK}`}>
+                    <a href={contact.email.href} className={`w-fit wrap-anywhere ${LINK}`} style={fitEmail(contact.email.text)}>
                       <EmailText>{contact.email.text}</EmailText>
                     </a>
                   ) : null}

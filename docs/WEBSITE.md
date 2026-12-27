@@ -106,7 +106,7 @@ For another pair, install the fonts and name them. Typefaces differ in height an
   --display-case: none; /* it has small letters, so use them */
   --display-weight: 700;
   --display-scale: 0.72; /* headings, all at once */
-  --display-ratio: 1.35; /* about how wide it sets next to Bayon, for the sign */
+  --display-ratio: 1.35; /* about how wide it sets next to Bayon, for the sign and long words */
 }
 ```
 

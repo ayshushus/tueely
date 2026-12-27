@@ -35,6 +35,14 @@ describe("PageHeader", () => {
     expect(em("Private dining")).toBeGreaterThan(em("Menu") * 2.5);
   });
 
+  it("gets smaller for a long word, on a board and without one", () => {
+    const longest = (title: string, tops: "painted" | "plain") => Number(/--longest:([\d.]+)/.exec(draw({ title }, tops))![1]);
+    for (const tops of ["painted", "plain"] as const) {
+      expect(longest("Private dining", tops)).toBe(longest("Private", tops));
+      expect(longest("Testimonials", tops)).toBeGreaterThan(longest("Private dining", tops));
+    }
+  });
+
   it("has a line or two beside the name, and puts more than that under the board", () => {
     /** Whether the words are inside the board on a wide screen. */
     const isBeside = (intro: PageHeaderProps["intro"]) => draw({ title: "Join us", intro }, "painted").includes("lg:grid-cols-");

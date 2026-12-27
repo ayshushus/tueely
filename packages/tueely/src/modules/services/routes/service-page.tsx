@@ -3,7 +3,7 @@
 import { Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { shareView, siteOrigin, withoutLinks } from "../../../core/index.js";
 import { getPageMeta, getTueely, visitorPicture } from "../../../server/index.js";
-import { BackLink, buttonClass, JsonLd, Markdown, PAGE_TOP, Photo, PictureButton, ShareButton, SiteLink } from "../../../ui/index.js";
+import { BackLink, buttonClass, JsonLd, Markdown, PAGE_TOP, Photo, PictureButton, ShareButton, SiteLink, wholeWords } from "../../../ui/index.js";
 import { amountText, getServicePage, listServices, servicePicture, serviceStructuredData, serviceView } from "../server.js";
 import { RoomLeft, type TimeView } from "../ui.js";
 
@@ -54,7 +54,11 @@ export default function ServicePage() {
       <article className={`mt-6 grid gap-x-16 gap-y-8 ${photo ? "lg:grid-cols-[1.1fr_1fr]" : "max-w-3xl"}`}>
         {photo ? <Photo priority src={photo.src} alt={photo.alt} className="aspect-[4/5] rounded-photo max-lg:aspect-[4/3] lg:sticky lg:top-clear lg:self-start" /> : null}
         <div className="flex max-w-xl flex-col gap-7 lg:py-4">
-          <h1 className="display-lg">{service.name}</h1>
+          <div className="[container-type:inline-size]">
+            <h1 className="display-lg" style={wholeWords(service.name)}>
+              {service.name}
+            </h1>
+          </div>
           {service.summary ? <p className="text-xl leading-relaxed text-muted-foreground">{service.summary}</p> : null}
           <div className="border-y-2 border-foreground">
             <dl className="flex flex-wrap gap-x-12 gap-y-4 py-5">

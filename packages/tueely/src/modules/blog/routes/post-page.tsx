@@ -2,7 +2,7 @@
 import { data, Link, useLoaderData, type HeadersFunction, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { photoSize, shareView, siteOrigin, withoutLinks } from "../../../core/index.js";
 import { getPageMeta, getStaff, getTueely, visitorPicture } from "../../../server/index.js";
-import { BackLink, IconWrite, JsonLd, Markdown, PAGE_TOP, Photo, PictureButton, ShareButton } from "../../../ui/index.js";
+import { BackLink, IconWrite, JsonLd, Markdown, PAGE_TOP, Photo, PictureButton, ShareButton, wholeWords } from "../../../ui/index.js";
 import { canRead, getPostAt, nextToRead, postExcerpt, postPicture, postState, postStructuredData, postView } from "../server.js";
 import { PostRows } from "../ui.js";
 
@@ -69,7 +69,11 @@ export default function PostPage() {
       <article className="mt-6">
         <div className={isTall ? "grid items-end gap-x-16 gap-y-9 lg:grid-cols-[minmax(0,1fr)_auto]" : ""}>
           <header className={isTall ? "" : "max-w-5xl"}>
-            <h1 className="display-xl">{post.title}</h1>
+            <div className="[container-type:inline-size]">
+              <h1 className="display-xl" style={wholeWords(post.title)}>
+                {post.title}
+              </h1>
+            </div>
             {excerpt ? <p className="mt-6 max-w-2xl text-xl leading-relaxed text-muted-foreground">{excerpt}</p> : null}
           </header>
           {post.cover && isTall ? (

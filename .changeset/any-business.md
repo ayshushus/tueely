@@ -7,6 +7,7 @@ For any business, not only a restaurant. A school, a charity, a studio or a shop
 **The new features stay off until a site asks for them.** Four are modules, so they come with the sites that list them. Most of the rest is a setting, an option or a button in the admin. What changes by itself is how the site's own pages look:
 
 - **Every page has its own sign.** The menu, the events, the contact page and the others start with their name on a board in the brand colour, as big as there's room for, its letters standing on the board's lower edge. On a phone it goes from side to side. `pageTops: "plain"` in the config, or a choice on the Look page, puts them on white as before.
+- **A long word in a heading** makes the heading a little smaller. It used to break in two on a phone: "reservation" with an "s" under it. An email address goes on to the next line at its @, and nowhere else.
 - **The button on the brand colour** has its two colours the other way round: white with burgundy letters on burgundy, dark with yellow letters on yellow. It was always dark, and a dark brand colour swallowed it.
 - **The menu as a list** has bigger photos, and a section with an odd number of dishes starts with a large one instead of ending in a hole.
 - **The visit page** starts with the address as big as a street sign, and a button each for directions, the phone and email.

@@ -2,7 +2,7 @@
 // is, and the button that plays it.
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { BackLink, keepNames } from "../../ui/index.js";
+import { BackLink, keepNames, wholeWords } from "../../ui/index.js";
 import { coverTone } from "./tones.js";
 import { Cover, type CoverView } from "./ui.js";
 
@@ -25,9 +25,11 @@ export function Sleeve({ cover, back, title, about, list, text, size, children }
   const words = (
     <div className="min-w-0">
       {back ? <BackLink {...back} className="mb-5" /> : null}
-      <h1 className={title.length > 90 ? "display-md" : title.length > 40 ? "display-lg" : "display-xl"} dir="auto">
-        {keepNames(title)}
-      </h1>
+      <div className="[container-type:inline-size]">
+        <h1 className={title.length > 90 ? "display-md" : title.length > 40 ? "display-lg" : "display-xl"} style={wholeWords(title)} dir="auto">
+          {keepNames(title)}
+        </h1>
+      </div>
       {about ? <p className="mt-4 text-lg font-semibold">{about}</p> : null}
       {list ? (
         <p className="mt-2 text-lg">

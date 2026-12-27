@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Sign, signLines, signWidth } from "./sign.js";
+import { Sign, signLines, signWidth, wholeWords } from "./sign.js";
 
 describe("signWidth", () => {
   it("adds up the letters, whatever their case or accents", () => {
@@ -11,6 +11,28 @@ describe("signWidth", () => {
     expect(signWidth("Bœuf")).toBeCloseTo(0.464 + 0.684 + 0.46 + 0.421);
     // An accented letter comes from another file, which a browser doesn't kern with.
     expect(signWidth("Vô")).toBeCloseTo(signWidth("Vo") + 0.02);
+  });
+});
+
+describe("wholeWords", () => {
+  const value = (text: string, name: "--longest" | "--longest-more") => Number((wholeWords(text) as Record<string, string>)[name]);
+  const longest = (text: string) => value(text, "--longest");
+
+  it("sizes a heading by its longest word", () => {
+    expect(longest("Talks and commentaries")).toBeCloseTo(signWidth("commentaries"), 2);
+    // A name with a hyphen stays on one line: see keepNames.
+    expect(longest("Sunday at Blue-Stairs")).toBeCloseTo(signWidth("Blue-Stairs"), 2);
+  });
+
+  it("leaves more room for an M or a W, which most typefaces draw wider than Bayon", () => {
+    expect(value("Sunday lunch", "--longest-more")).toBe(0);
+    expect(value("Summer", "--longest-more")).toBeCloseTo(0.3, 2);
+    // Only by what the longest word there needs more than the longest one here.
+    expect(value("Summertime reservations", "--longest-more")).toBeLessThan(0.45);
+  });
+
+  it("is never nothing, which theme.css would divide by", () => {
+    expect(longest("")).toBeGreaterThan(0);
   });
 });
 
