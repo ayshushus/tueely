@@ -317,7 +317,7 @@ export interface PostPowers {
  * would go straight to the site, so it's an editor's to make.
  */
 export function postPowers(staff: Pick<StaffMember, "id" | "permissions">, post: Pick<Post, "staffId" | "status"> | null): PostPowers {
-  const own = post === null || (staff.id !== null && post.staffId === staff.id);
+  const own = post === null || post.staffId === staff.id;
   const unpublished = post === null || post.status === "draft" || post.status === "review";
   return {
     edit: staff.permissions.has("blog.edit") || (own && unpublished && staff.permissions.has("blog.write")),
@@ -330,7 +330,7 @@ export function postPowers(staff: Pick<StaffMember, "id" | "permissions">, post:
 export function canRead(staff: Pick<StaffMember, "id" | "permissions">, post: Pick<Post, "staffId" | "status" | "publishedAt">, now = Date.now()): boolean {
   if (postState(post, now) === "published") return true;
   if (staff.permissions.has("blog.edit") || staff.permissions.has("blog.publish")) return true;
-  return staff.id !== null && post.staffId === staff.id && staff.permissions.has("blog.write");
+  return post.staffId === staff.id && staff.permissions.has("blog.write");
 }
 
 export interface AdminPostFilter {

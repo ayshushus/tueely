@@ -59,7 +59,13 @@ export function ordering(options: OrderingOptions = {}) {
           { id: "ordering.slip", path: "admin/orders/:id/slip", file: page("admin-slip"), area: "staff" },
         ] as const)
       : []),
-    ...(options.till ? ([{ id: "ordering.till", path: "till", file: page("till"), area: "staff" }] as const) : []),
+    ...(options.till
+      ? ([
+          { id: "ordering.till", path: "till", file: page("till"), area: "staff" },
+          { id: "ordering.ask", path: "till/ask", file: page("api-ask"), area: "api" },
+          { id: "ordering.approvals", path: "admin/approvals", file: page("admin-approvals"), area: "admin" },
+        ] as const)
+      : []),
   ];
 
   const permissions: Record<string, PermissionDefinition> = {
@@ -79,6 +85,7 @@ export function ordering(options: OrderingOptions = {}) {
       ? {
           "ordering.till": { label: "ordering.permission.till", roles: ["manager", "staff"] },
           "ordering.discounts": { label: "ordering.permission.discounts", roles: ["manager"] },
+          "ordering.approvals": { label: "ordering.permission.approvals", roles: ["manager"] },
         }
       : {}),
   };
@@ -114,7 +121,21 @@ export function ordering(options: OrderingOptions = {}) {
     ...(options.shipping
       ? [{ route: "ordering.shipping", label: "ordering.admin.shipping", description: "ordering.admin.shippingAbout", permission: "ordering.shipping", group: "manage" as const, icon: "parcel" as const }]
       : []),
-    ...(options.till ? [{ route: "ordering.till", label: "ordering.till.title", description: "ordering.till.about", permission: "ordering.till", group: "day" as const, icon: "till" as const }] : []),
+    ...(options.till
+      ? [
+          { route: "ordering.till", label: "ordering.till.title", description: "ordering.till.about", permission: "ordering.till", group: "day" as const, icon: "till" as const },
+          {
+            route: "ordering.approvals",
+            label: "ordering.approvals.title",
+            description: "ordering.approvals.about",
+            permission: "ordering.approvals",
+            group: "day" as const,
+            icon: "question" as const,
+            countLabel: "ordering.approvals.waiting",
+            count: countOf("SELECT COUNT(*) AS count FROM ordering_approvals WHERE status = 'waiting' AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 minutes')"),
+          },
+        ]
+      : []),
   ];
 
   const orders = "ordering.section.orders";
@@ -727,6 +748,16 @@ export const ORDERING_VOCABULARY = {
   "ordering.driver.done": "Delivered in the last 12 hours",
   "ordering.driver.notReady": "Being made",
 
+  "ordering.approvals.title": "Approvals",
+  "ordering.approvals.about": "Discounts and refunds someone at the till would like to give. They wait for your answer.",
+  "ordering.approvals.waiting": "Asked for at the till",
+  "ordering.approvals.none": "Nobody is waiting for you right now. When somebody at the till asks, it's here within a few seconds.",
+  "ordering.approvals.discount": "{name} would like to give {amount} off",
+  "ordering.approvals.refund": "{name} would like to give {amount} back",
+  "ordering.approvals.allow": "Allow it",
+  "ordering.approvals.refuse": "No",
+  "ordering.approvals.gone": "That was answered already, or waited too long.",
+
   "ordering.till.title": "Till",
   "ordering.till.about": "Sell over the counter, take payment for orders, and refunds.",
   "ordering.till.search": "Search or scan a barcode",
@@ -768,7 +799,10 @@ export const ORDERING_VOCABULARY = {
   "ordering.till.receipts": "Recent sales",
   "ordering.till.receiptsNone": "No sales yesterday or today.",
   "ordering.till.refund": "Refund",
-  "ordering.till.approvalPin": "Manager's PIN",
+  "ordering.till.ask": "Ask a manager",
+  "ordering.till.waiting": "Waiting for a manager. They can allow it on their own phone: in the admin, under {page}.",
+  "ordering.till.allowed": "{name} allowed it.",
+  "ordering.till.refused": "{name} said no.",
   "ordering.till.cancel": "Back",
   "ordering.till.clear": "Clear the sale",
   "ordering.till.saving": "Saving…",
@@ -786,12 +820,8 @@ export const ORDERING_VOCABULARY = {
   "ordering.till.problem.quantity": "Check the quantities: whole numbers from 1.",
   "ordering.till.problem.gone": "Something in this sale is no longer in the catalog. Reload the till and add it again.",
   "ordering.till.problem.custom": "Give the extra item a name and a price.",
-  "ordering.till.problem.discountNeedsPin": "A manager's PIN is needed to give a discount.",
-  "ordering.till.problem.refundNeedsPin": "A manager's PIN is needed to give a refund.",
-  "ordering.till.problem.approval.wrongPin": "That PIN isn't right.",
-  "ordering.till.problem.approval.tooMany": "Too many wrong PINs. Wait a few minutes.",
-  "ordering.till.problem.approval.notAllowed": "That person can't approve this.",
-  "ordering.till.problem.approval.notSetUp": "PINs aren't set up on this site.",
+  "ordering.till.problem.discountNeedsApproval": "A manager has to allow this discount.",
+  "ordering.till.problem.refundNeedsApproval": "A manager has to allow this refund.",
   "ordering.till.problem.phone": "Check the customer's phone number, or leave it empty.",
   "ordering.till.problem.notSaved": "The sale couldn't be saved. Check the connection and try again.",
   "ordering.till.problem.cancelled": "Order {code} was cancelled. Ring the items up as a new sale instead.",
@@ -823,7 +853,8 @@ export const ORDERING_VOCABULARY = {
   "ordering.permission.deliver": "See deliveries and mark them delivered",
   "ordering.permission.shipping": "Set where orders can be sent, and what that costs",
   "ordering.permission.till": "Use the till",
-  "ordering.permission.discounts": "Give discounts at the till without a manager's PIN",
+  "ordering.permission.discounts": "Give discounts at the till without asking",
+  "ordering.permission.approvals": "Allow discounts and refunds that someone at the till asks for",
 
   "ordering.section.orders": "Online orders",
   "ordering.section.timing": "Order times",

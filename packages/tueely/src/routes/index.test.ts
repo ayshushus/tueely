@@ -46,6 +46,7 @@ describe("tueelyRoutes", () => {
     expect(frame?.children?.map((route) => [route.id, route.index ? "(index)" : route.path])).toEqual([
       ["core.admin", "(index)"],
       ["core.team", "team"],
+      ["core.you", "you"],
       ["core.hours", "hours"],
       ["core.settings", "settings"],
       ["core.activity", "activity"],

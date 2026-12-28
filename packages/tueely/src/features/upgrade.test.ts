@@ -72,7 +72,15 @@ const NEW_PAGES = [
 const NEW_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
   // Posters and short addresses: neither is there until someone makes one.
   "core.pictures": ["manager"],
+  // Allowing what someone at the till asks for: their PIN did that before.
+  "ordering.approvals": ["manager"],
 };
+
+/**
+ * What isn't there to import any more: everybody signs in with Google, so
+ * the codes and PINs are gone, with what a sign-in page of one's own needed.
+ */
+const GONE_NAMES: readonly string[] = ["SIGN_IN_METHODS", "approveWithPin", "isWeakPin", "signInForDevelopment", "signInOptions", "signInWithCode", "signInWithEmail", "signInWithPin", "setTeamPin", "verifiedEmail"];
 
 /** Customers' words that are gone, and nothing says them any more. */
 const GONE_WORDS: readonly string[] = [];
@@ -88,8 +96,9 @@ const { CORE_VOCABULARY: releasedCoreWords } = (await import(pathToFileURL(join(
 const details = {
   site: { name: "Example Café", contact: { phone: "+1 416 555 0100", email: "hello@example.com" } },
   hours: { mon: "09:00-17:00" },
-  admin: { signIn: ["code", "pin"] },
 } as const;
+/** The one line to change: a config that still says how people sign in is told what to do. */
+const signIn = { before: { admin: { signIn: ["code", "pin"] } }, now: { admin: true } } as const;
 
 /** The same site with everything the last release had, before and after upgrading. */
 function upgrade(preset: keyof typeof releasedPresets | undefined, on: boolean) {
@@ -99,8 +108,8 @@ function upgrade(preset: keyof typeof releasedPresets | undefined, on: boolean) 
   const words = new Set([...Object.keys(releasedCoreWords), ...modules.flatMap((mod) => Object.keys(mod.vocabulary ?? {}))]);
   return {
     words: [...words],
-    before: released.resolveSite(released.defineConfig({ ...details, ...(preset ? { preset: releasedPresets[preset]() } : {}), modules })),
-    now: resolveSite(defineConfig({ ...details, ...(preset ? { preset: presets[preset]() } : {}), modules: createModules(features, options) })),
+    before: released.resolveSite(released.defineConfig({ ...details, ...signIn.before, ...(preset ? { preset: releasedPresets[preset]() } : {}), modules })),
+    now: resolveSite(defineConfig({ ...details, ...signIn.now, ...(preset ? { preset: presets[preset]() } : {}), modules: createModules(features, options) })),
   };
 }
 
@@ -177,7 +186,7 @@ describe("a site's own code", () => {
     const source = new URL(`../${file.default.replace("./dist/", "").replace(/\.js$/, "")}`, import.meta.url).pathname;
     const names = (all: object) => Object.keys(all);
     const has = names((await import(source)) as object);
-    expect(names((await import(`tueely-released${entry.slice(1)}`)) as object).filter((name) => !has.includes(name))).toEqual([]);
+    expect(names((await import(`tueely-released${entry.slice(1)}`)) as object).filter((name) => !has.includes(name) && !GONE_NAMES.includes(name))).toEqual([]);
   });
 
   // Held by pnpm typecheck.

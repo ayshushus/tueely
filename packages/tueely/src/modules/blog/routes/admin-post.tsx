@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation, useSearchParams, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { ActionButton, ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EditingLock, fillWords, MarkdownEditor, PhotoField, SaveBar, UnsavedGuard, useAdminWords, wordsUnder } from "../../../admin/index.js";
 import { dateFormat, markdownText } from "../../../core/index.js";
-import { editing, editingProblem, formChecked, formText, getTueely, logActivity, photoProblem, readImageField, requireStaff, staffPicture } from "../../../server/index.js";
+import { editing, editingProblem, formChecked, formText, getTueely, logActivity, photoProblem, publicName, readImageField, requireStaff, staffPicture } from "../../../server/index.js";
 import { Badge, Button, buttonClass, Checkbox, Disclosure, Field, IconExternalLink, IconEye, IconHistory, Input, Markdown, Notice, PictureButton, Select, Switch, TextArea } from "../../../ui/index.js";
 import { BLOG_VOCABULARY } from "../index.js";
 import { canRead, deletePost, getPost, listTopics, movePost, POST_MOVES, postPicture, postPowers, postState, readLocalTime, savePost, writeLocalTime, type Post, type PostMove } from "../server.js";
@@ -39,7 +39,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   const staff = await requireStaff(context, request, "blog.write");
   const { db, site } = getTueely(context);
   const isNew = params.id === "new";
-  const [post, topics] = await Promise.all([isNew ? { ...EMPTY, author: staff.id ? staff.name : "" } : getPost(db, params.id ?? ""), listTopics(db)]);
+  const [post, topics] = await Promise.all([isNew ? { ...EMPTY, author: publicName(staff.name) } : getPost(db, params.id ?? ""), listTopics(db)]);
   if (!post) throw new Response(site.t("blog.problem.notFound"), { status: 404 });
   const powers = postPowers(staff, isNew ? null : post);
   if (!isNew && !canRead(staff, post)) throw new Response(site.t("blog.problem.notAllowed"), { status: 403 });

@@ -14,7 +14,7 @@ import {
   type DashboardList,
   type IconName,
 } from "../core/index.js";
-import { getTueely, listTeam, requireStaff, type StaffMember } from "../server/index.js";
+import { getTueely, listTeam, publicName, requireStaff, type StaffMember } from "../server/index.js";
 import { wordsFor, wordsUnder } from "./parts.js";
 
 export interface AdminLink {
@@ -70,7 +70,8 @@ export async function adminFrame(context: Readonly<RouterContextProvider>, reque
   return {
     siteName: site.site.name,
     logo: siteLogo(site.site, readLook(look)),
-    staff: { name: staff.name, role: site.t(`core.role.${staff.role}`) },
+    // One's own address is always whole, also on a test site where others' are shortened.
+    staff: { name: staff.name.includes("@") ? staff.email : staff.name, role: site.t(`core.role.${staff.role}`), href: site.href("core.you") },
     links,
     /** The same links, under headings, in the order the day goes. */
     groups: ADMIN_GROUPS.map((group) => ({ group, label: site.t(`core.group.${group}`), links: links.filter((link) => link.group === group) })).filter((group) => group.links.length > 0),
@@ -142,7 +143,7 @@ async function setupSteps(context: Readonly<RouterContextProvider>, staff: Staff
     { label: "core.setup.business", route: "core.business", permission: "core.business", done: async () => Boolean(site.site.contact?.phone || site.site.contact?.address || site.site.contact?.email) },
     { label: "core.setup.hours", route: "core.hours", permission: "core.hours", done: async () => site.openingHours !== null || Boolean(await settings.get("core.hours")) },
     { label: "core.setup.look", route: "core.look", permission: "core.look", done: async () => Boolean(site.site.logo) || Object.keys(readLook(await settings.get("core.look"))).length > 0 },
-    { label: "core.setup.team", route: "core.team", permission: "core.team", done: async () => (await listTeam(tueely)).length > 0 },
+    { label: "core.setup.team", route: "core.team", permission: "core.team", done: async () => (await listTeam(tueely)).length > 1 },
   ];
   // The last thing before a site is there for everyone, on one that began out of sight. It's gone once it's done.
   const isHidden = (await settings.get("core.showInSearch")) === false;
@@ -166,8 +167,8 @@ export function adminGreeting(context: Readonly<RouterContextProvider>, staff: S
   const now = new Date();
   const hour = Math.floor(localMinutes(now, site.site.timezone) / 60);
   const greeting = site.t(hour < 5 || hour >= 17 ? "core.dashboard.evening" : hour < 12 ? "core.dashboard.morning" : "core.dashboard.afternoon");
-  // Only someone on the team has a name. The access code is anyone's, and an email isn't a name.
-  const name = staff.id && !staff.name.includes("@") ? staff.name.split(" ")[0] : null;
+  // An address isn't a name.
+  const name = publicName(staff.name).split(" ")[0];
   return { title: name ? site.t("core.dashboard.greeting", { greeting, name }) : greeting, date: formatDate(localDate(now, site.site.timezone), site.site.locale) };
 }
 

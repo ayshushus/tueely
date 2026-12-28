@@ -13,7 +13,7 @@ export type { Editing, Holder } from "./editing.js";
 export { attachmentLimit, attachmentWords, csvFile, deleteFile, deleteFiles, fileAddress, fileType, finishUpload, keepFile, MAX_ATTACHMENT, putPart, readFileField, readRange, saveAttachment, saveFile, serveFile, serveStaffFile, startUpload, stopUpload, takesBigFiles } from "./files.js";
 export type { FileKind, FileProblem, StoredFile } from "./files.js";
 export { formChecked, formInteger, formMoney, formOptional, formText, isBot } from "./forms.js";
-export { finishGoogleSignIn, startGoogleSignIn, verifiedEmail } from "./google.js";
+export { finishGoogleSignIn, googleAccount, startGoogleSignIn } from "./google.js";
 export type { GoogleResult } from "./google.js";
 export { createTueelyHandler, privatePaths } from "./handler.js";
 export type { TueelyHandlerOptions, TueelyWorker, WorkerContext } from "./handler.js";
@@ -33,23 +33,10 @@ export type { RateLimit } from "./rate-limit.js";
 export { freeSlug, moveRow, placeRow, sqlContains } from "./rows.js";
 export { createSettings } from "./settings.js";
 export type { Settings } from "./settings.js";
-export {
-  approveWithPin,
-  getStaff,
-  isSameOrigin,
-  isWeakPin,
-  readCookie,
-  requireStaff,
-  safeNext,
-  signInForDevelopment,
-  signInOptions,
-  signInWithCode,
-  signInWithEmail,
-  signInWithPin,
-  signOut,
-  staffSecrets,
-} from "./staff.js";
+export { siteEnv } from "./stage.js";
+export type { SiteEnv } from "./stage.js";
+export { getStaff, isOpenSite, isSameOrigin, publicName, readCookie, requireStaff, safeNext, shortAddress, signInOnOwnComputer, signInWay, signInWithGoogleAccount, signOut, staffSecrets } from "./staff.js";
 export { editorOf, editors } from "./editors.js";
-export type { ApprovalResult, SessionMethod, SignInProblem, SignInResult, StaffMember, StaffSecrets } from "./staff.js";
-export { addTeamMember, listTeam, removeTeamMember, saveRolePermissions, setTeamActive, setTeamPin, updateTeamMember } from "./team.js";
-export type { NewTeamMember, TeamMember, TeamProblem, TeamResult } from "./team.js";
+export type { GoogleAccount, SignInProblem, SignInResult, StaffMember, StaffSecrets } from "./staff.js";
+export { addTeamMember, letIn, listAccessRequests, listTeam, removeTeamMember, saveRolePermissions, setOwnName, setTeamActive, setTeamRole, shownTo, turnAway, updateTeamMember } from "./team.js";
+export type { AccessRequest, NewTeamMember, TeamMember, TeamProblem, TeamResult } from "./team.js";

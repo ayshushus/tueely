@@ -2,7 +2,7 @@
 export { curlyApostrophes } from "./apostrophes.js";
 export { readBusiness, withBusiness } from "./business.js";
 export type { BusinessDetails, SocialLink } from "./business.js";
-export { defineConfig, resolveSite, SIGN_IN_METHODS } from "./config.js";
+export { defineConfig, resolveSite } from "./config.js";
 export type {
   AdminConfig,
   NavLink,
@@ -13,7 +13,6 @@ export type {
   ResolvedSetting,
   ResolvedSite,
   ResolvedSiteInfo,
-  SignInMethod,
   SiteConfig,
   SiteInfo,
 } from "./config.js";

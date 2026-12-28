@@ -128,14 +128,14 @@ describe("the admin's frame", () => {
     const html = await open({ look: "" });
     expect(html).toMatch(/Good (morning|afternoon|evening), Ada/);
     for (const path of ["/admin/look", "/admin/features", "/admin/team", "/admin/settings"]) expect(html).toContain(`href="${path}"`);
-    expect(html).toContain("1 of 4 done");
+    expect(html).toContain("0 of 4 done");
   });
 
   it("leaves out the Look page on a site with a layout of its own, which wouldn't show the look", async () => {
     const html = await open({ announcement: "" });
     expect(html).not.toContain('href="/admin/look"');
     expect(html).toContain('href="/admin/features"');
-    expect(html).toContain("1 of 3 done");
+    expect(html).toContain("0 of 3 done");
   });
 
   it("keeps on its list that search engines don't show the site yet, and says nothing of it on one they do", async () => {
@@ -143,7 +143,7 @@ describe("the admin's frame", () => {
     expect(await open({ look: "" })).not.toContain(step);
     const html = await open({ look: "" }, { settings: { "core.showInSearch": false } });
     expect(html).toContain(step);
-    expect(html).toContain("1 of 5 done");
+    expect(html).toContain("0 of 5 done");
   });
 });
 

@@ -51,7 +51,7 @@ async function answer(run: () => unknown): Promise<string | number> {
 describe("someone who isn't signed in", () => {
   it.each(staffRoutes.map((route) => [route.id, route] as const))("gets nothing from %s", async (_, route) => {
     const { loader, action } = await load(route);
-    const { context } = testContext(config, { db, env: { SESSION_SECRET: "only-for-tests-0123456789-abcdefghij" } });
+    const { context } = testContext(config, { db });
     expect(loader ?? action).toBeDefined();
     if (loader) expect(await answer(() => loader(argsFor(route, context)))).toBe("/admin/sign-in");
     const form = { method: "POST", body: new URLSearchParams({ intent: "delete", id: "x" }) };

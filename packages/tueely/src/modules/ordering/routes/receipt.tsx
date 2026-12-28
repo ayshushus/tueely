@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { dateFormat, formatAddress, formatPhone, localeRegion } from "../../../core/index.js";
-import { getPageMeta, getTueely } from "../../../server/index.js";
+import { getPageMeta, getTueely, publicName } from "../../../server/index.js";
 import { buttonClass, formatPrice, IconPrinter, STAFF_PAGE } from "../../../ui/index.js";
 import { getOrderByToken, listPayments, orderingConfig, receiptLabel } from "../server.js";
 
@@ -37,7 +37,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     footer: config.receiptFooter || site.t("ordering.receipt.thanks"),
     number: order.receiptNo !== null ? site.t("ordering.receipt.number", { number: receiptLabel(order.receiptNo) }) : site.t("ordering.receipt.order", { code: order.code }),
     when: when.format(new Date(order.paidAt ?? order.createdAt)),
-    servedBy: order.channel === "counter" && order.staffLabel ? site.t("ordering.receipt.servedBy", { name: order.staffLabel }) : null,
+    servedBy: order.channel === "counter" && publicName(order.staffLabel) ? site.t("ordering.receipt.servedBy", { name: publicName(order.staffLabel) }) : null,
     customer: order.customerName || null,
     lines: order.lines.map((line) => ({
       id: line.id,

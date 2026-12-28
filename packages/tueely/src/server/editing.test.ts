@@ -4,7 +4,7 @@ import { editing, editingProblem, holdEditing, letGoEditing } from "./editing.js
 
 const NOW = Date.parse("2027-01-08T15:00:00Z");
 const page = editing("website.page", "p1", "2027-01-01T00:00:00.000Z");
-const person = (id: string | null, name: string, email: string | null = null) => ({ id, name, email });
+const person = (id: string, name: string) => ({ id, name });
 const sam = { what: page.what, tab: "tab-sam", staff: person("s1", "Sam Lee") };
 const alex = { what: page.what, tab: "tab-alex", staff: person("s2", "Alex Kim") };
 const form = (fields: Record<string, string>) => {
@@ -54,9 +54,6 @@ describe("one person at a time", () => {
     await holdEditing(db, sam, { now: NOW });
     expect(await holdEditing(db, { ...sam, tab: "tab-2" }, { now: NOW })).toMatchObject({ name: "Sam Lee", isYou: true });
     expect(await holdEditing(db, { ...alex, staff: person("s3", "Sam Lee") }, { now: NOW })).toMatchObject({ name: "Sam Lee", isYou: false });
-    // An owner from the secrets has no row on the team page.
-    await holdEditing(db, { ...sam, staff: person(null, "sam@example.com", "sam@example.com") }, { now: NOW });
-    expect(await holdEditing(db, { ...alex, staff: person(null, "sam@example.com", "sam@example.com") }, { now: NOW })).toMatchObject({ isYou: true });
     expect(await holdEditing(db, sam, { now: NOW })).toBeNull();
   });
 

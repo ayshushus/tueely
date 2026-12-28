@@ -4,6 +4,7 @@
  * Written like a module so the site resolves it the same way, but it's not
  * one: core always runs, and nobody lists it.
  */
+import type { Database } from "./database.js";
 import type { AdminNavLink, ModuleRoute, SettingDefinition } from "./module.js";
 import type { PermissionDefinition } from "./permissions.js";
 import type { Vocabulary } from "./vocabulary.js";
@@ -22,6 +23,7 @@ export const CORE_ROUTES: readonly ModuleRoute[] = [
   { id: "core.google", path: "admin/auth/google", file: page("google"), area: "api" },
   { id: "core.admin", path: "admin", file: page("home"), area: "admin" },
   { id: "core.team", path: "admin/team", file: page("team"), area: "admin" },
+  { id: "core.you", path: "admin/you", file: page("you"), area: "admin" },
   { id: "core.hours", path: "admin/hours", file: page("hours"), area: "admin" },
   { id: "core.settings", path: "admin/settings", file: page("settings"), area: "admin" },
   { id: "core.activity", path: "admin/activity", file: page("activity"), area: "admin" },
@@ -53,6 +55,9 @@ export const CORE_PERMISSIONS: Readonly<Record<string, PermissionDefinition>> = 
   "core.features": { label: "core.permission.features" },
 };
 
+/** People who signed in with Google and wait for an owner to let them in. */
+const accessRequests = async (db: Database) => (await db.prepare("SELECT COUNT(*) AS n FROM core_access_requests").first<{ n: number }>())?.n ?? 0;
+
 export const CORE_ADMIN_NAV: readonly AdminNavLink[] = [
   { route: "core.look", label: "core.admin.look", description: "core.admin.lookAbout", permission: "core.look", group: "website", icon: "look" },
   { route: "core.pictures", label: "core.admin.pictures", description: "core.admin.picturesAbout", permission: "core.pictures", group: "website", icon: "photo" },
@@ -61,7 +66,7 @@ export const CORE_ADMIN_NAV: readonly AdminNavLink[] = [
   { route: "core.settings", label: "core.admin.settings", description: "core.admin.settingsAbout", permission: "core.settings", group: "manage", icon: "settings" },
   { route: MAIL_ROUTE, label: "core.admin.mail", description: "core.admin.mailAbout", permission: "core.settings", group: "manage", icon: "mail" },
   { route: "core.features", label: "core.admin.features", description: "core.admin.featuresAbout", permission: "core.features", group: "manage", icon: "switch" },
-  { route: "core.team", label: "core.admin.team", description: "core.admin.teamAbout", permission: "core.team", group: "manage", icon: "people" },
+  { route: "core.team", label: "core.admin.team", description: "core.admin.teamAbout", permission: "core.team", group: "manage", icon: "people", countLabel: "core.team.asked", count: accessRequests },
   { route: "core.activity", label: "core.admin.activity", description: "core.admin.activityAbout", permission: "core.activity", group: "manage", icon: "history" },
 ];
 
@@ -246,34 +251,34 @@ export const CORE_VOCABULARY = {
   "core.role.writer": "Writer",
   "core.role.driver": "Driver",
   "core.role.about.owner": "Can do everything, always.",
-  "core.role.about.manager": "Runs the place: what's sold, hours, refunds, reports and the website.",
-  "core.role.about.editor": "Runs the website: pages, posts, events and photos. Sees no orders or money.",
+  "core.role.about.manager": "Runs the place from day to day: what you offer, hours, reports and the website.",
+  "core.role.about.editor": "Runs the website: pages, posts and photos. Sees nobody's details, and no money.",
   "core.role.about.staff": "Takes and makes orders, and answers bookings and messages.",
   "core.role.about.writer": "Writes posts. An editor or a manager publishes them.",
   "core.role.about.driver": "Sees the deliveries and marks them delivered.",
 
   // Sign-in
-  "core.signIn.title": "Staff sign-in",
+  "core.signIn.title": "Sign in",
   "core.signIn.about": "Orders, bookings and everything on the site.",
   "core.signIn.back": "Back to the site",
-  "core.signIn.clear": "Take back the last digit",
   "core.signIn.google": "Sign in with Google",
-  "core.signIn.code": "Access code",
-  "core.signIn.codeHint": "The code the owner gave you.",
-  "core.signIn.pin": "Your PIN",
-  "core.signIn.submit": "Sign in",
-  "core.signIn.dev": "Sign in for development",
-  "core.signIn.or": "or",
-  "core.signIn.wrong": "That didn't work. Check it and try again.",
-  "core.signIn.wrongPin": "Wrong PIN.",
-  "core.signIn.notStaff": "{email} isn't on the team. Ask the owner to add you.",
+  "core.signIn.address": "Any address works, not only Gmail, once there's a Google account with it.",
+  "core.signIn.makeAccount": "Make one",
+  "core.signIn.testOpen": "This is the test site. Sign in with any Google account and try everything: nothing here is real.",
+  "core.signIn.test": "This is the test site, for the team to try things on. Nothing here is real.",
+  "core.signIn.notStaff": "You're {email}, but not on the team yet. The owner can see that you asked. Once they've let you in, sign in again.",
+  "core.signIn.paused": "{email} is paused for now. Ask the owner to let you back in.",
   "core.signIn.tooMany": "Too many tries. Wait a few minutes and try again.",
-  "core.signIn.paused": "Sign-in with a code is paused for today after too many wrong tries. Use another way in, or try tomorrow.",
   "core.signIn.expired": "That sign-in took too long. Start again.",
   "core.signIn.failed": "Google sign-in didn't finish. Try again.",
-  "core.signIn.notSetUp": "Sign-in isn't set up yet. The site's secrets are missing: see the Tueely docs on staff sign-in.",
+  "core.signIn.notSetUp": "Sign-in with Google isn't set up here yet. Ask whoever looks after the site. Still missing: {missing}.",
   "core.signIn.signedOut": "You're signed out.",
-  "core.signIn.trust": "Trust this device for 400 days",
+  // Only on a developer's own computer, before the site has its Google keys
+  "core.signIn.local": "Which Google account?",
+  "core.signIn.localAbout": "This is your own computer, where there's no Google to ask yet. Write any address and you're that person: nobody checks. On a real address, Google does.",
+  "core.signIn.localEmail": "Email address",
+  "core.signIn.localBefore": "Used here before",
+  "core.signIn.badEmail": "Write a whole address, such as sam@example.com.",
   "core.signOut": "Sign out",
 
   // Admin frame and home
@@ -428,32 +433,54 @@ export const CORE_VOCABULARY = {
   "core.permission.features": "Switch features on and off",
 
   // Team page
-  "core.team.members": "Team members",
-  "core.team.owners": "Owners from the site's secrets can't be changed here.",
+  "core.team.members": "Who can sign in",
+  "core.team.membersAbout": "Everyone signs in with their own Google account. Change someone's role here, up to owner or down.",
+  "core.team.openTest": "This is the test site: anyone who signs in with Google is an owner here, to try things. On the real site only the people on its own team page get in. Other people's addresses are shortened, because anyone can look.",
+  "core.team.asked": "Asked to be let in",
+  "core.team.askedAbout": "They signed in with Google and aren't on the team. Let in only who you know.",
+  "core.team.askedWhen": "Asked {when}",
+  "core.team.letIn": "Let in",
+  "core.team.turnAway": "Not now",
+  "core.team.you": "You",
+  "core.team.yourName": "Change your name",
   "core.team.name": "Name",
-  "core.team.email": "Google email",
-  "core.team.emailHint": "They sign in with this Google account.",
+  "core.team.nameHint": "Until there is one, their address stands in for it.",
+  "core.team.email": "Their Google address",
+  "core.team.emailHint": "Any address they have a Google account with: Gmail, their work's, an old one.",
+  "core.team.emailNew": "Another address is another Google account: whoever signs in with it has this place on the team from then on.",
+  "core.team.needsEmail": "Can't sign in yet: add the address of their Google account.",
   "core.team.role": "Role",
-  "core.team.pin": "PIN",
-  "core.team.pinHint": "4 to 8 digits. Not 1234, 0000 or one someone else has.",
-  "core.team.newPin": "New PIN",
-  "core.team.resetPin": "Set a new PIN",
+  "core.team.roleOf": "Role of {name}",
   "core.team.add": "Add someone",
+  "core.team.addAbout": "They sign in at {address}. Nothing is sent to them, so tell them yourself.",
+  "core.team.added": "{name} can sign in now, at {address}.",
+  "core.team.changed": "{name} is {role} now.",
   "core.team.active": "Active",
   "core.team.paused": "Paused",
   "core.team.pause": "Pause",
   "core.team.resume": "Let back in",
-  "core.team.lastSeen": "Last signed in",
-  "core.team.never": "Never",
+  "core.team.more": "Change",
+  "core.team.lastSeen": "Last signed in {when}",
+  "core.team.never": "Hasn't signed in yet",
   "core.team.permissions": "What each role can do",
   "core.team.permissionsHint": "The owner can do everything. Changes apply at once, also to people signed in now.",
   "core.team.resetPermissions": "Back to the defaults",
-  "core.team.weakPin": "Pick a less obvious PIN.",
-  "core.team.pinTaken": "Someone else has that PIN. Pick another.",
-  "core.team.emailTaken": "That email is already on the team.",
-  "core.team.needEmailOrPin": "Give them a Google email or a PIN, so they can sign in.",
+  "core.team.named": "Always an owner",
+  "core.team.namedHint": "Always an owner: named where the site is hosted, so nobody can lock them out from here.",
+  "core.team.save": "Save changes",
+  "core.team.removeConfirm": "Remove {name} from the team? They're signed out at once.",
+  "core.team.emailTaken": "That address is already on the team.",
+  "core.team.badEmail": "Write a whole email address, such as sam@example.com.",
   "core.team.cantManage": "You can only manage roles below your own.",
-  "core.team.self": "You can't change your own role or remove yourself.",
+  "core.team.self": "You can't change your own role or remove yourself. Another owner can.",
+  "core.team.invalid": "Something in the form isn't right. Check it and try again.",
+  "core.team.notFound": "That person isn't there any more.",
+
+  // One's own page
+  "core.you.title": "You",
+  "core.you.about": "You sign in with Google as {email}. Your role is {role}.",
+  "core.you.name": "Your name",
+  "core.you.nameHint": "Others in this admin see it, and it goes under what you write on the site. Without one they see your address, and visitors see no name.",
 
   // Look page
   "core.look.intro": "What the whole site and this admin look like. Changes show at once.",
@@ -625,19 +652,9 @@ export const CORE_VOCABULARY = {
   "core.unit.days": "days",
   "core.unit.km": "km",
 
-  "core.team.owner": "Owner, signs in with Google",
-  "core.team.ownerPin": "Signs in with the owner's PIN",
-  "core.team.ownerHint": "Owners are set where the site is hosted, so nobody can lock them out from here. Ask whoever looks after the site to change them.",
-  "core.team.invalid": "Check the name, email and PIN, and try again.",
-  "core.team.notFound": "That person isn't on the team any more.",
-  "core.team.removeConfirm": "Remove {name} from the team? They're signed out at once.",
-  "core.team.signInWith": "Signs in with",
-  "core.team.save": "Save changes",
-
   // Activity log entries
   "core.activity.added": "Added {name} as {role}",
   "core.activity.changed": "Changed {name} ({role})",
-  "core.activity.pin": "Set a new PIN for {name}",
   "core.activity.paused": "Paused {name}",
   "core.activity.resumed": "Let {name} back in",
   "core.activity.removed": "Removed {name} from the team",

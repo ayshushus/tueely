@@ -17,7 +17,7 @@ import { LOGO_STYLES, PAGE_TOPS, type LogoStyle, type PageTops } from "./look.js
 import { isEmailAddress, type MailConfig, type ModuleMail } from "./mail.js";
 import type { IconName } from "./icon-names.js";
 import type { AdminNavLink, ModuleDefinition, ModuleRoute, NavPlace, RouteArea, SettingDefinition } from "./module.js";
-import { ADJUSTABLE_ROLES, type AdjustableRole, type PermissionDefinition } from "./permissions.js";
+import { ADJUSTABLE_ROLES, STAFF_ROLES, type AdjustableRole, type PermissionDefinition, type StaffRole } from "./permissions.js";
 import type { PresetDefinition } from "./preset.js";
 import { createTranslator, mergeVocabulary, type Translate, type Vocabulary } from "./vocabulary.js";
 
@@ -66,22 +66,24 @@ export interface NavLink {
   readonly place?: NavPlace;
 }
 
-/** Ways staff sign in to the admin. See docs/ADMIN.md in tueely/tueely for the secrets each one needs. */
-export type SignInMethod = "google" | "code" | "pin";
-
-export const SIGN_IN_METHODS: readonly SignInMethod[] = Object.freeze(["google", "code", "pin"]);
-
-/** The admin: staff sign-in, the team, settings and every module's admin pages. */
+/**
+ * The admin: the team, settings and every module's admin pages. Everybody
+ * signs in to it with their own Google account, and the owner decides on the
+ * team page who may do what. See docs/ADMIN.md in tueely/tueely.
+ */
 export interface AdminConfig {
   /**
-   * How staff sign in. Default ["google", "code"].
-   *   google  with the Google account the owner added them by;
-   *   code    with one shared access code, for quick access without accounts;
-   *   pin     with a personal PIN, for a till where people take turns.
+   * Whether anyone with a Google account can try everything on the test
+   * site, as an owner. Default true: nothing on it is real. With false only
+   * the team gets in, as on the real site. The real site is never open.
    */
-  readonly signIn?: readonly SignInMethod[];
-  /** The role someone signed in with the access code gets. Default "manager". */
-  readonly codeRole?: AdjustableRole;
+  readonly openTestSite?: boolean;
+  /**
+   * The roles this business uses, besides the owner: ["manager", "editor"].
+   * Default: every role that one of its features has something for, so a
+   * place that delivers nothing has no drivers.
+   */
+  readonly roles?: readonly AdjustableRole[];
 }
 
 /** What a client's `tueely.config.ts` exports. */
@@ -99,7 +101,7 @@ export interface SiteConfig {
   readonly nav?: (defaults: readonly NavLink[]) => readonly NavLink[];
   /** Replaces the paths listed in /sitemap.xml. Receives the home page and every module page so a site can add its own pages. */
   readonly sitemap?: (defaults: readonly string[]) => readonly string[];
-  /** Turns on the admin at /admin, with staff sign-in. Off by default: a site without it has no staff pages. */
+  /** Turns on the admin at /admin. Off by default: a site without it has no staff pages. */
   readonly admin?: boolean | AdminConfig;
   /**
    * Old addresses that should take people to new ones, such as the pages of
@@ -133,8 +135,10 @@ export interface ResolvedRoute extends ModuleRoute {
 export interface ResolvedAdmin {
   /** "admin": every admin page is under /admin. */
   readonly path: string;
-  readonly signIn: readonly SignInMethod[];
-  readonly codeRole: AdjustableRole;
+  /** Whether anyone with a Google account is an owner on the test site. */
+  readonly openTestSite: boolean;
+  /** The roles the config names, or null for those its features have something for. See ResolvedSite.roles. */
+  readonly roles: readonly AdjustableRole[] | null;
   /** The admin's frame around its pages, from the tueely package. */
   readonly layoutFile: string;
 }
@@ -185,6 +189,8 @@ export interface ResolvedSite {
   readonly redirects: ReadonlyMap<string, string>;
   /** Every permission staff can be given: core's and the enabled modules'. Empty without the admin. */
   readonly permissions: ReadonlyMap<string, PermissionDefinition>;
+  /** The roles people on the team can have here, most trusted first. Empty without the admin. */
+  readonly roles: readonly StaffRole[];
   /** Every setting: core's and the enabled modules', in module order. */
   readonly settings: ReadonlyMap<string, ResolvedSetting>;
   /** The admin's links: core's and the enabled modules'. Empty without the admin. */
@@ -273,6 +279,10 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
       }
     }
   }
+
+  // A manager runs any place. The others are there when a feature has something for them to do.
+  const useful = new Set<StaffRole>(["manager", ...[...permissions.values()].flatMap((permission) => permission.roles ?? [])]);
+  const roles: readonly StaffRole[] = admin ? STAFF_ROLES.filter((role) => role === "owner" || (admin.roles ? admin.roles.includes(role) : useful.has(role))) : [];
 
   const t = createTranslator(
     mergeVocabulary(CORE_VOCABULARY, ...modules.map((mod) => mod.vocabulary), config.preset?.vocabulary, config.vocabulary),
@@ -387,6 +397,7 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
     admin,
     redirects,
     permissions,
+    roles,
     settings,
     adminNav,
     mail: config.mail ?? null,
@@ -447,16 +458,14 @@ function resolveRedirects(redirects: Readonly<Record<string, string>>, routes: r
 function resolveAdmin(admin: SiteConfig["admin"]): ResolvedAdmin | null {
   if (!admin) return null;
   const options: AdminConfig = admin === true ? {} : admin;
-  const signIn: SignInMethod[] = [...new Set<SignInMethod>(options.signIn ?? ["google", "code"])];
-  if (signIn.length === 0) throw new Error("admin.signIn needs at least one way to sign in: google, code or pin.");
-  for (const method of signIn) {
-    if (!SIGN_IN_METHODS.includes(method)) throw new Error(`admin.signIn takes ${SIGN_IN_METHODS.join(", ")}, not "${method}".`);
+  // Sites from before 0.5 chose between ways to sign in.
+  for (const gone of ["signIn", "codeRole"]) {
+    if (gone in options) throw new Error(`admin.${gone} is gone: everybody signs in with Google now. Take it out of the site config, or write admin: true. See docs/ADMIN.md.`);
   }
-  const codeRole = options.codeRole ?? "manager";
-  if (!ADJUSTABLE_ROLES.includes(codeRole)) {
-    throw new Error(`admin.codeRole must be ${ADJUSTABLE_ROLES.join(", ")}, not "${codeRole}". The access code never signs in as the owner.`);
+  for (const role of options.roles ?? []) {
+    if (!ADJUSTABLE_ROLES.includes(role)) throw new Error(`admin.roles takes ${ADJUSTABLE_ROLES.join(", ")}, not "${role}". There's always an owner.`);
   }
-  return Object.freeze({ path: ADMIN_PATH, signIn: Object.freeze(signIn), codeRole, layoutFile: ADMIN_LAYOUT_FILE });
+  return Object.freeze({ path: ADMIN_PATH, openTestSite: options.openTestSite ?? true, roles: options.roles ? Object.freeze([...options.roles]) : null, layoutFile: ADMIN_LAYOUT_FILE });
 }
 
 // Mistakes here would otherwise show up as wrong hours or broken links on

@@ -19,9 +19,7 @@ export interface Holder {
   readonly isYou: boolean;
 }
 
-type Person = Pick<StaffMember, "id" | "email" | "name">;
-/** Tells people apart who have the same name: by their row on the team page, else by what they signed in with. */
-const keyOf = ({ id, email, name }: Person): string => id ?? email ?? name;
+type Person = Pick<StaffMember, "id" | "name">;
 
 /** Something open in an editor, for <EditingLock>. */
 export interface Editing {
@@ -57,11 +55,11 @@ export async function holdEditing(db: Database, { what, tab, staff }: { readonly
          ON CONFLICT (what) DO UPDATE SET tab = excluded.tab, name = excluded.name, staff = excluded.staff, seen_at = excluded.seen_at
          WHERE core_editing.tab = excluded.tab OR core_editing.seen_at < ?6 OR ?7 = 1`,
       )
-      .bind(what, tab, staff.name, keyOf(staff), stamp, gone, take ? 1 : 0),
+      .bind(what, tab, staff.name, staff.id, stamp, gone, take ? 1 : 0),
     db.prepare("DELETE FROM core_editing WHERE seen_at < ?").bind(new Date(now - 86_400_000).toISOString()),
   ]);
   const holder = await db.prepare("SELECT tab, name, staff, seen_at AS since FROM core_editing WHERE what = ?").bind(what).first<{ readonly tab: string; readonly name: string; readonly staff: string; readonly since: string }>();
-  return !holder || holder.tab === tab ? null : { name: holder.name, since: holder.since, isYou: holder.staff === keyOf(staff) };
+  return !holder || holder.tab === tab ? null : { name: holder.name, since: holder.since, isYou: holder.staff === staff.id };
 }
 
 /** Lets go of it, when the tab closes or moves on. */

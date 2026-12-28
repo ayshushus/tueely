@@ -128,10 +128,10 @@ function Person({ frame }: { readonly frame: AdminFrameData }) {
   const link = "flex min-h-9 cursor-pointer items-center gap-2 rounded-[min(var(--radius-control),0.625rem)] px-3 text-sm text-ink-foreground/85 hover:bg-ink-foreground/10 hover:text-ink-foreground";
   return (
     <div className="border-t border-ink-foreground/15 px-3 pb-4 pt-3">
-      <p className="px-3 pb-2 text-sm">
+      <Link to={staff.href} className="mb-1 block rounded-[min(var(--radius-control),0.625rem)] px-3 py-1.5 text-sm hover:bg-ink-foreground/10">
         <span className="block truncate font-semibold">{staff.name}</span>
-        {staff.role === staff.name ? null : <span className="text-ink-foreground/65">{staff.role}</span>}
-      </p>
+        <span className="text-ink-foreground/65">{staff.role}</span>
+      </Link>
       <div className="flex flex-wrap">
         <a href="/" className={link}>
           <IconExternalLink className="size-4" />

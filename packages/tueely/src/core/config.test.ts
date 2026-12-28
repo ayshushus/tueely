@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defineConfig, resolveSite } from "./config.js";
-import { defineModule } from "./module.js";
+import { defineConfig, resolveSite, type SiteConfig } from "./config.js";
+import { defineModule, type ModuleDefinition } from "./module.js";
 import { definePreset } from "./preset.js";
 import { settingInput } from "./settings.js";
 
@@ -302,7 +302,7 @@ describe("resolveSite: admin", () => {
 
   it("adds core's pages and permissions, then the modules'", () => {
     const site = resolveSite({ site: { name: "T" }, modules: [board], admin: true });
-    expect(site.admin).toMatchObject({ path: "admin", signIn: ["google", "code"], codeRole: "manager" });
+    expect(site.admin).toEqual({ path: "admin", openTestSite: true, roles: null, layoutFile: expect.any(String) });
     expect(site.href("core.admin")).toBe("/admin");
     expect(site.href("ordering.board")).toBe("/admin/orders");
     expect([...site.permissions.keys()]).toEqual(["core.team", "core.hours", "core.settings", "core.activity", "core.look", "core.pictures", "core.business", "core.features", "ordering.board"]);
@@ -322,10 +322,20 @@ describe("resolveSite: admin", () => {
     expect(site.href("club.tonight")).toBe("/tonight");
   });
 
-  it("checks the sign-in methods and the access code's role", () => {
-    expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { signIn: [] } })).toThrow("at least one way");
-    expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { signIn: ["password" as never] } })).toThrow('not "password"');
-    expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { codeRole: "owner" as never } })).toThrow("never signs in as the owner");
+  it("offers the roles its features have a use for, or the ones the config lists", () => {
+    const roles = (admin: SiteConfig["admin"], ...modules: ModuleDefinition[]) => resolveSite({ site: { name: "T" }, modules, admin }).roles;
+    const deliveries = defineModule({ name: "deliveries", package: "x", permissions: { "deliveries.deliver": { label: "Deliver", roles: ["manager", "driver"] } } });
+    // Core has the look and the pictures for an editor.
+    expect(roles(true)).toEqual(["owner", "manager", "editor"]);
+    expect(roles(true, deliveries)).toEqual(["owner", "manager", "editor", "driver"]);
+    expect(roles({ roles: ["manager", "writer"] }, deliveries)).toEqual(["owner", "manager", "writer"]);
+    expect(roles(false, deliveries)).toEqual([]);
+    expect(() => roles({ roles: ["cook" as never] })).toThrow('"cook"');
+  });
+
+  it("says what to do about a config from when there were codes and PINs", () => {
+    expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { signIn: ["code"] } as never })).toThrow("everybody signs in with Google now");
+    expect(() => resolveSite({ site: { name: "T" }, modules: [], admin: { codeRole: "staff" } as never })).toThrow("everybody signs in with Google now");
   });
 
   it("keeps admin pages under /admin", () => {

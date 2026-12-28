@@ -18,13 +18,13 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const { searchParams } = new URL(request.url);
   const seesAll = staff.permissions.has("blog.edit") || staff.permissions.has("blog.publish");
   // Views this person has. Drafts are between a writer and the editors.
-  const views: readonly (PostState | "all" | "mine")[] = seesAll ? ["all", ...(staff.id ? (["mine"] as const) : []), ...POST_STATES] : ["mine", "published"];
+  const views: readonly (PostState | "all" | "mine")[] = seesAll ? ["all", "mine", ...POST_STATES] : ["mine", "published"];
   const asked = searchParams.get("view") as PostState | "all" | "mine" | null;
   const view = asked && views.includes(asked) ? asked : views[0]!;
   const search = (searchParams.get("q") ?? "").trim().slice(0, 100);
   const now = Date.now();
   const [posts, counts] = await Promise.all([
-    listAllPosts(db, { search, now, ...(view === "mine" ? { staffId: staff.id ?? "" } : view === "all" ? {} : { state: view }) }),
+    listAllPosts(db, { search, now, ...(view === "mine" ? { staffId: staff.id } : view === "all" ? {} : { state: view }) }),
     seesAll ? countPosts(db, now) : null,
   ]);
   const { locale, timezone } = site.site;

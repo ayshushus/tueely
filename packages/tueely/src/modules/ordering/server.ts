@@ -1,6 +1,8 @@
 // import { placeOrder, listBoard } from "tueely/ordering/server"
 // Server only: what loaders, actions and other modules use. Other modules
 // use ordering only through this file and ui.tsx.
+export { answerApproval, approvalState, askApproval, listApprovals } from "./approvals.js";
+export type { Approval, ApprovalAsk, ApprovalKind, ApprovalState } from "./approvals.js";
 export { orderingConfig, readLocation } from "./config.js";
 export type { OrderingConfig, StoreLocation } from "./config.js";
 export { geocode, normalizeAddress, quoteDelivery } from "./geocode.js";

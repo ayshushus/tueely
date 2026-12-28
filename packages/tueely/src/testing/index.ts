@@ -7,7 +7,7 @@ import { renderToString } from "react-dom/server";
 import { createStaticHandler, createStaticRouter, RouterContextProvider, StaticRouterProvider } from "react-router";
 import { resolveSite, storedRole, type Database, type QueryResult, type RunResult, type SiteConfig, type StaffRole, type Statement } from "../core/index.js";
 import { PACKAGE_ROOT } from "../node/package-root.js";
-import { createSettings, signInWithEmail, tueelyContext, type TueelyServerContext } from "../server/index.js";
+import { createSettings, signInWithGoogleAccount, tueelyContext, type TueelyServerContext } from "../server/index.js";
 
 export interface TestDatabase {
   /** The Database interface, as the package sees D1. */
@@ -141,11 +141,11 @@ export interface TestPerson {
  * them in, and gives a way to open a page or send its form as them.
  */
 export async function signedIn(config: SiteConfig, db: Database, person: TestPerson, env: Readonly<Record<string, unknown>> = {}) {
-  const { context, tueely } = testContext({ admin: true, ...config }, { db, env: { SESSION_SECRET: "only-for-tests-0123456789-abcdefghij", ...env } });
+  const { context, tueely } = testContext({ admin: true, ...config }, { db, env });
   const { role, level } = storedRole(person.role);
   const email = `${person.id}@example.com`;
   await db.prepare("INSERT INTO core_staff (id, name, email, role, level) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(person.id, person.name, email, role, level).run();
-  const result = await signInWithEmail(tueely, new Request("https://demo.example/admin"), email);
+  const result = await signInWithGoogleAccount(tueely, new Request("https://demo.example/admin"), { id: `google-${person.id}`, email });
   if (!result.ok) throw new Error(`Couldn't sign ${person.name} in: ${result.problem}`);
   const cookie = result.headers.getSetCookie().map((line) => line.split(";")[0]).join("; ");
   const headers = { Cookie: cookie, Origin: "https://demo.example" };

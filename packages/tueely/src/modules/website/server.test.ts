@@ -305,7 +305,7 @@ describe("the preview of a section", () => {
   const run = async (context: unknown, request: Request) => (await preview.action({ context, request, params: {} } as never)) as Response;
 
   it("is for people who may change the site", async () => {
-    const { context } = testContext({ admin: true, ...config }, { db, env: { SESSION_SECRET: "only-for-tests-0123456789-abcdefghij" } });
+    const { context } = testContext({ admin: true, ...config }, { db });
     await expect(run(context, ask(emptySection("call", "c1")))).rejects.toBeInstanceOf(Response);
     const cook = await signedIn(config, db, { id: "cook", name: "Cook", role: "staff" });
     await expect(run(cook.context, ask(emptySection("call", "c1"), { Cookie: cook.cookie }))).rejects.toBeInstanceOf(Response);

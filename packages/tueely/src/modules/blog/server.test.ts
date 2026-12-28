@@ -74,7 +74,7 @@ async function write(overrides: Partial<PostInput> = {}, by: { id: string | null
 
 describe("who may do what with a post", () => {
   /** Someone with what their role is given until the owner changes it. */
-  const someone = (id: string | null, role: AdjustableRole) => {
+  const someone = (id: string, role: AdjustableRole) => {
     const { permissions } = testContext(config, { db }).tueely.site;
     return { id, permissions: new Set([...permissions].filter(([, permission]) => permission.roles?.includes(role)).map(([name]) => name)) };
   };
@@ -108,8 +108,8 @@ describe("who may do what with a post", () => {
       expect(canRead(someone("ines", "editor"), unseen)).toBe(true);
     }
     expect(canRead(someone("wren", "writer"), { ...scheduled, publishedAt: new Date(NOW - 1000).toISOString() })).toBe(true);
-    // An account that isn't on the team list, such as the shared code, owns nothing.
-    expect(canRead(someone(null, "writer"), { ...draft, staffId: null })).toBe(false);
+    // One whose writer isn't on the team any more is the editors'.
+    expect(canRead(someone("wren", "writer"), { ...draft, staffId: null })).toBe(false);
   });
 });
 
