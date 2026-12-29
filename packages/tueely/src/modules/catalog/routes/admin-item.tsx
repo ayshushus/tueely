@@ -348,7 +348,7 @@ export default function AdminItemPage() {
               <Switch name="isVisible" value="1" label={w["catalog.field.visible"]} defaultChecked={item?.isVisible ?? true} />
               {isSold ? <Switch name="isOrderable" value="1" label={w["catalog.field.orderable"]} hint={w["catalog.field.orderableHint"]} defaultChecked={item?.isOrderable ?? true} /> : null}
               <Switch name="isFeatured" value="1" label={w["catalog.field.featured"]} hint={w["catalog.field.featuredHint"]} defaultChecked={item?.isFeatured ?? false} />
-              <Switch name="isSoldOut" value="1" label={w["catalog.field.soldOut"]} hint={w["catalog.field.soldOutHint"]} defaultChecked={item?.isSoldOut ?? false} />
+              <Switch name="isSoldOut" value="1" label={w["catalog.field.soldOut"]} {...(isSold ? { hint: w["catalog.field.soldOutHint"] } : {})} defaultChecked={item?.isSoldOut ?? false} />
               {isNew ? null : <Switch name="isArchived" value="1" label={w["catalog.field.archived"]} hint={w["catalog.field.archivedHint"]} defaultChecked={item?.isArchived ?? false} />}
             </div>
           </AdminSection>

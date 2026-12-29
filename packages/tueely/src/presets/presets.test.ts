@@ -29,6 +29,19 @@ describe("presets", () => {
     expect(shop.settingDefault("catalog.search")).toBe(false);
   });
 
+  it("call what a school has by the school's own name for it, and never send people to a shop it hasn't got", () => {
+    const place = resolveSite({
+      site: { name: "School" },
+      preset: school(),
+      modules: createModules([...FEATURE_NAMES]),
+      names: { "catalog.item": ["book", "books"], "catalog.category": ["shelf", "shelves"] },
+      vocabulary: { "catalog.title": "Our books" },
+    });
+    expect(["catalog.action", "catalog.seeAll", "catalog.setup", "website.home.featured"].map((key) => place.t(key))).toEqual(["See our books", "See all our books", "Add your books, with photos", "Some of our books"]);
+    const preset = Object.keys(school().vocabulary ?? {}).filter((key) => /\bshop\b/i.test(place.t(key)));
+    expect(preset).toEqual([]);
+  });
+
   it("move all of a module's pages when they move its first one", () => {
     for (const preset of [appointments(), restaurant(), retail(), school()]) {
       const { routes } = resolveSite({ site: { name: "Place" }, preset, modules: createModules([...FEATURE_NAMES]) });

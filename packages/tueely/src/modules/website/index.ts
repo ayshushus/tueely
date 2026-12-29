@@ -212,7 +212,7 @@ export const WEBSITE_VOCABULARY = {
   "website.sections.hint": "What shows below, in this order. A section with nothing in it leaves itself out.",
   "website.sections.hintPage": "What comes under the text: tiles, steps, photos, a form, or a part of the rest of the site.",
   "website.sections.show": "Show {name}",
-  "website.sections.today": "Open now, pickup time and directions",
+  "website.sections.today": "Open now, directions and phone number",
   "website.sections.drag": "Drag to move",
   "website.sections.off": "Its feature is off",
   "website.sections.add": "Add a section",

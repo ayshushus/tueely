@@ -59,6 +59,7 @@ export function restaurant(): PresetDefinition {
       "core.role.about.staff": "Takes and makes orders, and answers [bookings.bookings] and messages.",
       "website.home.services": "Bring everyone",
       "website.home.featured": "What's good right now",
+      "website.sections.today": "Open now, pickup time and directions",
     },
     paths: {
       "catalog.index": "menu",

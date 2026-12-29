@@ -18,7 +18,9 @@ export function school(): PresetDefinition {
     vocabulary: {
       ...SIDE_SHOP.vocabulary,
       "catalog.intro": "Books and bits we use ourselves.",
-      "catalog.setup": "Put your books, and anything else you sell, in the shop",
+      "catalog.action": "See our [catalog.items]",
+      "catalog.seeAll": "See all our [catalog.items]",
+      "catalog.setup": "Add your [catalog.items], with photos",
       "services.action": "See our [services.services]",
       "services.about": "Your classes, courses and camps: who each is for, when it's on, what it costs, and a button to register.",
       "services.intro": "Who each one is for, when it's on and what it costs.",
@@ -62,7 +64,7 @@ export function school(): PresetDefinition {
       "channels.quotes.more": "More reminders",
       "newsletter.intro": "New [services.services], dates to keep and what's been going on. Once or twice a month, and never anyone else's adverts.",
 
-      "website.home.featured": "From the shop",
+      "website.home.featured": "Some of our [catalog.items]",
       "website.home.services": "What you can join",
       "website.home.blog": "What's new",
       "website.section.quotes": "Reminder of the day",
