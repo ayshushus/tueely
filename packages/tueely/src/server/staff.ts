@@ -209,12 +209,20 @@ export async function signInWithGoogleAccount(tueely: TueelyServerContext, reque
 /**
  * Signs in with any address, on your own computer only: there's no Google to
  * ask until its secrets are set. Everything after is the same as with Google.
+ * The first one on a real site without a team is its owner, as the people in
+ * ADMIN_EMAILS are once it's online.
  */
 export async function signInOnOwnComputer(context: Readonly<RouterContextProvider>, request: Request, typed: string): Promise<SignInResult> {
   const tueely = getTueely(context);
   if (signInWay(tueely, request) !== "local") return { ok: false, problem: "notSetUp" };
   const email = typed.trim().toLowerCase();
   if (!isAddress(email)) return { ok: false, problem: "badEmail" };
+  if (!isOpenSite(tueely) && staffSecrets(tueely.env).adminEmails.length === 0) {
+    await tueely.db
+      .prepare("INSERT INTO core_staff (id, name, email, role) SELECT ?1, ?2, ?2, 'owner' WHERE NOT EXISTS (SELECT 1 FROM core_staff WHERE coalesce(level, role) = 'owner')")
+      .bind(newId(), email)
+      .run();
+  }
   return signInWithGoogleAccount(tueely, request, { id: `${LOCAL_ID}${email}`, email });
 }
 

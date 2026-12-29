@@ -128,7 +128,7 @@ export const CORE_SETTINGS: Readonly<Record<string, SettingDefinition>> = {
   },
   "core.features": {
     default: [],
-    description: "The names of the modules the owner switched off on the Features page.",
+    description: "The features the owner switched on or off on the Features page, by name. The others are as the config starts them. A list is of the ones that are off, as it was kept until 0.5.0. See core/switches.ts.",
     page: "core.admin.features",
   },
   "core.mail": {
@@ -343,6 +343,7 @@ export const CORE_VOCABULARY = {
   "core.dashboard.table": "Show as a table",
   "core.dashboard.day": "Day",
   "core.dashboard.all": "See all",
+  "core.setup.testSite": "Take over what's ready on the test site",
   "core.setup.business": "Add your address and phone number",
   "core.setup.hours": "Set your opening hours",
   "core.setup.look": "Add your logo and colours",
@@ -631,7 +632,8 @@ export const CORE_VOCABULARY = {
   "core.testSite.takeMany": "Put these {count} on the real site",
   "core.testSite.same": "The two are the same now. What you write on the test site shows up here.",
   "core.testSite.all": "All of these",
-  "core.testSite.showAll": "Show all {count}",
+  "core.testSite.show": "Show {title}",
+  "core.testSite.hide": "Hide {title}",
   "core.testSite.count": "{ticked} of {count}",
   "core.testSite.new": "New",
   "core.testSite.changed": "Changed",

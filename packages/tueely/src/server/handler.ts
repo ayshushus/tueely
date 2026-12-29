@@ -1,6 +1,6 @@
 // Tueely's Worker handler, for Cloudflare Workers. Use createTueelyHandler() in workers/app.ts.
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
-import { readBusiness, resolveSite, robotsTxt, siteEnv, siteOrigin, sitemapXml, webManifest, type ResolvedSite, type SiteConfig, type SiteEnv } from "../core/index.js";
+import { featuresOff, readBusiness, resolveSite, robotsTxt, siteEnv, siteOrigin, sitemapXml, webManifest, type ResolvedSite, type SiteConfig, type SiteEnv } from "../core/index.js";
 import { pageUrl } from "./address.js";
 import { tueelyContext } from "./context.js";
 import type { Database } from "./database.js";
@@ -121,14 +121,14 @@ export function createTueelyHandler(options: TueelyHandlerOptions): TueelyWorker
   };
 }
 
-/** The site as the owner has it: without the features switched off on the Features page, and with the business's details as last saved. */
+/** The site as the owner has it: without the features that are off, and with the business's details as last saved. */
 async function activeSite(site: ResolvedSite, settings: Settings): Promise<ResolvedSite> {
   try {
-    const [off, business] = await Promise.all([settings.get<unknown>("core.features"), settings.get<unknown>("core.business")]);
-    return site.adjust({ off: Array.isArray(off) ? off.filter((name): name is string => typeof name === "string") : [], business: readBusiness(business) });
+    const [chosen, business] = await Promise.all([settings.get<unknown>("core.features"), settings.get<unknown>("core.business")]);
+    return site.adjust({ off: featuresOff(site.modules, chosen), business: readBusiness(business) });
   } catch {
     // The tables aren't there yet. The page's own query says so better.
-    return site;
+    return site.without(featuresOff(site.modules, null));
   }
 }
 

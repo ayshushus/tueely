@@ -8,13 +8,14 @@ import {
   localMinutes,
   readLook,
   siteLogo,
+  TEST_SITE_ROUTE,
   type AdminGroup,
   type DashboardChart,
   type DashboardFigure,
   type DashboardList,
   type IconName,
 } from "../core/index.js";
-import { getTueely, listTeam, publicName, requireStaff, type StaffMember } from "../server/index.js";
+import { getTueely, isOpenSite, lastCopied, listTeam, publicName, requireStaff, testSide, type StaffMember } from "../server/index.js";
 import { wordsFor, wordsUnder } from "./parts.js";
 
 export interface AdminLink {
@@ -145,12 +146,17 @@ async function setupSteps(context: Readonly<RouterContextProvider>, staff: Staff
     { label: "core.setup.business", route: "core.business", permission: "core.business", done: async () => Boolean(site.site.contact?.phone || site.site.contact?.address || site.site.contact?.email) },
     { label: "core.setup.hours", route: "core.hours", permission: "core.hours", done: async () => site.openingHours !== null || Boolean(await settings.get("core.hours")) },
     { label: "core.setup.look", route: "core.look", permission: "core.look", done: async () => Boolean(site.site.logo) || Object.keys(readLook(await settings.get("core.look"))).length > 0 },
-    { label: "core.setup.team", route: "core.team", permission: "core.team", done: async () => (await listTeam(tueely)).length > 1 },
+    // Anyone is an owner on an open test site.
+    ...(isOpenSite(tueely) ? [] : [{ label: "core.setup.team", route: "core.team", permission: "core.team", done: async () => (await listTeam(tueely)).length > 1 }]),
   ];
+  const ofModules = site.modules.flatMap((mod) => mod.setup ?? []);
+  // On a new real site, the test site has most of the rest: that's the first thing to do, until something was taken over or written here.
+  const isWritten = async () => (await lastCopied(tueely)).toReal !== null || (await Promise.all(ofModules.map((step) => step.done(reader)))).some(Boolean);
+  const first = testSide(tueely) ? [{ label: "core.setup.testSite", route: TEST_SITE_ROUTE, permission: "core.testSite", done: isWritten }] : [];
   // The last thing before a site is there for everyone, on one that began out of sight. It's gone once it's done.
   const isHidden = site.env === "prod" && (await settings.get("core.showInSearch")) === false;
   const last = isHidden ? [{ label: "core.setup.showInSearch", route: "core.settings", permission: "core.settings", done: async () => false }] : [];
-  const steps = [...own, ...site.modules.flatMap((mod) => mod.setup ?? []), ...last].filter((step) => staff.permissions.has(step.permission));
+  const steps = [...first, ...own, ...ofModules, ...last].filter((step) => staff.permissions.has(step.permission));
   return Promise.all(
     steps.map(async (step) => ({
       label: site.t(step.label),

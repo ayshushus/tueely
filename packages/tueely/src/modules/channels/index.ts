@@ -93,7 +93,7 @@ export function channels() {
     content: [
       { table: "channels_pages", title: "channels.admin.title", name: ["title"], needs: { parent_id: "channels_pages" }, unique: ["slug"], page: { route: "channels.page", param: "page" } },
       { table: "channels_times", key: ["page_id", "weekday", "starts_at", "title"], partOf: { column: "page_id", table: "channels_pages" } },
-      { table: "channels_posts", title: "channels.admin.posts", name: ["title", "text"], needs: { page_id: "channels_pages" }, unique: ["page_id, slug"], same: "source", stays: ["plays"] },
+      { table: "channels_posts", title: "channels.admin.allPosts", name: ["title", "text"], needs: { page_id: "channels_pages" }, unique: ["page_id, slug"], same: "source", stays: ["plays"] },
       { table: "channels_files", partOf: { column: "post_id", table: "channels_posts" }, unique: ["source"] },
       { table: "channels_listed", key: ["list_id", "post_id"], ties: true, needs: { list_id: "channels_pages", post_id: "channels_posts" } },
     ],
@@ -270,6 +270,7 @@ export const CHANNELS_VOCABULARY = {
   "channels.admin.more": "Bring in another channel too",
   "channels.admin.details": "About this page",
   "channels.admin.posts": "What's on it",
+  "channels.admin.allPosts": "What's on your channels",
   "channels.admin.postsNone": "Nothing yet. What you post from now on shows up here by itself.",
   "channels.admin.postsNoneOwn": "Nothing yet. Connect a channel, or add something yourself.",
   "channels.admin.quote": "Write one",

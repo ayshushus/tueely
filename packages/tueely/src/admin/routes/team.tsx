@@ -222,14 +222,14 @@ export default function TeamPage() {
                   <Form method="post" preventScrollReset className="flex gap-2">
                     <input type="hidden" name="intent" value="letIn" />
                     <input type="hidden" name="id" value={entry.googleId} />
-                    <Select name="role" aria-label={w["core.team.role"]} defaultValue={leastOf(data.roles)} className="h-10! w-auto!">
+                    <Select name="role" aria-label={w["core.team.role"]} defaultValue={leastOf(data.roles)} className="h-11! w-auto!">
                       <RoleOptions roles={data.roles} />
                     </Select>
-                    <Button disabled={busy} className="h-10!">
+                    <Button disabled={busy}>
                       {w["core.team.letIn"]}
                     </Button>
                   </Form>
-                  <ActionButton tone="ghost" size="md" className="h-10!" fields={{ intent: "turnAway", id: entry.googleId }}>
+                  <ActionButton tone="ghost" size="md" className="max-md:-ml-3" fields={{ intent: "turnAway", id: entry.googleId }}>
                     {w["core.team.turnAway"]}
                   </ActionButton>
                 </span>

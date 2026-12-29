@@ -10,7 +10,7 @@ export interface TestSiteBandProps {
 
 export function TestSiteBand({ text, link }: TestSiteBandProps) {
   return (
-    <div className="taped bg-accent px-5 pb-1.5 pt-2 text-center text-sm font-medium leading-snug text-accent-foreground print:hidden">
+    <div className="taped text-balance bg-accent px-5 pb-1.5 pt-2 text-center text-sm font-medium leading-snug text-accent-foreground print:hidden">
       {curlyApostrophes(text)}
       {link ? (
         <>

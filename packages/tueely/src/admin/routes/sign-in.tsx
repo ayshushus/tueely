@@ -75,6 +75,10 @@ export default function SignIn() {
   const accounts = useRef<HTMLDialogElement>(null);
   // Whoever sees this page isn't signed in, or not any more.
   useEffect(() => rememberStaff(false), []);
+  // What it says is on the page, under the dialog.
+  useEffect(() => {
+    if (result) accounts.current?.close();
+  }, [result]);
   const button = `${buttonClass("secondary", "lg")} w-full`;
 
   return (

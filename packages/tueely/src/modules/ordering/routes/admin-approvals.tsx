@@ -59,10 +59,8 @@ export default function AdminApprovalsPage() {
         approvals.map((approval) => (
           <AdminSection key={approval.id}>
             <h2 className="text-lg font-bold leading-snug">{approval.question}</h2>
-            <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted-foreground">
-              {approval.at}
-              {approval.detail ? `. ${approval.detail}` : ""}
-            </p>
+            {approval.detail ? <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted-foreground">{approval.detail}</p> : null}
+            <p className="mt-0.5 text-sm text-muted-foreground">{approval.at}</p>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:flex">
               <ActionButton tone="primary" size="lg" fields={{ intent: "allow", id: approval.id }}>
                 {w["ordering.approvals.allow"]}

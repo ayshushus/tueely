@@ -1,11 +1,11 @@
 // The page between the test site and the real one. On the real one, things
 // are copied in both directions here: see server/copy.ts. On the test site
 // it says how that's done, because that one can't reach the real site.
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { CORE_VOCABULARY, dateFormat } from "../../core/index.js";
 import { compareSites, formInteger, formText, getTueely, lastCopied, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
-import { Badge, Button, buttonClass, IconArrowRight, IconArrowUpRight, IconCheck, Notice } from "../../ui/index.js";
+import { Badge, Button, buttonClass, IconArrowUpRight, IconButton, IconCheck, IconChevronDown, Notice } from "../../ui/index.js";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, fillWords, wordsUnder } from "../parts.js";
 
 const bare = (address: string) => address.replace(/^https?:\/\//, "").replace(/\/$/, "");
@@ -82,7 +82,7 @@ export default function TestSitePage() {
     <AdminPage title={title} description={w["core.testSite.intro"]}>
       <div className="grid gap-4 md:grid-cols-2">
         <Side name={w["core.testSite.real"]} about={w["core.testSite.realAbout"]} site={real} here={isTest ? null : w["core.testSite.here"]} open={w["core.testSite.open"]} className="on-ink" />
-        <Side name={w["core.testSite.test"]} about={w["core.testSite.testAbout"]} site={test} here={isTest ? w["core.testSite.here"] : null} open={w["core.testSite.open"]} className="taped bg-accent text-accent-foreground" />
+        <Side name={w["core.testSite.test"]} about={w["core.testSite.testAbout"]} site={test} here={isTest ? w["core.testSite.here"] : null} open={w["core.testSite.open"]} className="bg-accent text-accent-foreground" isTaped />
       </div>
       {problem ? <Notice tone="danger">{problem}</Notice> : isTest ? <HowTo data={data} /> : <Copying data={data} />}
     </AdminPage>
@@ -90,9 +90,10 @@ export default function TestSitePage() {
 }
 
 /** One of the two sites, on a sign with its address. */
-function Side({ name, about, site, here, open, className }: { readonly name: string; readonly about: string; readonly site: Data["real"]; readonly here: string | null; readonly open: string; readonly className: string }) {
+function Side({ name, about, site, here, open, className, isTaped = false }: { readonly name: string; readonly about: string; readonly site: Data["real"]; readonly here: string | null; readonly open: string; readonly className: string; readonly isTaped?: boolean }) {
   return (
-    <section className={`flex flex-col gap-3 rounded-[min(var(--radius-card),1rem)] px-5 pb-5 pt-4.5 sm:px-6 ${className}`}>
+    <section className={`relative flex flex-col gap-3 overflow-clip rounded-[min(var(--radius-card),1rem)] px-5 pb-6 pt-4.5 sm:px-6 ${className}`}>
+      {isTaped ? <span aria-hidden="true" className="taped absolute inset-x-0 bottom-0" /> : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
         <h2 className="font-semibold">{name}</h2>
         {here ? (
@@ -149,6 +150,8 @@ function Copying({ data }: { readonly data: Data }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(isEmpty ? free : []));
   const chosen = free.filter((id) => ticked.has(id));
   const tick = (ids: readonly string[], on: boolean) => setTicked((before) => new Set(on ? [...before, ...ids] : [...before].filter((id) => !ids.includes(id))));
+  // More than fits on a screen or two starts folded up, with only how many there are of each kind.
+  const many = groups.reduce((sum, group) => sum + group.items.length, 0) > 24;
   const going = left > 0 ? fillWords(w["core.testSite.copying"], { left }) : null;
 
   return (
@@ -164,12 +167,11 @@ function Copying({ data }: { readonly data: Data }) {
               <input key={id} type="hidden" name="take" value={id} />
             ))}
             {groups.map((group) => (
-              <Group key={group.title} group={group} ticked={ticked} tick={tick} words={w} />
+              <Group key={group.title} group={group} ticked={ticked} tick={tick} opens={many} words={w} />
             ))}
             <div className="sticky bottom-0 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-card px-5 py-4 sm:px-6">
               <Button disabled={busy || chosen.length === 0}>
                 {chosen.length === 0 ? w["core.testSite.takeNone"] : chosen.length === 1 ? w["core.testSite.takeOne"] : fillWords(w["core.testSite.takeMany"], { count: chosen.length })}
-                {chosen.length > 0 ? <IconArrowRight className="size-4.5" /> : null}
               </Button>
               {busy && copier.intent === "take" ? <Going>{going}</Going> : null}
             </div>
@@ -205,12 +207,10 @@ function Going({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** How many of a list are shown before someone asks for the rest. */
-const SHOWN = 8;
-
 /** Everything of one kind that's different, to tick one by one or all at once. */
-function Group({ group, ticked, tick, words: w }: { readonly group: CopyGroup; readonly ticked: ReadonlySet<string>; readonly tick: (ids: readonly string[], on: boolean) => void; readonly words: Words }) {
-  const [open, setOpen] = useState(false);
+function Group({ group, ticked, tick, opens, words: w }: { readonly group: CopyGroup; readonly ticked: ReadonlySet<string>; readonly tick: (ids: readonly string[], on: boolean) => void; readonly opens: boolean; readonly words: Words }) {
+  const list = useId();
+  const [open, setOpen] = useState(!opens);
   const free = group.items.filter((item) => !item.isTaken).map((item) => item.id);
   const on = free.filter((id) => ticked.has(id)).length;
   const all = useRef<HTMLInputElement>(null);
@@ -218,41 +218,42 @@ function Group({ group, ticked, tick, words: w }: { readonly group: CopyGroup; r
     if (all.current) all.current.indeterminate = on > 0 && on < free.length;
   }, [on, free.length]);
   const box = "size-4.5 shrink-0 accent-[var(--color-link)]";
-  const shown = open ? group.items : group.items.slice(0, SHOWN);
   return (
     <fieldset className="border-b border-border last-of-type:border-0">
       <legend className="sr-only">{group.title}</legend>
-      <label className="flex cursor-pointer items-center gap-3 bg-muted/60 px-5 py-2.5 text-sm sm:px-6">
-        <input ref={all} type="checkbox" checked={free.length > 0 && on === free.length} disabled={free.length === 0} onChange={(event) => tick(free, event.target.checked)} aria-label={`${group.title}: ${w["core.testSite.all"]}`} className={box} />
-        <span className="font-bold">{group.title}</span>
-        <span className="type-figures ml-auto text-muted-foreground">{fillWords(w["core.testSite.count"], { ticked: on, count: group.items.length })}</span>
-      </label>
-      <ul className="divide-y divide-border">
-        {shown.map((item) => {
-          const why = item.isTaken ? w["core.testSite.takenAbout"] : item.state === "older" ? w["core.testSite.olderAbout"] : null;
-          return (
-            <li key={item.id} className="flex items-start gap-x-4 px-5 sm:px-6">
-              <label className={`flex min-w-0 flex-1 items-start gap-3 py-3 text-[0.9375rem] ${item.isTaken ? "" : "cursor-pointer"}`}>
-                <input type="checkbox" checked={ticked.has(item.id) && !item.isTaken} disabled={item.isTaken} onChange={(event) => tick([item.id], event.target.checked)} className={`mt-0.5 ${box}`} />
-                <span className="min-w-0">
-                  <span className="mr-2.5 break-words font-medium">{item.name}</span>
-                  <Badge tone={item.isTaken ? "danger" : item.state === "new" ? "success" : item.state === "older" ? "accent" : "neutral"}>{item.isTaken ? w["core.testSite.taken"] : w[`core.testSite.${item.state}`]}</Badge>
-                  {why ? <span className="mt-1 block text-sm leading-snug text-muted-foreground">{why}</span> : null}
-                </span>
-              </label>
-              {item.href ? (
-                <a href={item.href} target="_blank" rel="noreferrer" title={w["core.testSite.see"]} aria-label={`${w["core.testSite.see"]}: ${item.name}`} className="tap-box my-2.5 shrink-0 rounded-[min(var(--radius-control),0.5rem)] p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
-                  <IconArrowUpRight className="size-4.5" />
-                </a>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {group.items.length > shown.length ? (
-        <button type="button" onClick={() => setOpen(true)} className="w-full cursor-pointer border-t border-border px-5 py-3 text-left text-sm font-semibold text-link hover:bg-muted/60 sm:px-6">
-          {fillWords(w["core.testSite.showAll"], { count: group.items.length })}
-        </button>
+      <div className="flex items-center gap-3 bg-muted/60 pl-5 pr-3 text-sm sm:pl-6 sm:pr-4">
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
+          <input ref={all} type="checkbox" checked={free.length > 0 && on === free.length} disabled={free.length === 0} onChange={(event) => tick(free, event.target.checked)} aria-label={`${group.title}: ${w["core.testSite.all"]}`} className={box} />
+          <span className="font-bold">{group.title}</span>
+          <span className="type-figures ml-auto text-muted-foreground">{fillWords(w["core.testSite.count"], { ticked: on, count: group.items.length })}</span>
+        </label>
+        <IconButton aria-expanded={open} aria-controls={list} aria-label={fillWords(w[open ? "core.testSite.hide" : "core.testSite.show"], { title: group.title })} onClick={() => setOpen(!open)} className="min-h-9!">
+          <IconChevronDown className={`size-5 transition-transform ${open ? "rotate-180" : ""}`} />
+        </IconButton>
+      </div>
+      {open ? (
+        <ul id={list} className="divide-y divide-border">
+          {group.items.map((item) => {
+            const why = item.isTaken ? w["core.testSite.takenAbout"] : item.state === "older" ? w["core.testSite.olderAbout"] : null;
+            return (
+              <li key={item.id} className="flex items-start gap-x-4 px-5 sm:px-6">
+                <label className={`flex min-w-0 flex-1 items-start gap-3 py-3 text-[0.9375rem] ${item.isTaken ? "" : "cursor-pointer"}`}>
+                  <input type="checkbox" checked={ticked.has(item.id) && !item.isTaken} disabled={item.isTaken} onChange={(event) => tick([item.id], event.target.checked)} className={`mt-0.5 ${box}`} />
+                  <span className="min-w-0">
+                    <span className="mr-2.5 break-words font-medium">{item.name}</span>
+                    <Badge tone={item.isTaken ? "danger" : item.state === "new" ? "success" : item.state === "older" ? "accent" : "neutral"}>{item.isTaken ? w["core.testSite.taken"] : w[`core.testSite.${item.state}`]}</Badge>
+                    {why ? <span className="mt-1 block text-sm leading-snug text-muted-foreground">{why}</span> : null}
+                  </span>
+                </label>
+                {item.href ? (
+                  <a href={item.href} target="_blank" rel="noreferrer" title={w["core.testSite.see"]} aria-label={`${w["core.testSite.see"]}: ${item.name}`} className="tap-box my-2.5 shrink-0 rounded-[min(var(--radius-control),0.5rem)] p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                    <IconArrowUpRight className="size-4.5" />
+                  </a>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
     </fieldset>
   );

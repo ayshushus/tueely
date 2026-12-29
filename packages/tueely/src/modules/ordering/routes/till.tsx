@@ -1003,31 +1003,31 @@ function RefundPanel({ data, money, toText, toMinor }: PanelProps) {
                   {!data.canRefund && approval.state !== "allowed" ? (
                     <Ask approval={approval} data={data} disabled={!toMinor(amount)} detail={[sale.label, sale.lines.filter((line) => quantities[line.id]).map((line) => `${quantities[line.id]} × ${line.name}`).join(", "), reason.trim()].filter(Boolean).join(". ")} />
                   ) : (
-                  <Button
-                    type="button"
-                    tone="danger"
-                    size="lg"
-                    disabled={fetcher.state !== "idle" || toMinor(amount) === null}
-                    onClick={() =>
-                      send({
-                        intent: "refund",
-                        refund: {
-                          orderId: sale.id,
-                          amountMinor: toMinor(amount) ?? 0,
-                          lines: Object.entries(quantities)
-                            .filter(([, quantity]) => quantity > 0)
-                            .map(([lineId, quantity]) => ({ lineId, quantity })),
-                          method,
-                          reference: "",
-                          restock,
-                          reason,
-                          ...(approval.id ? { approvalId: approval.id } : {}),
-                        },
-                      })
-                    }
-                  >
-                    {w["ordering.till.refund"]}
-                  </Button>
+                    <Button
+                      type="button"
+                      tone="danger"
+                      size="lg"
+                      disabled={fetcher.state !== "idle" || toMinor(amount) === null}
+                      onClick={() =>
+                        send({
+                          intent: "refund",
+                          refund: {
+                            orderId: sale.id,
+                            amountMinor: toMinor(amount) ?? 0,
+                            lines: Object.entries(quantities)
+                              .filter(([, quantity]) => quantity > 0)
+                              .map(([lineId, quantity]) => ({ lineId, quantity })),
+                            method,
+                            reference: "",
+                            restock,
+                            reason,
+                            ...(approval.id ? { approvalId: approval.id } : {}),
+                          },
+                        })
+                      }
+                    >
+                      {w["ordering.till.refund"]}
+                    </Button>
                   )}
                 </>
               ) : null}

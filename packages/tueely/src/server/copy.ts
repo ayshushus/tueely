@@ -131,7 +131,10 @@ export async function compareSites(tueely: TueelyServerContext, test: Side): Pro
   for (const { page, name, isDifferent, isLater } of settings) {
     if (isDifferent) add(site.t("core.admin.settings"), { id: `${SETTING}:${page}`, name, state: isLater ? "older" : "changed", isTaken: false, href: null });
   }
-  return { groups: [...groups].map(([title, items]) => ({ title, items })), isEmpty: [...tables.values()].every((table) => table.real.size === 0) };
+  // What's in the site's own menu first. Core's come after, and the settings last.
+  const isCores = new Set(CORE_CONTENT.map((about) => about.title && site.t(about.title)));
+  const inOrder = [...groups].sort(([a], [b]) => Number(isCores.has(a)) - Number(isCores.has(b)));
+  return { groups: inOrder.map(([title, items]) => ({ title, items })), isEmpty: [...tables.values()].every((table) => table.real.size === 0) };
 }
 
 /** Puts these things from the test site on the real one, with what they can't do without. */

@@ -177,6 +177,8 @@ export interface ModuleDefinition<Options = unknown> {
   readonly enhances?: readonly string[];
   /** Options the site passed in its config. E.g. `catalog({ stock: true })`. */
   readonly options?: Options;
+  /** Off until the owner switches it on, on the Features page. Set by everyFeature() in tueely/features. */
+  readonly startsOff?: boolean;
   /** Settings the owner can change. Namespaced with the module name. E.g. "catalog.showSoldOut". */
   readonly settings?: Readonly<Record<string, SettingDefinition>>;
   /** Default wording, in generic terms. Presets and sites rename. */
