@@ -1,9 +1,10 @@
 // A client's folder on disk, and the programs run in it: what the `tueely`
 // command does with the files that shell.ts describes.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { SiteConfig, SiteEnv } from "../core/index.js";
 import { LOCAL_STATE, SHELL_FOLDER, shellFiles, shellFolder } from "./shell.js";
 
@@ -55,6 +56,76 @@ function write(file: string, text: string) {
   if (existsSync(file) && readFileSync(file, "utf8") === text) return;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
+}
+
+/** How long a site may take to start before the next one stops waiting for it. */
+const LONGEST_START = 90_000;
+
+/**
+ * Does one thing at a time with a client's databases on this computer. Both
+ * its sites keep them in the same place, so two that start at the same moment
+ * can find them locked, and one would then answer nothing but errors. The
+ * second waits until the first says it's done, or has ended.
+ */
+export async function inTurn<T>(root: string, work: (done: () => void) => Promise<T>): Promise<T> {
+  const note = join(root, LOCAL_STATE, "starting");
+  mkdirSync(dirname(note), { recursive: true });
+  for (let isTold = false; !claim(note); ) {
+    if (isLeftBehind(note)) {
+      rmSync(note, { force: true });
+      continue;
+    }
+    if (!isTold) console.log("The client's other site is starting. This one is next.");
+    isTold = true;
+    await sleep(150);
+  }
+  let isDone = false;
+  const done = () => {
+    if (!isDone) rmSync(note, { force: true });
+    isDone = true;
+  };
+  try {
+    return await work(done);
+  } finally {
+    done();
+  }
+}
+
+function claim(note: string): boolean {
+  try {
+    writeFileSync(note, String(process.pid), { flag: "wx" });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+}
+
+/** Whether the command that wrote it was stopped before it could take it away. */
+function isLeftBehind(note: string): boolean {
+  try {
+    if (Date.now() - statSync(note).mtimeMs > LONGEST_START) return true;
+    const pid = Number(readFileSync(note, "utf8"));
+    // Just made, and not written yet.
+    if (pid) process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    // No such program any more. When it's the note that's gone, there's nothing left to take away.
+    return (error as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
+
+/** Resolves once a site answers on this port, whatever it says, or has had long enough to. */
+export async function answers(port: number, signal: AbortSignal): Promise<void> {
+  const until = Date.now() + LONGEST_START;
+  while (!signal.aborted && Date.now() < until) {
+    try {
+      await fetch(`http://localhost:${port}/robots.txt`, { signal: AbortSignal.timeout(20_000) });
+      return;
+    } catch {
+      await sleep(150);
+    }
+  }
 }
 
 /** The program a package brings along, such as wrangler's, from the client's own dependencies. */

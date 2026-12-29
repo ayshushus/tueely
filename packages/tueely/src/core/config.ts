@@ -21,8 +21,8 @@ import type { AdminNavLink, ModuleDefinition, ModuleRoute, NavPlace, RouteArea, 
 import { ADJUSTABLE_ROLES, STAFF_ROLES, type AdjustableRole, type PermissionDefinition, type StaffRole } from "./permissions.js";
 import type { PresetDefinition } from "./preset.js";
 import type { SiteEnv } from "./stage.js";
-import { siteWords, type Names } from "./names.js";
-import { createTranslator, type Translate, type Vocabulary } from "./vocabulary.js";
+import { manyOf, siteWords, type Names } from "./names.js";
+import { createTranslator, RENAMED_WORDS, type Translate, type Vocabulary } from "./vocabulary.js";
 
 export interface SiteInfo {
   /** The business name, shown in the header and page titles. */
@@ -451,6 +451,26 @@ function isAt(path: string, routes: readonly ResolvedRoute[]): boolean {
     if (!path.startsWith("/") || /^([:*]|$)/.test(resolvedPath)) return false;
     return own.at(-1) === "*" ? own.slice(0, -1).every((part, index) => part === parts[index]) : own.length === parts.length && own.every((part, index) => part.startsWith(":") || part === parts[index]);
   });
+}
+
+/**
+ * The keys in a site's own words, addresses and settings that none of its
+ * features has, each with the part of the config it's in. They do nothing, so
+ * they're most often a typing mistake. It isn't an error, because a feature
+ * can stop having a word, and a site shouldn't stop for that.
+ */
+export function unusedKeys({ modules, vocabulary = {}, paths = {}, settings = {} }: SiteConfig): string[] {
+  const names = modules.flatMap((mod) => Object.keys(mod.names ?? {}));
+  const known = {
+    vocabulary: new Set([CORE_VOCABULARY, RENAMED_WORDS, ...modules.map((mod) => mod.vocabulary ?? {})].flatMap((words) => Object.keys(words)).concat(names, names.map(manyOf))),
+    paths: new Set([CORE_ROUTES, ...modules.map((mod) => mod.routes ?? [])].flatMap((routes) => routes.map((route) => route.id))),
+    settings: new Set([CORE_SETTINGS, ...modules.map((mod) => mod.settings ?? {})].flatMap((own) => Object.keys(own))),
+  };
+  return Object.entries({ vocabulary, paths, settings }).flatMap(([part, own]) =>
+    Object.keys(own)
+      .filter((key) => !known[part as keyof typeof known].has(key))
+      .map((key) => `${part}: "${key}"`),
+  );
 }
 
 /** Checks that each name the site gives is one of its features', and has a word for one and for many. */

@@ -10,13 +10,14 @@ The design has one idea: the business's name, painted across the top like the si
 
 | To change | Where | Who |
 | --- | --- | --- |
-| The name, words, contact details, hours | `tueely.config.ts` to begin with, then the admin | Developer, then owner |
+| The name, contact details, hours | `tueely.config.ts` to begin with, then the admin | Developer, then owner |
+| What its things are called, and any other word | `names` and `vocabulary` in `tueely.config.ts` ([how](FEATURES.md#what-things-are-called)) | Developer |
 | Colours, corners, the logo, and how pages start | `theme.css` and the config's `site`, or the admin's Look page | Developer or owner |
 | Typefaces | `theme.css` | Developer |
 | The home page, other pages, the menu | The admin | Owner and editors |
-| Which features there are | `tueely.config.ts`, then the admin's Features page | Developer, then owner |
+| Which features are on | `tueely.config.ts` to begin with, then the admin's Features page | Developer, then owner |
 
-`app/root.tsx`, `app/routes.ts`, `app/entry.server.tsx` and `workers/app.ts` only import from the package, and are the same in every site.
+Try any of it on the [test site](DEV-AND-PROD.md) first.
 
 ## Colours
 
@@ -188,7 +189,7 @@ Photos in the site's `public/` folder have addresses like `/photos/room.webp`. P
 
 ## Pages of a site's own
 
-Most new pages don't need code: the owner writes them in the admin. For one that does, add a route before the package's. It gets the same header and footer, and wins when both have the same address:
+Most new pages don't need code: the owner writes them in the admin. For one that does, the site keeps [an app folder of its own](OWN-APP.md), with a route before the package's. The page gets the same header and footer, and wins when both have the same address:
 
 ```ts
 // app/routes.ts
@@ -232,7 +233,7 @@ Add the page to `/sitemap.xml` with the config's `sitemap`, and to the menu with
 
 ## A frame of a site's own
 
-`app/root.tsx` passes on everything from `tueely/site`: the page's `<html>`, the frame, and what shows when something is missing or breaks. A site that needs a different header can write only that part and keep the rest:
+In a site with [an app folder of its own](OWN-APP.md), `app/root.tsx` passes on everything from `tueely/site`: the page's `<html>`, the frame, and what shows when something is missing or breaks. One that needs a different header can write only that part and keep the rest:
 
 ```tsx
 // app/root.tsx
@@ -275,7 +276,7 @@ html {
 
 Up to 0.3.0 a site drew its own header, footer and home page. Those keep working after an upgrade, and so does its own page for errors. The package's own pages in them, such as the menu, the checkout and the admin, take the new design in the site's own colours and typefaces, with the settings they had. The Look page isn't in their admin, because nothing there would use what it saves. To move one over:
 
-1. Replace `app/root.tsx`, `app/routes.ts` and `app/entry.server.tsx` with the lines in [Getting started](GETTING-STARTED.md#1-create-the-files).
+1. Replace `app/root.tsx`, `app/routes.ts` and `app/entry.server.tsx` with the lines in [A site with an app folder of its own](OWN-APP.md#the-files). Once nothing in the folder is the site's own any more, [it can go](OWN-APP.md#going-back).
 2. Move the colours from `theme/tokens.css` to `theme.css`, after a look.
 3. Add `website()` to the modules, for the home page, and take out the site's own.
 4. Copy and apply the new migrations, then fill in the home page in the admin.

@@ -23,19 +23,14 @@ export default defineConfig({
 });
 ```
 
-**2. Let the Worker send.**
-
-```jsonc
-// wrangler.jsonc
-"send_email": [{ "name": "EMAIL" }]
-```
-
-**3. Set up the address with Cloudflare**, in its dashboard, under Compute, then Email Service. The domain's DNS has to be on Cloudflare.
+**2. Set up the address with Cloudflare**, in its dashboard, under Compute, then Email Service. The domain's DNS has to be on Cloudflare.
 
 - Under **Email Sending**, choose **Onboard Domain** and pick the domain of the address above.
 - Under **Email Routing**, then **Destination Addresses**, add each address that gets notices, such as `hello@example.com`. Cloudflare writes to it, and someone presses the link in that email once. It can be a mailbox anywhere, and nothing about the mailbox changes.
 
-**4. Deploy**, open **Email** in the admin, and press **Send a test**.
+**3. Deploy**, open **Email** in the admin, and press **Send a test**.
+
+A site with [an app folder of its own](OWN-APP.md) also needs `"send_email": [{ "name": "EMAIL" }]` in its `wrangler.jsonc`. For every other one the `tueely` command sees to that.
 
 ### What it costs
 
@@ -95,9 +90,13 @@ They're drawn in the site's own colours, with its name at the top.
 - **Nobody can use the site to send junk.** An automatic reply goes to an address nobody has checked, so it never repeats what was typed. It greets someone by name only when what they typed is plainly a name. One address gets at most five a day.
 - **A flood of forms can't run up a bill.** A site sends at most 400 emails a day.
 
+## On the test site
+
+The [test site](DEV-AND-PROD.md) writes only to people who have signed in to it. Its messages, orders and bookings are made up, and an address somebody typed there may well be a real person's. The Email page lists the others as not sent, and says why.
+
 ## On your own computer
 
-`pnpm dev` doesn't deliver anything. The terminal says who each email is for and where it was saved, as a file to open in a browser. The Email page lists it as sent.
+`tueely dev` doesn't deliver anything. The terminal says who each email is for and where it was saved, as a file to open in a browser. The Email page lists it as sent. The test site's rule holds here too, so to see an email to an address, sign in with it first.
 
 ## When one doesn't arrive
 
@@ -105,9 +104,10 @@ The Email page says what the mail service answered:
 
 | It says | What to do |
 | --- | --- |
-| There's nothing to send email with yet | Add `send_email` to `wrangler.jsonc` and deploy (step 2) |
-| It only sends to addresses that were confirmed | Confirm that address (step 3). For automatic replies, the account needs the paid plan. |
-| The address emails come from isn't set up | Onboard its domain (step 3). It can take a few minutes, and up to a day. |
+| There's nothing to send email with yet | Deploy once more with `mail` in the config (step 1). With an app folder of its own, add `send_email` to `wrangler.jsonc` too. |
+| The test site only writes to people who have signed in to it | Sign in there with that address, or try it on the real site |
+| It only sends to addresses that were confirmed | Confirm that address (step 2). For automatic replies, the account needs the paid plan. |
+| The address emails come from isn't set up | Onboard its domain (step 2). It can take a few minutes, and up to a day. |
 | Too many emails today | They start again tomorrow. A new account may send only a few to people whose address isn't confirmed, and more as time goes on. |
 | That address didn't take the email | It has a typing mistake, or its mailbox is full or gone |
 
@@ -115,7 +115,7 @@ If it says "Sent" and it isn't there, look in the junk folder.
 
 ## Another mail service
 
-A site that sends its email with someone else gives the Worker a function for it. It gets the Worker's secrets and returns something with a `send`:
+A site with [an app folder of its own](OWN-APP.md) can send its email with someone else, by giving the Worker a function for it. It gets the Worker's secrets and returns something with a `send`:
 
 ```ts
 // workers/app.ts

@@ -2,8 +2,8 @@
 // asked for the real one with --prod.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { resolveSite, type SiteEnv } from "../core/index.js";
-import { deployBuilt, prepare, reactRouter, vite, wrangler, type Client, type Ran } from "./client.js";
+import { resolveSite, unusedKeys, type SiteEnv } from "../core/index.js";
+import { answers, deployBuilt, inTurn, prepare, reactRouter, vite, wrangler, type Client, type Ran } from "./client.js";
 import { migrationSources, planMigrations, writeMigrations, type MigrationPlan } from "./migrations.js";
 import { cloudflareName, LOCAL_STATE, SHELL_FOLDER } from "./shell.js";
 
@@ -68,8 +68,15 @@ const lastMigration = (root: string) =>
     .sort()
     .at(-1) ?? "";
 
+/** Says which keys in the config do nothing, because no feature has them. */
+function sayUnused({ config, configFile }: Client): void {
+  const unused = unusedKeys(config);
+  if (unused.length > 0) console.warn(`\nNothing here has these, so they do nothing. Look for a typing mistake in ${configFile}:\n${unused.map((key) => `  ${key}`).join("\n")}\n`);
+}
+
 /** Everything a site on this computer needs before it runs. */
 async function ready(client: Client, { env, content = null }: SiteOptions): Promise<void> {
+  sayUnused(client);
   copyMigrations(client);
   // The real site copies to and from the test site, so that one's database has to be there too.
   if (env === "prod" && client.config.site.testUrl) {
@@ -84,14 +91,24 @@ function sayWhere({ config }: Client, env: SiteEnv, port: number) {
   console.log(`\n${config.site.name}, ${kind(env)}: http://localhost:${port}\nIts admin: http://localhost:${port}/admin (on this computer any address signs in)\n`);
 }
 
+/** Runs a site's server until it's stopped. The other site can start once this one answers. */
+async function serve(client: Client, env: SiteEnv, port: number, start: () => Promise<Ran>, before?: () => Promise<void>): Promise<void> {
+  const ended = new AbortController();
+  await inTurn(client.root, async (done) => {
+    await before?.();
+    sayWhere(client, env, port);
+    void answers(port, ended.signal).then(done);
+    must(await start());
+  }).finally(() => ended.abort());
+}
+
 export async function dev(client: Client, options: SiteOptions): Promise<void> {
   const { env, port = PORTS[env] } = options;
-  await ready(client, options);
-  sayWhere(client, env, port);
-  must(await reactRouter(client, env, ["dev", "--port", String(port), "--strictPort"]));
+  await serve(client, env, port, () => reactRouter(client, env, ["dev", "--port", String(port), "--strictPort"]), () => ready(client, options));
 }
 
 export async function build(client: Client, env: SiteEnv): Promise<void> {
+  sayUnused(client);
   prepare(client, env);
   must(await reactRouter(client, env, ["build"]));
 }
@@ -99,10 +116,9 @@ export async function build(client: Client, env: SiteEnv): Promise<void> {
 /** A site as it is online, on this computer. */
 export async function preview(client: Client, options: SiteOptions): Promise<void> {
   const { env, port = PORTS[env] } = options;
-  await ready(client, options);
+  await inTurn(client.root, () => ready(client, options));
   must(await reactRouter(client, env, ["build"]));
-  sayWhere(client, env, port);
-  must(await vite(client, env, ["preview", "--port", String(port), "--strictPort"]));
+  await serve(client, env, port, () => vite(client, env, ["preview", "--port", String(port), "--strictPort"]));
 }
 
 export async function deploy(client: Client, env: SiteEnv): Promise<void> {

@@ -1,10 +1,13 @@
 # Features
 
-Everything a site can have, one by one. Each is a module in the package. A site has the ones its config lists, and with the admin on, the owner can switch any of those off and on again, on the Features page.
+Everything a site can have, one by one. Each is a module in the package. Every site can have all of them: the config says which ones are on to begin with, and the owner switches any of them on and off, on the admin's Features page.
 
 ```ts
 // tueely.config.ts
-modules: [catalog({ pages: true }), ordering({ till: true }), bookings(), blog(), website()],
+modules: everyFeature({
+  on: ["catalog", "ordering", "bookings", "blog", "website"], // in the order of the menu
+  ordering: { till: true },
+}),
 ```
 
 Whichever a site has, it comes out whole. The menu, the buttons in the header, the home page and the admin are put together from the features that are on, so there's nothing to edit when one is added or taken away.
@@ -38,9 +41,22 @@ Names are the plain ones. A preset gives each the words of a kind of business: t
 
 Nearly all of them can also be a [section](WEBSITE.md#sections) of any page the owner writes. So a page about volunteering can have its form on it, and a page to support the place can have its flyers, without either being made for the other.
 
-## Choosing features in code
+## Choosing features
 
-A site imports the features it wants, so only those end up in its Worker. For anything that offers all of them (a sign-up form, an account page, a script that sets a site up), there's `tueely/features`:
+**In a site's config**, `everyFeature()` from `tueely/features` gives the site all of them:
+
+| | |
+| --- | --- |
+| `on` | The ones that are on to begin with, in the order of the menu. What they need comes along. Without it, all of them are on. The others wait on the Features page, switched off. |
+| `catalog`, `ordering`, `enquiries` | Those three have options, described [below](#each-feature): `{ ordering: { delivery: true } }` |
+
+What the owner switches on or off later counts from then on, whatever `on` says.
+
+A feature that's off has no pages, no links and no place in the admin, but its tables are there. So switching it on takes a press and no deploy. Its addresses belong to it either way: with `jobs` off, the owner can't write a page called `/jobs`.
+
+A site that should never have more than a few can list just those, and only they end up in its Worker: `modules: [catalog({ pages: true }), blog(), website()]`, each from its own entry such as `tueely/catalog`.
+
+**Anywhere else** that lets someone choose (a sign-up form, an account page, a script that sets a site up), there's the list itself:
 
 ```ts
 import { createModules, listFeatures } from "tueely/features";
@@ -56,6 +72,39 @@ const modules = createModules(["ordering", "blog"], { ordering: { till: true } }
 
 A name or an option that doesn't exist is an error, so a stored choice can't quietly lose a feature.
 
+## What things are called
+
+A school sells books, a restaurant has dishes, a workshop takes appointments. Say it once:
+
+```ts
+// tueely.config.ts
+names: {
+  "catalog.item": ["book", "books"],
+  "events.event": ["open day", "open days"],
+},
+```
+
+One and many, as they're written in the middle of a sentence. Every page, button, message, email and part of the admin that mentions one follows: "Add a book", "3 books", "Search the books". So does [Find a page](ADMIN.md#finding-the-way-around), which goes on finding things by their usual names too.
+
+| Name | To begin with | `restaurant()` | `retail()` | `school()` | `appointments()` |
+| --- | --- | --- | --- | --- | --- |
+| `catalog.item` | item | dish | product | product | product |
+| `catalog.category` | category | section | department | range | range |
+| `services.service` | service | | | program | |
+| `bookings.booking` | booking | reservation | | visit | appointment |
+| `events.event` | event | | | | |
+
+A name changes the word. It doesn't change a page's own title or its address:
+
+```ts
+vocabulary: { "catalog.title": "Our books" }, // any other text, by its key
+paths: { "catalog.index": "books" },          // the address of a page, by its id
+```
+
+The keys and ids are in each module's own file: [`src/modules/catalog/index.ts`](../packages/tueely/src/modules/catalog/index.ts) has the catalog's. A key or an id that doesn't exist is an error, so a typing mistake shows at once.
+
+**Prices.** A site where nothing has a price says so with `settings: { "catalog.showPrices": false }`. Then neither the pages nor the admin have any: no price to fill in for an item, and none in its lists. Ordering needs prices, so it brings them back.
+
 ## Switching a feature off
 
 There are two ways, for two people:
@@ -63,7 +112,8 @@ There are two ways, for two people:
 | | Who | What happens |
 | --- | --- | --- |
 | On the admin's **Features** page | The owner | At once, without a deploy. Its pages answer "not found", and its links, buttons, settings and admin pages go. Whatever needs it goes too. |
-| By taking it out of `tueely.config.ts` | A developer | With the next deploy. The same, and its code is no longer in the Worker. |
+| By taking it out of the config's `on` | A developer | On a new site it starts off. On one that's running, what the owner chose stays. |
+| By not listing it at all: `modules: [blog(), website()]` | A developer | With the next deploy. The same as switching it off, and its code is no longer in the Worker. |
 
 Either way its tables stay, so nothing is lost and switching it back on brings everything back.
 
@@ -81,7 +131,7 @@ The parts of a site that aren't about one feature. The home page shows a section
 - **Sections:** the home page and any other page are put together from them: tiles, steps, photos, a video, a form, the next events. [All of them](WEBSITE.md#sections)
 - **People:** each with a photo or without, and in teams when there are several. A long text about someone shows how it begins, and opens to the rest.
 - **A help button** in the corner of every page, off to begin with. [What it does](WEBSITE.md#the-help-button)
-- **A site's own pages win:** a `route("about", ...)` listed before the package's in `app/routes.ts` shows instead.
+- **A site's own pages win:** in a site with [an app folder of its own](OWN-APP.md), a `route("about", ...)` listed before the package's shows instead.
 - **Tables:** `website_pages`, `website_faqs`, `website_people`.
 
 ### catalog
@@ -115,7 +165,7 @@ ordering({ delivery: true, shipping: true, till: true });
 [ORDERING.md](ORDERING.md) covers it all: payment, timing, stock, delivery, shipping and the till.
 
 - **Pages:** `/checkout`, `/order/<token>`, `/my-orders`, `/receipt/<token>`.
-- **Tables:** `ordering_orders`, `ordering_order_lines`, `ordering_events`, `ordering_payments`, `ordering_guest_orders`, `ordering_stripe_events`, `ordering_geocode_cache`.
+- **Tables:** `ordering_orders`, `ordering_order_lines`, `ordering_events`, `ordering_payments`, `ordering_approvals`, `ordering_guest_orders`, `ordering_stripe_events`, `ordering_geocode_cache`.
 
 ### bookings
 
@@ -192,7 +242,7 @@ A contact form asks for a name and a message. This is for everything longer: reg
 ![Writing a form: its name and questions on the left, and the form as people will see it on the right](images/form.webp)
 
 - **Questions** can be a name, an email, a phone number, an address, a short or a long answer, a number, a date, one or several from a list, one of the site's services, a box to agree to something, or a file. Headings split a long form into parts, and two short questions can share a line.
-- **Files:** a PDF, a Word document or a photo, up to 10 MB with an [R2 bucket](GETTING-STARTED.md#6-photos-and-files-d1-or-r2) and 1.5 MB without. Only people who may read answers can open them.
+- **Files:** a PDF, a Word document or a photo, up to 10 MB with an [R2 bucket](ADMIN.md#photos-and-other-files) and 1.5 MB without. Only people who may read answers can open them.
 - **Private questions,** for health or money: their answers are left out of every email.
 - **A long form isn't lost.** What someone types stays in their browser until they send it, except in private questions, so they can come back to it.
 - **Answers** come to one page, each with a status and a note for staff, and as a spreadsheet for each form. They can also go out as an [email](EMAIL.md), to addresses of the form's own. A form can delete them after a few months or years.
@@ -261,10 +311,10 @@ Visits a day, the pages people open, where they came from, and phones against co
 
 **Pictures and short addresses.** A post, an event, a program or a dish can be saved as a picture in the site's own look, to post or to print, with an address on it that's short enough to type. [PICTURES.md](PICTURES.md)
 
-The tables behind settings, the admin and sign-in: `core_settings` (what the owner changed), `core_staff`, `core_sessions`, `core_trusted_devices` and `core_rate_events` (the team, who is signed in, and wrong codes), `core_activity` (who changed what), `core_editing` (who has what open right now), `core_mail` (the emails of the last 30 days), `core_short_addresses` (`example.com/winter`), and `core_media` and `core_files` (uploaded photos and other files; with an R2 bucket, the files themselves are there).
+The tables behind settings, the admin and sign-in: `core_settings` (what the owner changed), `core_staff`, `core_sessions`, `core_access_requests` and `core_rate_events` (the team, who is signed in, who asked to be let in, and sign-ins that didn't work), `core_activity` (who changed what), `core_editing` (who has what open right now), `core_mail` (the emails of the last 30 days), `core_short_addresses` (`example.com/winter`), and `core_media` and `core_files` (uploaded photos and other files; with an R2 bucket, the files themselves are there).
 
 Money is stored in the smallest unit of the site's currency: `1295` is $12.95.
 
 ## Not in the package
 
-What one business does its own way is built in that site: a page in `app/routes/`, or a module of its own ([how](ARCHITECTURE.md#customising-a-client-the-rungs)). What every business could use is a feature here. [ARCHITECTURE.md](ARCHITECTURE.md#where-module-lines-go) has the questions that decide which it is.
+What one business does its own way is built in that site: a module of its own, or a page in [an app folder of its own](OWN-APP.md) ([how](ARCHITECTURE.md#customising-a-client-the-rungs)). What every business could use is a feature here. [ARCHITECTURE.md](ARCHITECTURE.md#where-module-lines-go) has the questions that decide which it is.

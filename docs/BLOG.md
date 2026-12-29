@@ -4,13 +4,9 @@ The `blog` module is for posts of any kind: news, recipes, advice, what changed 
 
 ```ts
 // tueely.config.ts
-import { blog } from "tueely/blog";
-
-modules: [blog(), website()],
+modules: everyFeature({ on: ["blog", "website"] }),
 admin: true, // posts are written there
 ```
-
-Then `tueely migrations` and `wrangler d1 migrations apply` add its tables, as with any module.
 
 ## Who can do what
 

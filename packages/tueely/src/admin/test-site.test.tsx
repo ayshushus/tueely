@@ -52,6 +52,17 @@ describe("the page between the two sites", () => {
     expect(later).not.toContain("This site is still empty.");
   });
 
+  it("never ticks what's newer on the real one by itself", async () => {
+    const announce = (site: TestDatabase, text: string, at: string) => site.sqlite.prepare("INSERT INTO core_settings (key, value, updated_at) VALUES ('core.announcement', ?, ?)").run(JSON.stringify(text), at);
+    write(test, "about", "About us");
+    announce(test, "Tried on Monday", "2026-01-01T00:00:00.000Z");
+    announce(real, "Said on Friday", "2026-01-05T00:00:00.000Z");
+    const { html } = await open(await onReal());
+    expect(html).toContain("This site is still empty.");
+    expect(html).toContain("Newer here");
+    expect(html).toContain("Put it on the real site");
+  });
+
   it("puts one on the real site, and says so on both", async () => {
     write(test, "team", "Our team");
     const { actionData, html } = await open(await onReal(), { intent: "take", take: "website_pages:team" });

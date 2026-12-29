@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineConfig, resolveSite, type SiteConfig } from "./config.js";
+import { defineConfig, resolveSite, unusedKeys, type SiteConfig } from "./config.js";
 import { defineModule, type ModuleDefinition } from "./module.js";
 import { definePreset } from "./preset.js";
 import { settingInput } from "./settings.js";
@@ -378,6 +378,25 @@ describe("resolveSite: admin", () => {
     expect(site.settings.get("core.announcement")?.module).toBe("core");
     expect(site.settings.get("catalog.showSoldOut")?.module).toBe("catalog");
     expect(site.settingDefault("core.announcement")).toBe("");
+  });
+});
+
+describe("unusedKeys", () => {
+  it("finds what a config names that no feature has", () => {
+    const config: SiteConfig = {
+      site: { name: "Test" },
+      modules: [{ ...catalog, names: { "catalog.item": ["item", "items"] } }],
+      names: { "catalog.item": ["book", "books"] },
+      vocabulary: { "catalog.title": "Our books", "catalog.items": "Reading", "core.find.off": "Not in use", "catalog.titel": "Our books" },
+      paths: { "catalog.index": "books", "core.signIn": "admin/hello", "catalog.idnex": "books" },
+      settings: { "catalog.showSoldOut": false, "core.showInSearch": false, "catalog.showSoldout": false, "blog.layout": "list" },
+    };
+    expect(unusedKeys(config)).toEqual(['vocabulary: "catalog.titel"', 'paths: "catalog.idnex"', 'settings: "catalog.showSoldout"', 'settings: "blog.layout"']);
+  });
+
+  it("has nothing to say about a word under its old name, or a config without any", () => {
+    expect(unusedKeys({ site: { name: "Test" }, modules: [catalog], vocabulary: { "catalog.admin.photoUrl": "Its address" } })).toEqual([]);
+    expect(unusedKeys({ site: { name: "Test" }, modules: [] })).toEqual([]);
   });
 });
 

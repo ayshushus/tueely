@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ let fleet: string;
 beforeEach(() => {
   fleet = mkdtempSync(join(tmpdir(), "tueely-fleet-"));
   mkdirSync(join(fleet, "clients/demo"), { recursive: true });
+  writeFileSync(join(fleet, "pnpm-workspace.yaml"), 'packages: ["clients/*"]\n');
   writeFileSync(join(fleet, "clients/demo/tueely.config.ts"), "");
   writeFileSync(join(fleet, "clients/demo/package.json"), JSON.stringify({ name: "@fleet/demo" }));
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -32,6 +33,19 @@ describe("tueely new", () => {
     expect(config).toContain('url: "https://lantern.example",');
     expect(config).toContain('testUrl: "https://lantern.tuee.ly",');
     expect(read("README.md")).toContain("`tueely-lantern-prod`");
+    expect(existsSync(join(fleet, "clients/lantern/pnpm-workspace.yaml"))).toBe(false);
+  });
+
+  it("adds what a repository of its own needs, when it's on its own", () => {
+    rmSync(join(fleet, "pnpm-workspace.yaml"));
+    rmSync(join(fleet, "clients"), { recursive: true });
+    newClient(fleet, ["lantern"], { name: "Lantern" }, "1.2.3");
+    const file = (path: string) => readFileSync(join(fleet, "lantern", path), "utf8");
+    expect(JSON.parse(file("package.json"))).toMatchObject({ name: "lantern", dependencies: { react: expect.stringMatching(/^\^\d/) } });
+    expect(file("pnpm-workspace.yaml")).toContain("workerd: true");
+    // Secrets on this computer never go in the repository.
+    expect(file(".gitignore").split("\n")).toContain(".dev.vars*");
+    expect(JSON.parse(file("tsconfig.json"))).toMatchObject({ include: ["tueely.config.ts"] });
   });
 
   it.each(["restaurant", "retail", "appointments", "school"])("makes a config that works for %s, with every feature and only some of them on", async (preset) => {

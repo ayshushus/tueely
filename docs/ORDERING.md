@@ -4,17 +4,17 @@ The `ordering` module turns the catalog into a shop: an Add button on every item
 
 ```ts
 // tueely.config.ts
-import { catalog } from "tueely/catalog";
-import { ordering } from "tueely/ordering";
+import { everyFeature } from "tueely/features";
 
 export default defineConfig({
   // …
   admin: true, // staff need it to see the orders
-  modules: [catalog({ stock: true }), ordering({ delivery: true, shipping: true, till: true })],
+  modules: everyFeature({
+    on: ["catalog", "ordering", "website"],
+    ordering: { delivery: true, shipping: true, till: true },
+  }),
 });
 ```
-
-Then `tueely migrations` and `wrangler d1 migrations apply` add its tables, as with any module.
 
 | Page | Who | What |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Then `tueely migrations` and `wrangler d1 migrations apply` add its tables, as w
 | `/admin/delivery` | Managers | With `delivery`: where deliveries start from, and a test of the fee for an address |
 | `/admin/shipping` | Managers | With `shipping`: what sending an order costs, by place, and what can go |
 | `/admin/orders/:id/slip` | Staff | With `shipping`: a packing slip to print, with the address and what goes in |
+| `/admin/approvals` | Managers | With `till`: discounts and refunds that someone at the till asks for |
 | `/driver` | Drivers | With `delivery`: today's deliveries, with directions and a call button |
 | `/till` | Staff | With `till`: sales over the counter, collecting orders paid in store, and refunds |
 
@@ -41,7 +42,17 @@ Customers pay online by card through Stripe Checkout, or in person: when they co
 | `STRIPE_SECRET_KEY` | A secret key (`sk_live_…`) or a restricted key (`rk_live_…`) from the Stripe dashboard. With a test key (`sk_test_…`), every card order is marked as a test. |
 | `STRIPE_WEBHOOK_SECRET` | The webhook's signing secret (`whsec_…`) |
 
-In the Stripe dashboard, add a webhook endpoint at `https://<the site>/api/stripe/webhook` sending these events:
+The [test site and the real site](DEV-AND-PROD.md) each have their own two. The test site takes only Stripe's **test** keys, so nobody can pay there by accident: with a live key, it's as if there were none. To try a payment on it, use one of [Stripe's test cards](https://docs.stripe.com/testing).
+
+```bash
+tueely wrangler secret put STRIPE_SECRET_KEY          # sk_test_…
+tueely wrangler secret put STRIPE_WEBHOOK_SECRET
+
+tueely wrangler secret put STRIPE_SECRET_KEY --prod   # sk_live_…
+tueely wrangler secret put STRIPE_WEBHOOK_SECRET --prod
+```
+
+In the Stripe dashboard, add a webhook endpoint at `https://<the site>/api/stripe/webhook`: in test mode for the test site, in live mode for the real one. Both send these events:
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: the order was paid, and goes on the board;
 - `checkout.session.expired` and `checkout.session.async_payment_failed`: it wasn't, so the order closes and its stock goes back;
@@ -63,7 +74,7 @@ Orders placed under a name starting with "Test", and every card order made with 
 
 ## Timing
 
-An order placed for as soon as possible is promised for now plus the preparation time, plus any busy time staff add from the board. Customers can also pick a time, every 15 minutes, up to three days ahead. All of it follows the opening hours on the admin's hours page, including holidays, and orders stop 15 minutes before closing. Each of those numbers is a setting.
+An order placed for as soon as possible is promised for now plus the preparation time, plus any busy time staff add from the board. Customers can also pick a time, every 15 minutes, up to three days ahead. All of it follows the opening hours on the admin's hours page, special days included, and orders stop 15 minutes before closing. Each of those numbers is a setting.
 
 A category can have times of its own (lunch, 11:00 to 15:00, set on the category in the admin). Its items can then only be ordered for a time inside them.
 
@@ -98,13 +109,15 @@ The site doesn't buy labels or ask carriers for their prices: staff do that wher
 
 ## The till
 
-With `ordering({ till: true })`, staff with the till permission open `/till` on a tablet or a computer at the counter. It's built for a till where people take turns: sign in with a PIN (`admin: { signIn: ["pin"] }`), and tick "trust this device" once.
+With `ordering({ till: true })`, staff with the till permission open `/till` on a tablet or a computer at the counter. Whoever is at it signs in with their own Google account, as everywhere in the admin, so each sale has the name of who made it.
 
 - **Sell:** tap items, or search and scan barcodes and codes, add a line typed in, take a discount, and take payment by cash (with change), card or mobile money, or a mix. Each sale gets a receipt number and a printable receipt. A sale is recorded once even if the network makes the till send it twice.
 - **Collect:** online orders to be paid in store, ready ones first. Taking the payment completes the order.
 - **Refund:** part or all of a sale, with the items back in stock if they can be sold again.
 
-A discount or a refund by someone without that permission needs a manager to type their PIN, and the activity log records who approved it. The receipt's header and footer, and what mobile money is called, are settings.
+Someone who may not give a discount or a refund presses **Ask a manager**. It shows up at once on the manager's own phone, in the admin under **Approvals**, with the amount and what it's for. They allow it or not, and the till goes on. An answer counts once, for that sale and no more than that amount, and for half an hour. The activity log records who asked and who allowed it. Nobody types anything secret on a till that everyone uses.
+
+The receipt's header and footer, and what mobile money is called, are settings.
 
 ## Limits
 

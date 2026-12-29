@@ -70,7 +70,12 @@ export function clientFiles(client: NewClient, { version, packages }: { readonly
         private: true,
         type: "module",
         scripts: { dev: "tueely dev" },
-        dependencies: Object.fromEntries(Object.entries({ ...packages, tueely: version }).sort(([a], [b]) => (a < b ? -1 : 1))),
+        // The package takes any later version of some. A new site starts within the ones it was tested with.
+        dependencies: Object.fromEntries(
+          Object.entries({ ...packages, tueely: version })
+            .map(([name, range]) => [name, range.replace(/^>=/, "^")] as const)
+            .sort(([a], [b]) => (a < b ? -1 : 1)),
+        ),
       },
       null,
       2,
@@ -133,7 +138,9 @@ export default defineConfig({
   // What the settings start as, until the owner changes them.
   // settings: { "core.announcement": "Closed on Monday." },
 
-  // Any of the site's words. The Features page and the docs say which there are.
+  // What its things are called, one and many. Every page, message and part of the admin that names one follows.
+  // names: { "catalog.item": ["book", "books"], "events.event": ["open day", "open days"] },
+  // Any other of the site's words, by its key: docs/FEATURES.md in tueely/tueely says where they are.
   // vocabulary: { "catalog.title": "Our books" },
 
   // Old addresses that take people to new ones.
@@ -197,6 +204,35 @@ pnpm tueely deploy --prod  # puts the real one online
   };
 }
 
+/** What a client's folder also needs when it isn't in a repository of several, which has these for all of them. */
+const ALONE: Readonly<Record<string, string>> = {
+  "pnpm-workspace.yaml": `# esbuild and workerd, which build the site and run it on your computer, fetch
+# a part of theirs when they're installed. pnpm only lets the ones listed here.
+allowBuilds:
+  esbuild: true
+  workerd: true
+`,
+  ".gitignore": `node_modules/
+.tueely/
+.wrangler/
+.dev.vars*
+`,
+  // For your editor, so that it knows what the config may say.
+  "tsconfig.json": `${JSON.stringify(
+    { compilerOptions: { target: "es2023", module: "esnext", moduleResolution: "bundler", strict: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["tueely.config.ts"] },
+    null,
+    2,
+  )}\n`,
+};
+
+/** Whether a folder is in a repository of several packages, such as one with every client. */
+function isShared(folder: string): boolean {
+  for (let at = folder; ; at = dirname(at)) {
+    if (existsSync(join(at, "pnpm-workspace.yaml"))) return true;
+    if (dirname(at) === at) return false;
+  }
+}
+
 /** Makes the folder, beside whatever is there already. */
 export function newClient(cwd: string, words: readonly string[], options: Readonly<Record<string, unknown>>, version: string): void {
   const id = words[0];
@@ -211,7 +247,7 @@ export function newClient(cwd: string, words: readonly string[], options: Readon
   if (existsSync(root)) throw new Error(`${root} is there already.`);
 
   const { peerDependencies } = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")) as { peerDependencies: Record<string, string> };
-  for (const [path, text] of Object.entries(clientFiles(client, { version, packages: peerDependencies }))) {
+  for (const [path, text] of Object.entries({ ...clientFiles(client, { version, packages: peerDependencies }), ...(isShared(parent) ? {} : ALONE) })) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -220,7 +256,7 @@ export function newClient(cwd: string, words: readonly string[], options: Readon
   const online = [...addressesOf(client.testUrl ?? undefined), ...addressesOf(client.url ?? undefined)];
   console.log(`Made ${root} for ${client.name}.
 
-  1. pnpm install, then in that folder: pnpm tueely dev
+  1. In that folder: pnpm install, then pnpm tueely dev
   2. Make it theirs: tueely.config.ts, theme.css, and their logo in public/.
      Everything else goes in through the admin, which says what's left to do.
   3. pnpm tueely deploy puts the test site online, and pnpm tueely deploy --prod the real one.${online.length > 0 ? `\n     Their addresses' domains have to be on the same Cloudflare account: ${online.join(", ")}.` : "\n     Give each its address in tueely.config.ts first."}`);

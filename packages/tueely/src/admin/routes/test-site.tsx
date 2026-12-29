@@ -140,6 +140,9 @@ function HowTo({ data }: { readonly data: Data }) {
   );
 }
 
+/** What "all of these" ticks. Not what's newer on the real site: taking that puts an older one back, so it's ticked by itself. */
+const usualOf = ({ items }: CopyGroup) => items.filter((item) => !item.isTaken && item.state !== "older").map((item) => item.id);
+
 /** On the real one: from the test site to here, and from here to the test site. */
 function Copying({ data }: { readonly data: Data }) {
   const { words: w, groups, isEmpty, lastToTest, lastToReal } = data;
@@ -147,7 +150,7 @@ function Copying({ data }: { readonly data: Data }) {
   const { left, busy } = copier;
   const free = groups.flatMap((group) => group.items.filter((item) => !item.isTaken).map((item) => item.id));
   // A new real site takes everything, unless someone says otherwise.
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(isEmpty ? free : []));
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(isEmpty ? groups.flatMap(usualOf) : []));
   const chosen = free.filter((id) => ticked.has(id));
   const tick = (ids: readonly string[], on: boolean) => setTicked((before) => new Set(on ? [...before, ...ids] : [...before].filter((id) => !ids.includes(id))));
   // More than fits on a screen or two starts folded up, with only how many there are of each kind.
@@ -211,19 +214,20 @@ function Going({ children }: { readonly children: ReactNode }) {
 function Group({ group, ticked, tick, opens, words: w }: { readonly group: CopyGroup; readonly ticked: ReadonlySet<string>; readonly tick: (ids: readonly string[], on: boolean) => void; readonly opens: boolean; readonly words: Words }) {
   const list = useId();
   const [open, setOpen] = useState(!opens);
-  const free = group.items.filter((item) => !item.isTaken).map((item) => item.id);
-  const on = free.filter((id) => ticked.has(id)).length;
+  const usual = usualOf(group);
+  const on = group.items.filter((item) => !item.isTaken && ticked.has(item.id)).length;
+  const isAll = usual.length > 0 && usual.every((id) => ticked.has(id));
   const all = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (all.current) all.current.indeterminate = on > 0 && on < free.length;
-  }, [on, free.length]);
+    if (all.current) all.current.indeterminate = on > 0 && !isAll;
+  }, [on, isAll]);
   const box = "size-4.5 shrink-0 accent-[var(--color-link)]";
   return (
     <fieldset className="border-b border-border last-of-type:border-0">
       <legend className="sr-only">{group.title}</legend>
       <div className="flex items-center gap-3 bg-muted/60 pl-5 pr-3 text-sm sm:pl-6 sm:pr-4">
         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
-          <input ref={all} type="checkbox" checked={free.length > 0 && on === free.length} disabled={free.length === 0} onChange={(event) => tick(free, event.target.checked)} aria-label={`${group.title}: ${w["core.testSite.all"]}`} className={box} />
+          <input ref={all} type="checkbox" checked={isAll} disabled={usual.length === 0} onChange={(event) => tick(event.target.checked ? usual : group.items.map((item) => item.id), event.target.checked)} aria-label={`${group.title}: ${w["core.testSite.all"]}`} className={box} />
           <span className="font-bold">{group.title}</span>
           <span className="type-figures ml-auto text-muted-foreground">{fillWords(w["core.testSite.count"], { ticked: on, count: group.items.length })}</span>
         </label>

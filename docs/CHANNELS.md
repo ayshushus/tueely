@@ -4,13 +4,9 @@ The `channels` module is for a place that already posts somewhere: a teacher who
 
 ```ts
 // tueely.config.ts
-import { channels } from "tueely/channels";
-
-modules: [channels(), website()],
+modules: everyFeature({ on: ["channels", "website"] }),
 admin: true, // channels are connected there
 ```
-
-Then `tueely migrations` and `wrangler d1 migrations apply` add its tables, as with any module.
 
 With `school()` the pages are at `/classes`, and with `restaurant()` at `/kitchen`. Every other site's are at `/channels`. [When it's live](#when-its-live) and [quotes and reminders](#quotes-and-reminders) have pages of their own.
 
@@ -41,11 +37,12 @@ Telegram tells nobody about new posts except [a bot](https://core.telegram.org/b
 
 ### Set it up once
 
-1. On Telegram, write to [@BotFather](https://t.me/BotFather) and send it `/newbot`. It asks for a name and an address, and answers with a **token**. Make one for each site, because a bot tells one site at a time.
-2. Give the token to the site as a secret. It's the key to the bot, so it never goes in `wrangler.jsonc` or the repository.
+1. On Telegram, write to [@BotFather](https://t.me/BotFather) and send it `/newbot`. It asks for a name and an address, and answers with a **token**. A bot tells one site at a time, so every business has its own.
+2. Give the token to the site as a secret. It's the key to the bot, so it never goes in the config or the repository.
 
    ```bash
-   pnpm wrangler secret put TELEGRAM_BOT_TOKEN
+   tueely wrangler secret put TELEGRAM_BOT_TOKEN          # the test site, to try it
+   tueely wrangler secret put TELEGRAM_BOT_TOKEN --prod   # the real site
    ```
 
 3. In the admin, open **Channels** and press **Connect Telegram**.
@@ -54,7 +51,9 @@ Telegram tells nobody about new posts except [a bot](https://core.telegram.org/b
 
 From then on the owner does nothing. A second channel is steps 4 and 5 again, on a page of its own or on the same one.
 
-This works on the live site only, because Telegram can't reach one that's running on your own computer.
+Telegram can't reach a site that's running on your own computer, so this needs one that's online.
+
+**The test site and the real one.** With one bot, connect it to the test site first and look at how the classes come out. When it's right, press **Connect Telegram** on the real site, which takes the bot over, and [take the pages over](DEV-AND-PROD.md#putting-something-on-the-real-site). From then on new posts arrive on the real site, and on the test site whenever it's brought up to date. Its photos and recordings are then passed on by the real one. To have new posts on both by themselves, give the test site a bot of its own.
 
 ### What comes in
 
@@ -170,7 +169,7 @@ From Telegram, words and photos come in, and from a group only its administrator
 
 **In the site's own look, to send on.** Each card has two buttons: one to share its link, and one to save it as [a picture](PICTURES.md) with the business's colours, logo and address on it. So what a group sends as plain words, it gets back as something to post. The team has the same button beside each one in the admin, with more to choose from.
 
-A picture like that is made on the phone or computer of whoever presses the button. The site keeps none of them, so there's nothing to store and nothing to clear out. A photo that came from Telegram stays there too. Only one that somebody adds by hand is in the site's own [storage](GETTING-STARTED.md#6-photos-and-files-d1-or-r2), until its quote is deleted.
+A picture like that is made on the phone or computer of whoever presses the button. The site keeps none of them, so there's nothing to store and nothing to clear out. A photo that came from Telegram stays there too. Only one that somebody adds by hand is in the site's own [storage](ADMIN.md#photos-and-other-files), until its quote is deleted.
 
 ## YouTube
 
@@ -182,7 +181,7 @@ A playlist is the way to bring in only some of a channel's videos. One that's un
 
 Every page in the admin has **Add something yourself**: paste an address from the table above, or drop in recordings from a computer. A page can also be started without any channel, for exactly that.
 
-Recordings from a computer take storage, and so does a picture somebody adds to a quote: an [R2 bucket](GETTING-STARTED.md#6-photos-and-files-d1-or-r2) for files up to 1 GB, or up to 1.5 MB each without one. If they're already on Telegram, YouTube or Google Drive, there's no need for it. A recording that's in a file on another site can also be added by the file's address: it plays here, and stays there.
+Recordings from a computer take storage, and so does a picture somebody adds to a quote: an [R2 bucket](ADMIN.md#photos-and-other-files) for files up to 1 GB, or up to 1.5 MB each without one. If they're already on Telegram, YouTube or Google Drive, there's no need for it. A recording that's in a file on another site can also be added by the file's address: it plays here, and stays there.
 
 ### In an order of your own
 

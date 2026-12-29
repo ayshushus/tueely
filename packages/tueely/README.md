@@ -3,14 +3,19 @@
 Tueely's open-source npm package for restaurants and other small businesses (SMBs), from shops and salons to schools and charities: a finished website, with its menu, catalogue or classes, online ordering, delivery and shipping, bookings, forms, events, a blog, a till and an admin, on Cloudflare Workers, React Router and D1. See it at [demo.tuee.ly](https://demo.tuee.ly).
 
 ```bash
-pnpm add tueely
+pnpm dlx tueely new example --name "Example Café"   # a folder with its settings
+cd example && pnpm install
+pnpm tueely dev                                     # http://localhost:5173, and its admin at /admin
+pnpm tueely deploy                                  # online
 ```
 
-New site? [Getting started](https://github.com/tueely/tueely/blob/main/docs/GETTING-STARTED.md) has every file it needs, and the steps to a live site: its D1 database and tables, the admin's secrets, and deploying. There are no pages to write: a site is its config, its colours, its logo and photos, and a few files that only import.
+There are no pages to write. A business's folder is only settings (its name, what it calls things, its colours, its logo), and the command does the rest. [Getting started](https://github.com/tueely/tueely/blob/main/docs/GETTING-STARTED.md) has all the steps.
+
+Every business gets **two sites**, each with its own database and files: a test site where anyone with a Google account can try everything, and the real one, where only its team gets in. The owner [copies between them](https://github.com/tueely/tueely/blob/main/docs/DEV-AND-PROD.md) in the admin. Everybody signs in with their own Google account.
 
 ## Features
 
-Each is a module: `modules: [catalog(), ordering({ till: true }), blog(), website()]`. The owner can switch any of them off and on again in the admin. [Every feature, with its options](https://github.com/tueely/tueely/blob/main/docs/FEATURES.md).
+Every site can have all of them: `modules: everyFeature({ on: ["catalog", "blog", "website"], ordering: { till: true } })`. `on` says which are there to begin with, and the owner switches any of them on and off in the admin. [Every feature, with its options](https://github.com/tueely/tueely/blob/main/docs/FEATURES.md).
 
 | Import | What it gives a business |
 | --- | --- |
@@ -44,12 +49,14 @@ Every one has a `/server` entry with its queries (`tueely/blog/server`), for a p
 | `tueely/routes` | `tueelyRoutes(config)`: the whole of `app/routes.ts` |
 | `tueely/server` | `createTueelyHandler` (also serves `/robots.txt`, `/sitemap.xml` and redirects), `getTueely`, `getPageMeta`, staff sign-in |
 | `tueely/presets` | `restaurant()`, `retail()`, `appointments()`, `school()`: words, addresses and defaults for a kind of business |
-| `tueely/features` | `listFeatures()`, `createModules()`: for anything that offers a choice of features |
+| `tueely/features` | `everyFeature()`, for a site's config; `listFeatures()`, `createModules()`: for anything that offers a choice of features |
 | `tueely/ui` | The components the package's pages are made of |
 | `tueely/admin`, `tueely/admin/server` | The admin's page frame, panels and charts, for admin pages of a site's own |
 | `tueely/vite` | `tueely()` Vite plugin |
 | `tueely/theme.css`, `tueely/themes/*.css` | The design tokens, and ready-made looks: `marigold`, `harbour`, `orchard`, `brick`, `plum`, `rose`, `coal` |
-| `npx tueely migrations`, `npx tueely sample` | Copy module migrations into a site; write a made-up business to fill a new one with |
+| `npx tueely` | The command: `new`, `dev`, `preview`, `deploy`, `wrangler`, `migrations`, `sample` |
+
+`tueely/site`, `tueely/routes`, `tueely/server` and `tueely/vite` are what the command builds a site with. You only need them for [an app folder of your own](https://github.com/tueely/tueely/blob/main/docs/OWN-APP.md).
 
 ## A site's details
 
@@ -58,7 +65,8 @@ A site's details go in its config, and the header, footer, pages and search engi
 ```ts
 site: {
   name: "Example Café",
-  url: "https://example.com",
+  url: "https://example.com", // the real site
+  testUrl: "https://example.tuee.ly", // the test site
   description: "Coffee and pastries by the park.",
   logo: "/logo.svg", // beside the name at the top; also `logoStyle` for the brand colour, `icon` for the browser tab
   image: "/og.jpg", // the picture in link previews, 1200 × 630
@@ -70,12 +78,13 @@ site: {
   },
   hours: { mon: "closed", tue: "08:00-16:00", fri: "08:00-16:00, 18:00-01:00" }, // a day left out is closed
 },
-admin: true, // the admin at /admin, for the owner and staff
+admin: true, // the admin at /admin, for the owner and the team
+names: { "catalog.item": ["pastry", "pastries"] }, // what it calls things: every page and the admin follow
 mail: { from: "noreply@example.com" }, // so the site can send email: see the guide
 redirects: { "/menu.html": "/menu" }, // an old site's addresses, sent on for good
 ```
 
-With the admin on, the owner changes the name, contact details and hours there, along with the look, holidays, settings, the features that are on and the team, and each module adds its own pages. The guides: [the website and its look](https://github.com/tueely/tueely/blob/main/docs/WEBSITE.md), [the blog](https://github.com/tueely/tueely/blob/main/docs/BLOG.md), [the admin and sign-in](https://github.com/tueely/tueely/blob/main/docs/ADMIN.md), [email](https://github.com/tueely/tueely/blob/main/docs/EMAIL.md), [ordering, Stripe, shipping and the till](https://github.com/tueely/tueely/blob/main/docs/ORDERING.md), [channels from Telegram and YouTube](https://github.com/tueely/tueely/blob/main/docs/CHANNELS.md), [pictures of posts](https://github.com/tueely/tueely/blob/main/docs/PICTURES.md).
+With the admin on, the owner changes the name, contact details and hours there, along with the look, special days, settings, the features that are on and the team, and each module adds its own pages. The guides: [the test site and the real site](https://github.com/tueely/tueely/blob/main/docs/DEV-AND-PROD.md), [the website and its look](https://github.com/tueely/tueely/blob/main/docs/WEBSITE.md), [the blog](https://github.com/tueely/tueely/blob/main/docs/BLOG.md), [the admin and sign-in](https://github.com/tueely/tueely/blob/main/docs/ADMIN.md), [email](https://github.com/tueely/tueely/blob/main/docs/EMAIL.md), [ordering, Stripe, shipping and the till](https://github.com/tueely/tueely/blob/main/docs/ORDERING.md), [channels from Telegram and YouTube](https://github.com/tueely/tueely/blob/main/docs/CHANNELS.md), [pictures of posts](https://github.com/tueely/tueely/blob/main/docs/PICTURES.md).
 
 Needs React 19.2.7+, React Router 8.5+ and Vite 8. Runs on Cloudflare Workers with D1.
 

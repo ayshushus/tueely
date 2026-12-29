@@ -2,7 +2,7 @@
 export { curlyApostrophes } from "./apostrophes.js";
 export { readBusiness, withBusiness } from "./business.js";
 export type { BusinessDetails, SocialLink } from "./business.js";
-export { defineConfig, resolveSite } from "./config.js";
+export { defineConfig, resolveSite, unusedKeys } from "./config.js";
 export type {
   AdminConfig,
   NavLink,
