@@ -8,7 +8,7 @@
  */
 import { redirect } from "react-router";
 import { photoSizeName } from "../../core/index.js";
-import { cacheKey, edgeCache, readRange, type TueelyServerContext } from "../../server/index.js";
+import { cacheKey, edgeCache, otherSiteAddress, readRange, type TueelyServerContext } from "../../server/index.js";
 import type { ChannelFile } from "./posts.js";
 import { fetchFile, telegramToken } from "./telegram.js";
 
@@ -71,7 +71,8 @@ export async function servePosted(tueely: TueelyServerContext, request: Request,
   const fileId = isSmall ? row?.preview_id : row?.telegram_id;
   if (!row || !fileId) return notFound();
   // Only the bot a post came in on can ask for its files. The test site has one of its own, or none, so what was copied from the real site is fetched from there.
-  const elsewhere = () => (tueely.site.env === "dev" && tueely.site.otherUrl ? redirect(new URL(new URL(request.url).pathname, tueely.site.otherUrl).href) : notFound());
+  const realSite = tueely.site.env === "dev" ? otherSiteAddress(tueely, request) : null;
+  const elsewhere = () => (realSite ? redirect(new URL(new URL(request.url).pathname, realSite).href) : notFound());
   if (!token) return elsewhere();
 
   const range = request.headers.get("Range");

@@ -28,7 +28,7 @@ export function clientName(root: string): string {
 }
 
 /** Writes everything one of the client's sites needs besides its settings. Files that are the same are left alone, so a running server doesn't start again. */
-export function prepare({ name, root, config, configFile }: Client, env: SiteEnv): string {
+export function prepare({ name, root, config, configFile }: Client, env: SiteEnv, { hasAddress = true }: { readonly hasAddress?: boolean } = {}): string {
   const own = ["vite.config.ts", "app/root.tsx"].find((file) => existsSync(join(root, file)));
   if (own) {
     throw new Error(`This site has a ${own} of its own, so the command doesn't know how it's built: run it with react-router and wrangler, as before. To have tueely do all of it, take app, workers, vite.config.ts, react-router.config.ts and wrangler.jsonc out. See docs/GETTING-STARTED.md in tueely/tueely.`);
@@ -41,6 +41,7 @@ export function prepare({ name, root, config, configFile }: Client, env: SiteEnv
     client: name,
     config,
     env,
+    hasAddress,
     root: root.split(sep).join("/"),
     configFile,
     hasTheme: existsSync(join(root, "theme.css")),

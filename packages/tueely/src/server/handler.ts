@@ -92,7 +92,7 @@ export function createTueelyHandler(options: TueelyHandlerOptions): TueelyWorker
       // link or sitemap entry of theirs.
       const settings = db ? createSettings(db, whole) : null;
       const site = settings ? await activeSite(whole, settings) : whole;
-      const isShown = await isShownInSearch(whole, settings);
+      const isShown = await isShownInSearch(whole, settings, request);
 
       const file = seoFiles ? await seoFile(request, site, db, isShown) : null;
       if (file) return withHeaders(file);
@@ -134,9 +134,13 @@ async function activeSite(site: ResolvedSite, settings: Settings): Promise<Resol
   }
 }
 
-/** Whether search engines may show the site. The test site never, and nor does a real one that isn't ready yet. */
-async function isShownInSearch(site: ResolvedSite, settings: Settings | null): Promise<boolean> {
-  if (site.env === "dev") return false;
+/**
+ * Whether search engines may show the site. The test site never, and nor
+ * does a real one that isn't ready yet, or that's still at the address
+ * Cloudflare gives every Worker, while its own shows something else.
+ */
+async function isShownInSearch(site: ResolvedSite, settings: Settings | null, request: Request): Promise<boolean> {
+  if (site.env === "dev" || (site.site.url && new URL(request.url).hostname.endsWith(".workers.dev"))) return false;
   const usual = site.settingDefault("core.showInSearch");
   return (await (settings?.get("core.showInSearch") ?? Promise.resolve(usual)).catch(() => usual)) !== false;
 }

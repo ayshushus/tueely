@@ -78,8 +78,8 @@ describe("createTueelyHandler: robots.txt and sitemap.xml", () => {
   });
 
   it("uses the site's url even when the request came in on another address", async () => {
-    const response = await worker().fetch(new Request("https://tueely-demo.workers.dev/robots.txt"), env, ctx);
-    expect(await response.text()).toContain("Sitemap: https://demo.example/sitemap.xml");
+    const response = await worker().fetch(new Request("https://tueely-demo.workers.dev/sitemap.xml"), env, ctx);
+    expect(await response.text()).toContain("<loc>https://demo.example/visit</loc>");
   });
 
   it("adds the same security headers as every other response", async () => {
@@ -193,10 +193,10 @@ describe("createTueelyHandler: what stays out of caches", () => {
 describe("createTueelyHandler: a site that isn't for search engines yet", () => {
   const hidden = { ...config, settings: { "core.showInSearch": false } };
   /** What /menu and robots.txt say to them, with what the owner saved. */
-  const said = async (site: typeof config, saved?: boolean) => {
+  const said = async (site: typeof config, saved?: boolean, origin = "https://demo.example") => {
     const { db, sqlite } = testDatabase();
     if (saved !== undefined) sqlite.prepare("INSERT INTO core_settings (key, value) VALUES ('core.showInSearch', ?)").run(JSON.stringify(saved));
-    const open = (path: string) => worker({ config: site, build: () => page() }).fetch(new Request(`https://demo.example${path}`), { DB: db }, ctx);
+    const open = (path: string) => worker({ config: site, build: () => page() }).fetch(new Request(`${origin}${path}`), { DB: db }, ctx);
     return [(await open("/menu")).headers.get("X-Robots-Tag"), await (await open("/robots.txt")).text()];
   };
   const LEFT_OUT = ["noindex, nofollow", "User-agent: *\nAllow: /\n"];
@@ -210,6 +210,13 @@ describe("createTueelyHandler: a site that isn't for search engines yet", () => 
   it("goes by what the owner saved, whatever the config starts with", async () => {
     expect(await said(hidden, true)).toEqual(SHOWN);
     expect(await said(config, false)).toEqual(LEFT_OUT);
+  });
+
+  it("leaves it out at Cloudflare's address too, unless that's the only one it has", async () => {
+    const theirs = "https://tueely-demo-prod.somebody.workers.dev";
+    expect(await said(config, true, theirs)).toEqual(LEFT_OUT);
+    const alone = { ...config, site: { name: "Demo" } };
+    expect(await said(alone, true, theirs)).toEqual([null, SHOWN[1]!.replace("https://demo.example", theirs)]);
   });
 
   it("goes by the config while there's no table to read", async () => {

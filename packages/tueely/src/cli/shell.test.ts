@@ -82,6 +82,7 @@ describe("where a client's two sites run", () => {
     expect(at("prod")).toEqual(["lantern.example", "www.lantern.example"]);
     expect(at("dev")).toEqual(["test.lantern.example"]);
     expect(at("dev", configFor({}))).toBeUndefined();
+    expect(workerConfig({ client: "lantern", config: configFor(), env: "prod", hasAddress: false })).not.toHaveProperty("routes");
     expect(addressesOf("https://www.lantern.example")).toEqual(["www.lantern.example", "lantern.example"]);
   });
 
@@ -206,6 +207,16 @@ describe("putting a site online", () => {
     // Whoever puts it online is told what's still missing.
     const all = said.mock.calls.flat().join("\n");
     for (const name of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_EMAILS"]) expect(all).toContain(`tueely wrangler secret put ${name} --prod`);
+  });
+
+  it("leaves an address that's in use alone until it's asked to take it", async () => {
+    await copied(programs({ "wrangler d1 list": '[{"name":"tueely-lantern-prod"}]', "wrangler secret list": "[]" }));
+    const routes = () => (JSON.parse(read(".tueely/prod/wrangler.json")) as { routes?: object[] }).routes;
+    await deploy(client(), "prod", { hasAddress: false });
+    expect(routes()).toBeUndefined();
+    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain("workers.dev address above for now");
+    await deploy(client(), "prod");
+    expect(routes()).toEqual([{ pattern: "lantern.example", custom_domain: true }, { pattern: "www.lantern.example", custom_domain: true }]);
   });
 
   it("puts nothing online that wasn't tried on this computer first", async () => {

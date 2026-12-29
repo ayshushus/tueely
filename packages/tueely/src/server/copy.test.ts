@@ -29,7 +29,7 @@ const setUp = (env: Record<string, unknown> = {}) => {
 };
 const compared = async (env?: Record<string, unknown>) => {
   const { tueely, other } = setUp(env);
-  return (await compareSites(tueely, other)).groups.flatMap((group) => group.items.map((item) => ({ in: group.title, ...item })));
+  return (await compareSites(tueely, other, "https://test.demo.example")).groups.flatMap((group) => group.items.map((item) => ({ in: group.title, ...item })));
 };
 const take = async (...ids: string[]) => {
   const { tueely, other } = setUp();
@@ -96,9 +96,9 @@ describe("the other site", () => {
 describe("what's different", () => {
   it("is nothing on two new sites, nor on two that are the same", async () => {
     const { tueely, other } = setUp();
-    expect(await compareSites(tueely, other)).toEqual({ groups: [], isEmpty: true });
+    expect(await compareSites(tueely, other, "https://test.demo.example")).toEqual({ groups: [], isEmpty: true });
     both(page("p1", "about", "About us"));
-    expect(await compareSites(tueely, other)).toEqual({ groups: [], isEmpty: false });
+    expect(await compareSites(tueely, other, "https://test.demo.example")).toEqual({ groups: [], isEmpty: false });
   });
 
   it("lists what's new and what's changed, by what it is, with its page on the test site", async () => {

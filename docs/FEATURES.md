@@ -101,7 +101,7 @@ vocabulary: { "catalog.title": "Our books" }, // any other text, by its key
 paths: { "catalog.index": "books" },          // the address of a page, by its id
 ```
 
-The keys and ids are in each module's own file: [`src/modules/catalog/index.ts`](../packages/tueely/src/modules/catalog/index.ts) has the catalog's. A key or an id that doesn't exist is an error, so a typing mistake shows at once.
+The keys and ids are in each module's own file: [`src/modules/catalog/index.ts`](../packages/tueely/src/modules/catalog/index.ts) has the catalog's. A key or an id that no feature has does nothing, and the `tueely` command points it out each time it runs, so a typing mistake shows at once.
 
 **Prices.** A site where nothing has a price says so with `settings: { "catalog.showPrices": false }`. Then neither the pages nor the admin have any: no price to fill in for an item, and none in its lists. Ordering needs prices, so it brings them back.
 

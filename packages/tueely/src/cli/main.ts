@@ -42,7 +42,7 @@ async function run({ command, env, options, words }: ParsedCommand) {
     case "build":
       return build(await client(), env);
     case "deploy":
-      return deploy(await client(), env);
+      return deploy(await client(), env, { hasAddress: options["no-address"] !== true });
     case "wrangler": {
       const here = await client();
       prepare(here, env);

@@ -18,6 +18,7 @@ import { checkRolePermissions, isStaffRole, permissionsFor, type StaffRole } fro
 import { pageUrl } from "./address.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import { newId, randomToken, sha256 } from "./crypto.js";
+import { isOwnComputer } from "./other-site.js";
 import { clientIp, isLimited, recordAttempt } from "./rate-limit.js";
 
 /** Someone signed in to the admin. */
@@ -363,16 +364,6 @@ async function readSession(tueely: TueelyServerContext, request: Request): Promi
   const chosen = checkRolePermissions(await tueely.settings.get("core.permissions"), site.permissions);
   const name = isOpen && isAddress(row.name) ? shortAddress(row.name) : row.name;
   return { id: row.staff_id, name, email: row.email, role, permissions: permissionsFor(role, site.permissions, chosen) };
-}
-
-/**
- * Whether this is somebody's own computer: running `react-router dev`, or a
- * built site with LOCAL_SIGN_IN in its .dev.vars, which never leaves the
- * computer. Both only at localhost.
- */
-function isOwnComputer({ mode, env }: TueelyServerContext, request: Request): boolean {
-  if (mode !== "development" && env["LOCAL_SIGN_IN"] !== "yes") return false;
-  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname);
 }
 
 /** The session cookie's name. On https it's a __Host- cookie, which only this site can set. */

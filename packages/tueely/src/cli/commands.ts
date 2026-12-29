@@ -15,7 +15,7 @@ const SERVED = { ...PROD, port: { type: "string" }, sample: { type: "boolean" } 
 export const commands: readonly Command[] = [
   { name: "dev [--prod] [--port <n>] [--sample]", summary: "Run the test site on this computer (--sample: with made-up content, when it's new)", options: SERVED },
   { name: "preview [--prod] [--port <n>] [--sample]", summary: "The same, built as it is online", options: SERVED },
-  { name: "deploy [--prod]", summary: "Put the test site online, with its database and storage", options: PROD },
+  { name: "deploy [--prod] [--no-address]", summary: "Put the test site online, with its database and storage (--no-address: at one of Cloudflare's for now)", options: { ...PROD, "no-address": { type: "boolean" } } },
   { name: "build [--prod]", summary: "Only build it", options: PROD },
   { name: "wrangler [--prod] <...>", summary: "Ask Cloudflare something about it, such as: tueely wrangler secret put GOOGLE_CLIENT_ID" },
   {

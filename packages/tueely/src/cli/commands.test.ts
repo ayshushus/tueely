@@ -5,6 +5,7 @@ describe("parseCommand", () => {
   it("is about the test site, unless it's asked for the real one", () => {
     expect(parseCommand(["deploy"])).toMatchObject({ command: "deploy", env: "dev" });
     expect(parseCommand(["deploy", "--prod"])).toMatchObject({ command: "deploy", env: "prod" });
+    expect(parseCommand(["deploy", "--prod", "--no-address"])).toMatchObject({ env: "prod", options: { "no-address": true } });
     expect(parseCommand(["dev", "--prod", "--port", "5180"])).toMatchObject({ env: "prod", options: { port: "5180" } });
     expect(parseCommand(["dev", "--sample"])).toMatchObject({ env: "dev", options: { sample: true } });
   });
@@ -43,7 +44,7 @@ describe("helpText", () => {
     const text = helpText("1.2.3");
     expect(text).toContain("tueely 1.2.3");
     expect(text).toMatch(/^ {2}migrations \[--check\] +Copy/m);
-    expect(text).toMatch(/^ {2}deploy \[--prod\] +Put the test site online/m);
+    expect(text).toMatch(/^ {2}deploy \[--prod\] \[--no-address\] +Put the test site online/m);
     expect(text).toContain("unless you add --prod");
   });
 });

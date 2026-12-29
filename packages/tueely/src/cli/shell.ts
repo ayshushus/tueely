@@ -33,6 +33,8 @@ export interface ShellInput {
   readonly client: string;
   readonly config: SiteConfig;
   readonly env: SiteEnv;
+  /** Whether the site goes to the address in its config. Without one, Cloudflare gives it one of its own. Default true. */
+  readonly hasAddress?: boolean;
   /** The client's folder, with forward slashes. */
   readonly root: string;
   /** Its config's file name, such as "tueely.config.ts". */
@@ -44,9 +46,9 @@ export interface ShellInput {
 }
 
 /** Where a site runs, as wrangler and Cloudflare's Vite plugin read it. The database and the storage are found by name, or made by the first deploy. */
-export function workerConfig({ client, config, env }: Pick<ShellInput, "client" | "config" | "env">): Record<string, unknown> {
+export function workerConfig({ client, config, env, hasAddress = true }: Pick<ShellInput, "client" | "config" | "env" | "hasAddress">): Record<string, unknown> {
   const name = cloudflareName(client, env);
-  const addresses = addressesOf(env === "prod" ? config.site.url : config.site.testUrl);
+  const addresses = hasAddress ? addressesOf(env === "prod" ? config.site.url : config.site.testUrl) : [];
   // The real site can reach the test site, to copy between them. The test site can't reach the real one.
   const reachesTest = env === "prod" && config.site.testUrl !== undefined;
   const test = cloudflareName(client, "dev");

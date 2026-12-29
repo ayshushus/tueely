@@ -36,7 +36,7 @@ The band says "This is the test site. Nothing on it is real.", and leads to the 
 
 ## Copying between them
 
-On the real site, the admin has a page called **Test site**. It copies in both directions. The test site has the same page, and there it only says how it's done: the real site can reach the test site, and the test site can't reach the real one at all.
+On the real site, the admin has a page called **Test site**. It copies in both directions. The test site has the same page, and there it only says how it's done, or that the real site isn't open yet: the real site can reach the test site, and the test site can't reach the real one at all.
 
 ![The Test site page: the two sites side by side, and under them what's new on the test site, with two things ticked to go on the real one](images/testsite.webp)
 
@@ -125,13 +125,21 @@ The [`tueely` command](GETTING-STARTED.md) does the rest. Everything it does is 
 | Its database | `pnpm tueely wrangler d1 execute DB --remote --command "…"` | the same, with `--prod` |
 | Its Worker, its database and its file storage are called | `tueely-example` | `tueely-example-prod` |
 
-The first deploy of each makes its database and its storage. Both can run on one computer at the same time, each with a database of its own there too, so copying between them can be tried before anything's online.
+The first deploy of each makes its database and its storage. Both can run on one computer at the same time, each with a database of its own there too, so copying between them can be tried before anything's online. There each leads to the other at the port beside its own, so with `--port 3000` for the test site, give the real one `--port 3001`.
 
 A site can also have only one of the two addresses. With only `testUrl` it's a demo. With only `url` it's a real site on its own, and its admin has no Test site page.
 
 ### Opening the real site
 
 The real site starts empty, whatever is on the test site. Its owner signs in, and the first thing on the list is **Take over what's ready on the test site**. Everything there is ticked: they untick what isn't ready, and it's all on the real site at once.
+
+**When there's a site at the address already**, get the new one ready before it takes the address over:
+
+1. Run `pnpm tueely deploy --prod --no-address`. The real site is then at an address of Cloudflare's, `https://tueely-example-prod.<your subdomain>.workers.dev`, which search engines are told to leave out. Add that one to [Google's list](ADMIN.md#setting-up-sign-in-with-google) as well.
+2. Sign in there, take over what's ready on the test site, and look at everything. The old site stays what it is.
+3. Have the domain on the same Cloudflare account, with every DNS record it has now. Without the records for email, email to the domain stops arriving.
+4. Run `pnpm tueely deploy --prod`. It asks before it takes the address from the old site. From then on the address shows the new one, with everything on it, and Cloudflare's own no longer works.
+5. Connect Telegram and Stripe now, not before: both are told the site's address.
 
 ### In an app folder of its own
 

@@ -1,7 +1,7 @@
 // The page between a business's two sites, and what else the admin does
 // differently on the test site. What's copied is tested in server/copy.test.ts.
 import { Outlet } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig } from "../core/index.js";
 import { createModules } from "../features/index.js";
 import { rows, signedIn, testDatabase, type TestDatabase } from "../testing/index.js";
@@ -19,12 +19,17 @@ const config = defineConfig({
 const ana = { id: "ana", name: "Ana Reid", role: "owner" } as const;
 const PAGE = [{ id: "core.testSite", path: "/admin/test-site", loader: testSitePage.loader, action: testSitePage.action, Component: testSitePage.default }] as never;
 
+/** What the test site finds when it looks whether the real one is open: it is, unless a test says otherwise. */
+const atRealAddress = (status: number, location?: string) => vi.stubGlobal("fetch", async () => new Response(null, { status, headers: location ? { Location: location } : {} }));
+
 let real: TestDatabase;
 let test: TestDatabase;
 beforeEach(() => {
   real = testDatabase("website", "blog");
   test = testDatabase("website", "blog");
+  atRealAddress(302, "/admin/sign-in?next=%2Fadmin");
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const onReal = (env: Record<string, unknown> = {}, person: Parameters<typeof signedIn>[2] = ana) => signedIn(config, real.db, person, { SITE_ENV: "prod", TEST_DB: test.db, ...env });
 const onTest = () => signedIn(config, test.db, ana, { SITE_ENV: "dev" });
@@ -93,6 +98,15 @@ describe("the page between the two sites", () => {
     expect(html).not.toContain("About us");
     for (const intent of ["take", "refresh"]) expect((await open(await onTest(), { intent, take: "website_pages:about" })).actionData).toMatchObject({ ok: false });
     expect(rows(test.sqlite, "SELECT id FROM website_pages")).toEqual([{ id: "about" }]);
+  });
+
+  it("leads nowhere from the test site while the real one isn't open yet", async () => {
+    atRealAddress(404);
+    const { html } = await open(await onTest());
+    expect(html).toContain("Not open yet");
+    expect(html).toContain("On the day the real site opens");
+    expect(html).toContain("demo.example");
+    expect(html).not.toContain('href="https://demo.example');
   });
 
   it("says what's wrong when the test site isn't connected, or can't be read", async () => {

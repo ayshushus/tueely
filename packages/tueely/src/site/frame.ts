@@ -12,7 +12,7 @@ import { CART_WORDS, type CartFrame } from "../modules/ordering/ui.js";
 import { newsletterForm } from "../modules/newsletter/server.js";
 import { helpFrame, menuLinks, siteButtons } from "../modules/website/server.js";
 import { HELP_WORDS } from "../modules/website/ui.js";
-import { getSiteData, getTueely } from "../server/index.js";
+import { getSiteData, getTueely, otherSiteAddress } from "../server/index.js";
 import { EMBED_WORDS } from "../ui/index.js";
 
 const WORDS = [
@@ -50,6 +50,7 @@ export async function getFrameData(context: Readonly<RouterContextProvider>, req
   const palette = lookPalette(look);
   const logo = siteLogo(data.site, look);
   const brand = palette ?? (data.site.themeColor ? paletteFrom(data.site.themeColor) : { primary: "#2b2b2b", primaryForeground: "#ffffff" });
+  const realSite = site.env === "dev" ? otherSiteAddress(tueely, request) : null;
   const staff: NavLink[] = site.admin ? [{ href: site.href("core.admin"), label: site.t("core.footer.staff") }] : [];
   return {
     ...data,
@@ -68,7 +69,7 @@ export async function getFrameData(context: Readonly<RouterContextProvider>, req
     /** For the small print at the foot of the page. */
     small: staff,
     /** What the test site says over every page, so nobody takes it for the real one. null on the real one. */
-    testSite: site.env === "dev" ? { text: site.t("core.testSite.band"), link: site.otherUrl ? { href: site.otherUrl, label: site.t("core.testSite.toReal") } : null } : null,
+    testSite: site.env === "dev" ? { text: site.t("core.testSite.band"), link: realSite ? { href: realSite, label: site.t("core.testSite.toReal") } : null } : null,
     cart,
     /** The words of the player for recordings, or null when the site has none. */
     player: site.hasRoute("channels.index") ? wordsFor(site.t, PLAYER_WORDS) : null,

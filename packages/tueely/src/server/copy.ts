@@ -101,8 +101,8 @@ export async function lastCopied({ settings }: Pick<TueelyServerContext, "settin
   return { toTest: stored.toTest ?? null, toReal: stored.toReal ?? null };
 }
 
-/** What's on the test site and not on the real one, or not the same, in lists by what it is. `isEmpty` is whether nothing was written on the real site yet. */
-export async function compareSites(tueely: TueelyServerContext, test: Side): Promise<{ readonly groups: readonly CopyGroup[]; readonly isEmpty: boolean }> {
+/** What's on the test site and not on the real one, or not the same, in lists by what it is. `address` is where the test site opens, for the links. `isEmpty` is whether nothing was written on the real site yet. */
+export async function compareSites(tueely: TueelyServerContext, test: Side, address: string): Promise<{ readonly groups: readonly CopyGroup[]; readonly isEmpty: boolean }> {
   const site = tueely.site.whole;
   const [tables, settings] = await Promise.all([readTables(site, tueely.db, test.db), readSettings(tueely, test)]);
   const groups = new Map<string, CopyItem[]>();
@@ -123,7 +123,7 @@ export async function compareSites(tueely: TueelyServerContext, test: Side): Pro
         name: nameOf(site, about, row),
         state: !there ? "new" : isNewer(there, row) ? "older" : "changed",
         isTaken: inTheWay(key, row).some((other) => !other.moves),
-        href: pageOf(tueely.site, about, row),
+        href: pageOf(site, address, about, row),
       });
     }
     if (hasOtherOrder(table)) add(title, { id: `${ORDER}:${about.table}`, name: site.t("core.testSite.order"), state: "changed", isTaken: false, href: null });
@@ -363,10 +363,10 @@ function nameOf(site: ResolvedSite, about: ContentTable, row: Row): string {
   return about.name ? contentName(about, row) || site.t("core.testSite.untitled") : site.t(about.title!);
 }
 
-function pageOf(site: ResolvedSite, { page }: ContentTable, row: Row): string | null {
+function pageOf(site: ResolvedSite, address: string, { page }: ContentTable, row: Row): string | null {
   const slug = row["slug"];
-  if (!page || !site.otherUrl || typeof slug !== "string" || !slug || !site.whole.hasRoute(page.route)) return null;
-  return new URL(site.whole.href(page.route, { [page.param]: slug }), site.otherUrl).href;
+  if (!page || typeof slug !== "string" || !slug || !site.hasRoute(page.route)) return null;
+  return new URL(site.href(page.route, { [page.param]: slug }), address).href;
 }
 
 // --- What goes along

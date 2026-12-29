@@ -7,7 +7,7 @@ import { answers, deployBuilt, inTurn, prepare, reactRouter, vite, wrangler, typ
 import { migrationSources, planMigrations, writeMigrations, type MigrationPlan } from "./migrations.js";
 import { cloudflareName, LOCAL_STATE, SHELL_FOLDER } from "./shell.js";
 
-/** Where each site is on this computer, so that both can be open at once. */
+/** Where each site is on this computer, so that both can be open at once. The real one is always looked for at the port after the test site's: see server/other-site.ts. */
 export const PORTS: Readonly<Record<SiteEnv, number>> = { dev: 5173, prod: 5174 };
 
 export interface SiteOptions {
@@ -87,16 +87,18 @@ async function ready(client: Client, { env, content = null }: SiteOptions): Prom
   await readyDatabase(client, env, content);
 }
 
-function sayWhere({ config }: Client, env: SiteEnv, port: number) {
-  console.log(`\n${config.site.name}, ${kind(env)}: http://localhost:${port}\nIts admin: http://localhost:${port}/admin (on this computer any address signs in)\n`);
+function sayWhere({ config }: Client, env: SiteEnv, port: number, command: "dev" | "preview") {
+  const lines = [`${config.site.name}, ${kind(env)}: http://localhost:${port}`, `Its admin: http://localhost:${port}/admin (on this computer any address signs in)`];
+  if (env === "dev" && config.site.url) lines.push(`The real site goes beside it: tueely ${command} --prod${port === PORTS.dev ? "" : ` --port ${port + 1}`}`);
+  console.log(`\n${lines.join("\n")}\n`);
 }
 
 /** Runs a site's server until it's stopped. The other site can start once this one answers. */
-async function serve(client: Client, env: SiteEnv, port: number, start: () => Promise<Ran>, before?: () => Promise<void>): Promise<void> {
+async function serve(client: Client, env: SiteEnv, port: number, command: "dev" | "preview", start: () => Promise<Ran>, before?: () => Promise<void>): Promise<void> {
   const ended = new AbortController();
   await inTurn(client.root, async (done) => {
     await before?.();
-    sayWhere(client, env, port);
+    sayWhere(client, env, port, command);
     void answers(port, ended.signal).then(done);
     must(await start());
   }).finally(() => ended.abort());
@@ -104,12 +106,17 @@ async function serve(client: Client, env: SiteEnv, port: number, start: () => Pr
 
 export async function dev(client: Client, options: SiteOptions): Promise<void> {
   const { env, port = PORTS[env] } = options;
-  await serve(client, env, port, () => reactRouter(client, env, ["dev", "--port", String(port), "--strictPort"]), () => ready(client, options));
+  await serve(client, env, port, "dev", () => reactRouter(client, env, ["dev", "--port", String(port), "--strictPort"]), () => ready(client, options));
 }
 
-export async function build(client: Client, env: SiteEnv): Promise<void> {
+export interface DeployOptions {
+  /** Whether it goes to the address in the config. Without it, it's at one of Cloudflare's: for a real site that isn't ready to take over an address in use. */
+  readonly hasAddress?: boolean;
+}
+
+export async function build(client: Client, env: SiteEnv, options: DeployOptions = {}): Promise<void> {
   sayUnused(client);
-  prepare(client, env);
+  prepare(client, env, options);
   must(await reactRouter(client, env, ["build"]));
 }
 
@@ -118,15 +125,15 @@ export async function preview(client: Client, options: SiteOptions): Promise<voi
   const { env, port = PORTS[env] } = options;
   await inTurn(client.root, () => ready(client, options));
   must(await reactRouter(client, env, ["build"]));
-  await serve(client, env, port, () => vite(client, env, ["preview", "--port", String(port), "--strictPort"]));
+  await serve(client, env, port, "preview", () => vite(client, env, ["preview", "--port", String(port), "--strictPort"]));
 }
 
-export async function deploy(client: Client, env: SiteEnv): Promise<void> {
+export async function deploy(client: Client, env: SiteEnv, options: DeployOptions = {}): Promise<void> {
   const { add } = plannedMigrations(client);
   if (add.length > 0) {
     throw new Error(`${add.length} new migration(s) aren't in this folder yet, so nothing was put online. Run tueely dev, see that the site still works, and commit the files it adds to migrations/.`);
   }
-  await build(client, env);
+  await build(client, env, options);
 
   const listed = await wrangler(client, env, ["d1", "list", "--json"], { quiet: true });
   must(listed);
@@ -137,6 +144,7 @@ export async function deploy(client: Client, env: SiteEnv): Promise<void> {
   if (!isNew) await migrate();
   must(await deployBuilt(client, env));
   if (isNew) await migrate();
+  if (options.hasAddress === false) console.log("\nIt's at the workers.dev address above for now. To sign in there, add that one to Google's list too. Deploy without --no-address to give it its own.");
 
   const missing = await missingSecrets(client, env);
   if (missing.length > 0) {

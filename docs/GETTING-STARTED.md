@@ -180,7 +180,7 @@ pnpm tueely wrangler secret put GOOGLE_CLIENT_SECRET --prod
 pnpm tueely wrangler secret put ADMIN_EMAILS --prod   # owner@example.com,partner@example.com
 ```
 
-`ADMIN_EMAILS` are the owners: the addresses of their Google accounts. They let in everyone else on the Team page. The real site is empty until its owner takes over what's ready on the test site, which is the first thing its admin asks: see [opening the real site](DEV-AND-PROD.md#opening-the-real-site).
+`ADMIN_EMAILS` are the owners: the addresses of their Google accounts. They let in everyone else on the Team page. The real site is empty until its owner takes over what's ready on the test site, which is the first thing its admin asks: see [opening the real site](DEV-AND-PROD.md#opening-the-real-site), also for an address that still has an older site on it.
 
 An address without a subdomain, such as `example.com`, comes with `www.example.com`, which leads to it.
 
@@ -268,7 +268,7 @@ Never edit the package's code for one site: a change every site could use belong
 | --- | --- |
 | `tueely dev` | Runs the test site on this computer. `--port` for another port, `--sample` for made-up content when it's new. |
 | `tueely preview` | The same, built the way it is online |
-| `tueely deploy` | Puts the test site online, with its database and storage |
+| `tueely deploy` | Puts the test site online, with its database and storage. `--no-address` leaves it at one of Cloudflare's for now, [while its own shows an old site](DEV-AND-PROD.md#opening-the-real-site). |
 | `tueely wrangler …` | Asks Cloudflare something about it: `tueely wrangler secret list`, `tueely wrangler tail` |
 | `tueely build` | Only builds it |
 | `tueely new` | Makes a client's folder. In a repository with a `clients/` folder, it goes in there. |

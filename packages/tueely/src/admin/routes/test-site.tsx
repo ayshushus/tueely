@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { CORE_VOCABULARY, dateFormat } from "../../core/index.js";
-import { compareSites, formInteger, formText, getTueely, lastCopied, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
+import { compareSites, formInteger, formText, getTueely, isRealSiteOpen, lastCopied, otherSiteAddress, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
 import { Badge, Button, buttonClass, IconArrowUpRight, IconButton, IconCheck, IconChevronDown, Notice } from "../../ui/index.js";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, fillWords, wordsUnder } from "../parts.js";
 
@@ -16,8 +16,11 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const tueely = getTueely(context);
   const { site } = tueely;
   const isTest = site.env === "dev";
-  const other = site.otherUrl!;
+  const other = otherSiteAddress(tueely, request)!;
   const here = new URL(request.url).origin;
+  /** The site's own address, wherever it was opened: before it has it, or on somebody's own computer. */
+  const own = isTest ? site.site.testUrl : site.site.url;
+  const [ownName, otherName] = [bare(own ?? here), bare(site.otherUrl!)];
   const date = dateFormat(site.site.locale, { dateStyle: "medium", timeStyle: "short", timeZone: site.site.timezone });
   const last = await lastCopied(tueely);
   const line = (key: "core.testSite.last" | "core.testSite.lastHere", copied: { at: string; by: string } | null) => (copied ? site.t(key, { when: date.format(new Date(copied.at)), name: copied.by }) : null);
@@ -28,7 +31,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   let problem = isTest || test ? null : site.t("core.testSite.notConnected");
   if (test) {
     try {
-      ({ groups, isEmpty } = await compareSites(tueely, test));
+      ({ groups, isEmpty } = await compareSites(tueely, test, other));
     } catch (error) {
       console.error("The test site couldn't be read:", error);
       problem = site.t("core.testSite.unreadable", { why: said(error) });
@@ -37,8 +40,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   return {
     title: site.t("core.admin.testSite"),
     isTest,
-    real: { address: isTest ? other : here, name: bare(isTest ? other : (site.site.url ?? here)) },
-    test: { address: isTest ? here : other, name: bare(isTest ? here : other) },
+    /** Before the real site opens, its address leads nowhere, or to what the business had before. */
+    isOpen: !isTest || (await isRealSiteOpen(tueely, other)),
+    real: { address: isTest ? other : here, name: isTest ? otherName : ownName },
+    test: { address: isTest ? here : other, name: isTest ? ownName : otherName },
     /** This same page on the other site. */
     there: new URL(site.href("core.testSite"), other).href,
     problem,
@@ -77,33 +82,47 @@ type Words = Data["words"];
 
 export default function TestSitePage() {
   const data = useLoaderData<typeof loader>();
-  const { title, isTest, real, test, problem, words: w } = data;
+  const { title, isTest, isOpen, real, test, problem, words: w } = data;
   return (
     <AdminPage title={title} description={w["core.testSite.intro"]}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Side name={w["core.testSite.real"]} about={w["core.testSite.realAbout"]} site={real} here={isTest ? null : w["core.testSite.here"]} open={w["core.testSite.open"]} className="on-ink" />
-        <Side name={w["core.testSite.test"]} about={w["core.testSite.testAbout"]} site={test} here={isTest ? w["core.testSite.here"] : null} open={w["core.testSite.open"]} className="bg-accent text-accent-foreground" isTaped />
+        <Side name={w["core.testSite.real"]} about={w[isOpen ? "core.testSite.realAbout" : "core.testSite.realSoon"]} site={real} isHere={!isTest} isOpen={isOpen} words={w} className="on-ink" />
+        <Side name={w["core.testSite.test"]} about={w["core.testSite.testAbout"]} site={test} isHere={isTest} words={w} className="bg-accent text-accent-foreground" isTaped />
       </div>
       {problem ? <Notice tone="danger">{problem}</Notice> : isTest ? <HowTo data={data} /> : <Copying data={data} />}
     </AdminPage>
   );
 }
 
+interface SideProps {
+  readonly name: string;
+  readonly about: string;
+  readonly site: Data["real"];
+  readonly isHere: boolean;
+  /** Whether there's a site to lead to. Default true. */
+  readonly isOpen?: boolean;
+  readonly words: Words;
+  readonly className: string;
+  readonly isTaped?: boolean;
+}
+
 /** One of the two sites, on a sign with its address. */
-function Side({ name, about, site, here, open, className, isTaped = false }: { readonly name: string; readonly about: string; readonly site: Data["real"]; readonly here: string | null; readonly open: string; readonly className: string; readonly isTaped?: boolean }) {
+function Side({ name, about, site, isHere, isOpen = true, words: w, className, isTaped = false }: SideProps) {
   return (
     <section className={`relative flex flex-col gap-3 overflow-clip rounded-[min(var(--radius-card),1rem)] px-5 pb-6 pt-4.5 sm:px-6 ${className}`}>
       {isTaped ? <span aria-hidden="true" className="taped absolute inset-x-0 bottom-0" /> : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
         <h2 className="font-semibold">{name}</h2>
-        {here ? (
+        {isHere ? (
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <IconCheck className="size-4" />
-            {here}
+            {w["core.testSite.here"]}
           </span>
+        ) : !isOpen ? (
+          <span className="font-semibold">{w["core.testSite.notOpen"]}</span>
         ) : (
           <a href={site.address} target="_blank" rel="noreferrer" className="tap-box inline-flex items-center gap-1 font-semibold underline underline-offset-4">
-            {open}
+            {w["core.testSite.open"]}
             <IconArrowUpRight className="size-4" />
           </a>
         )}
@@ -116,7 +135,14 @@ function Side({ name, about, site, here, open, className, isTaped = false }: { r
 
 /** On the test site: what to do when something on it is ready. */
 function HowTo({ data }: { readonly data: Data }) {
-  const { words: w, there, lastToTest } = data;
+  const { words: w, isOpen, there, lastToTest } = data;
+  if (!isOpen) {
+    return (
+      <AdminSection title={w["core.testSite.howTitle"]}>
+        <p className="max-w-2xl text-[0.9375rem] leading-relaxed">{w["core.testSite.howLater"]}</p>
+      </AdminSection>
+    );
+  }
   return (
     <AdminSection title={w["core.testSite.howTitle"]}>
       <ol className="grid max-w-2xl gap-3.5 text-[0.9375rem] leading-relaxed">
