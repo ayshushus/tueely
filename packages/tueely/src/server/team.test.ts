@@ -37,12 +37,12 @@ describe("the team", () => {
   it("is added to by the address of a Google account, which is their name until there's another", async () => {
     const { tueely } = setUp();
     const owner = (await signIn("owner@example.com"))!.staff;
-    expect(await addTeamMember(tueely, owner, { email: " Riley@Rocketmail.com ", role: "staff" })).toMatchObject({ ok: true });
+    expect(await addTeamMember(tueely, owner, { email: " Riley@Rocketmail.example ", role: "staff" })).toMatchObject({ ok: true });
     expect(await addTeamMember(tueely, owner, { email: "morgan@example.com", role: "editor", name: "Morgan Lee" })).toMatchObject({ ok: true });
-    expect(await team()).toEqual([["owner@example.com", "owner", true], ["Morgan Lee", "editor", true], ["riley@rocketmail.com", "staff", true]]);
-    expect((await signIn("riley@rocketmail.com"))?.staff).toMatchObject({ role: "staff", email: "riley@rocketmail.com" });
+    expect(await team()).toEqual([["owner@example.com", "owner", true], ["Morgan Lee", "editor", true], ["riley@rocketmail.example", "staff", true]]);
+    expect((await signIn("riley@rocketmail.example"))?.staff).toMatchObject({ role: "staff", email: "riley@rocketmail.example" });
 
-    expect(await addTeamMember(tueely, owner, { email: "riley@rocketmail.com", role: "staff" })).toEqual({ ok: false, problem: "emailTaken" });
+    expect(await addTeamMember(tueely, owner, { email: "riley@rocketmail.example", role: "staff" })).toEqual({ ok: false, problem: "emailTaken" });
     expect(await addTeamMember(tueely, owner, { email: "riley", role: "staff" })).toEqual({ ok: false, problem: "badEmail" });
     expect(await addTeamMember(tueely, owner, { email: "owner@example.com", role: "staff" })).toEqual({ ok: false, problem: "named" });
   });

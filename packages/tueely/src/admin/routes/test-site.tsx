@@ -49,6 +49,8 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     problem,
     groups,
     isEmpty,
+    /** Whether a stranger may have written what's on the test site. */
+    isAnyones: site.admin?.openTestSite === true,
     lastToTest: line(isTest ? "core.testSite.lastHere" : "core.testSite.last", last.toTest),
     lastToReal: line("core.testSite.last", last.toReal),
     words: wordsUnder(site.t, CORE_VOCABULARY, "core.testSite."),
@@ -171,7 +173,7 @@ const usualOf = ({ items }: CopyGroup) => items.filter((item) => !item.isTaken &
 
 /** On the real one: from the test site to here, and from here to the test site. */
 function Copying({ data }: { readonly data: Data }) {
-  const { words: w, groups, isEmpty, lastToTest, lastToReal } = data;
+  const { words: w, groups, isEmpty, isAnyones, lastToTest, lastToReal } = data;
   const copier = useCopier();
   const { left, busy } = copier;
   const free = groups.flatMap((group) => group.items.filter((item) => !item.isTaken).map((item) => item.id));
@@ -182,11 +184,12 @@ function Copying({ data }: { readonly data: Data }) {
   // More than fits on a screen or two starts folded up, with only how many there are of each kind.
   const many = groups.reduce((sum, group) => sum + group.items.length, 0) > 24;
   const going = left > 0 ? fillWords(w["core.testSite.copying"], { left }) : null;
+  const about = [w[isEmpty && groups.length > 0 ? "core.testSite.takeFirst" : "core.testSite.takeAbout"], ...(isAnyones ? [w["core.testSite.takeOpen"]] : [])].join(" ");
 
   return (
     <>
       <ActionNotice result={busy ? null : copier.result} saved="" />
-      <AdminSection title={w["core.testSite.take"]} description={isEmpty && groups.length > 0 ? w["core.testSite.takeFirst"] : w["core.testSite.takeAbout"]} flush actions={lastToReal ? <span className="text-sm text-muted-foreground">{lastToReal}</span> : undefined}>
+      <AdminSection title={w["core.testSite.take"]} description={about} flush actions={lastToReal ? <span className="text-sm text-muted-foreground">{lastToReal}</span> : undefined}>
         {groups.length === 0 ? (
           <EmptyState>{w["core.testSite.same"]}</EmptyState>
         ) : (

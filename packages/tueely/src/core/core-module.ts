@@ -362,6 +362,7 @@ export const CORE_VOCABULARY = {
   "core.photo.altHint": "For people who can't see it, and for search engines.",
   "core.photo.type": "That isn't a photo the site can show. Use a JPEG, PNG, WebP or AVIF.",
   "core.photo.size": "That photo is too big, even after making it smaller. Try another.",
+  "core.photo.full": "There's no more room on this test site. Anyone can sign in to it, so there's a limit to what's uploaded here.",
   "core.photo.address": "A photo's address starts with https:// or with /.",
   // Photos in a text on the site, which open larger
   "core.photo.larger": "Show larger",
@@ -380,6 +381,7 @@ export const CORE_VOCABULARY = {
   "core.file.type": "That kind of file can't be used here.",
   "core.file.size": "That file is too big.",
   "core.file.room": "This site can only keep small files, up to 1.5 MB. Ask whoever looks after the site to turn on file storage, or give the address of a file that's somewhere else.",
+  "core.file.full": "There's no more room on this test site. Anyone can sign in to it, so there's a limit to what's uploaded here.",
   "core.file.gone": "That upload has ended. Choose the file again.",
   "core.file.address": "A file's address starts with https:// or with /.",
 
@@ -642,6 +644,7 @@ export const CORE_VOCABULARY = {
   "core.testSite.take": "Put something from the test site here",
   "core.testSite.takeAbout": "Tick what's ready, and it's on the real site at once. Nothing on the real site is deleted.",
   "core.testSite.takeFirst": "This site is still empty. Take everything over from the test site to begin with, or untick what isn't ready.",
+  "core.testSite.takeOpen": "Anyone can change the test site, so look at each thing before you put it here, above all prices and payment details.",
   "core.testSite.takeNone": "Nothing ticked yet",
   "core.testSite.takeOne": "Put it on the real site",
   "core.testSite.takeMany": "Put these {count} on the real site",

@@ -10,6 +10,7 @@ import { photoSizeName } from "../core/index.js";
 import type { TueelyServerContext } from "./context.js";
 import { newId } from "./crypto.js";
 import { measurePhoto } from "./measure-photo.js";
+import { isOpenSite } from "./staff.js";
 
 /** The parts of an R2 bucket binding the package uses. */
 export interface MediaBucket {
@@ -42,7 +43,24 @@ const TYPES: Readonly<Record<string, { readonly extension: string; readonly matc
 export const MAX_UPLOAD_D1 = 1_500_000;
 export const MAX_UPLOAD_R2 = 8_000_000;
 
-export type UploadResult = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly problem: "type" | "size" };
+/** How much strangers can put on a test site that's open to anyone. Somebody pays for its storage. */
+export const MAX_ON_OPEN_SITE = 1_000_000_000;
+
+/**
+ * Whether a file of this size still fits. Only a test site that's open to
+ * anyone is ever full, and there's room again each time the real site brings
+ * it up to date.
+ */
+export async function hasRoomFor(tueely: TueelyServerContext, size: number): Promise<boolean> {
+  if (!isOpenSite(tueely)) return true;
+  const since = (await tueely.settings.get<{ readonly toTest?: { readonly at: string } | null }>("core.copied"))?.toTest?.at ?? "";
+  const added = (table: string) => `(SELECT coalesce(sum(size), 0) FROM ${table} WHERE created_at > ?1)`;
+  const row = await tueely.db.prepare(`SELECT ${added("core_media")} + ${added("core_files")} AS bytes`).bind(since).first<{ bytes: number }>();
+  return Number(row?.bytes ?? 0) + size <= MAX_ON_OPEN_SITE;
+}
+
+export type PhotoProblem = "type" | "size" | "full";
+export type UploadResult = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly problem: PhotoProblem };
 
 /** Keeps an uploaded photo and gives its address. Only JPEG, PNG, WebP and AVIF, checked by their contents. */
 export async function saveUpload(tueely: TueelyServerContext, file: File): Promise<UploadResult> {
@@ -51,6 +69,7 @@ export async function saveUpload(tueely: TueelyServerContext, file: File): Promi
   const type = Object.entries(TYPES).find(([, kind]) => kind.matches(bytes));
   if (!type) return { ok: false, problem: "type" };
   if (bytes.length > (bucket ? MAX_UPLOAD_R2 : MAX_UPLOAD_D1)) return { ok: false, problem: "size" };
+  if (!(await hasRoomFor(tueely, bytes.length))) return { ok: false, problem: "full" };
   const [contentType, { extension }] = type;
   const id = `${newId()}${photoSizeName(measurePhoto(bytes))}.${extension}`;
   if (bucket) {
@@ -108,7 +127,7 @@ export async function readImageField(
   form: FormData,
   name: string,
   current: string | null,
-): Promise<{ readonly ok: true; readonly url: string | null } | { readonly ok: false; readonly problem: "type" | "size" | "url" }> {
+): Promise<{ readonly ok: true; readonly url: string | null } | { readonly ok: false; readonly problem: PhotoProblem | "url" }> {
   if (form.get(`${name}Remove`) !== null) return { ok: true, url: null };
   const file = form.get(`${name}File`);
   if (file instanceof File && file.size > 0) {
@@ -122,7 +141,7 @@ export async function readImageField(
 }
 
 /** What was wrong with a photo, in the site's words. */
-export function photoProblem(tueely: Pick<TueelyServerContext, "site">, problem: "type" | "size" | "url"): string {
+export function photoProblem(tueely: Pick<TueelyServerContext, "site">, problem: PhotoProblem | "url"): string {
   return tueely.site.t(`core.photo.${problem === "url" ? "address" : problem}`);
 }
 

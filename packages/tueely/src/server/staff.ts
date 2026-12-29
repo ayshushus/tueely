@@ -14,7 +14,7 @@
  * The secrets are described in docs/ADMIN.md in tueely/tueely.
  */
 import { redirect, type RouterContextProvider } from "react-router";
-import { checkRolePermissions, isStaffRole, permissionsFor, type StaffRole } from "../core/index.js";
+import { checkRolePermissions, isEmailAddress, isStaffRole, permissionsFor, type StaffRole } from "../core/index.js";
 import { pageUrl } from "./address.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import { newId, randomToken, sha256 } from "./crypto.js";
@@ -92,7 +92,7 @@ export function staffSecrets(env: Readonly<Record<string, unknown>>): StaffSecre
     adminEmails: text("ADMIN_EMAILS")
       .split(/[\s,;]+/)
       .map((email) => email.toLowerCase())
-      .filter(isAddress),
+      .filter(isEmailAddress),
     googleClientId: text("GOOGLE_CLIENT_ID") || null,
     googleClientSecret: text("GOOGLE_CLIENT_SECRET") || null,
   };
@@ -217,7 +217,7 @@ export async function signInOnOwnComputer(context: Readonly<RouterContextProvide
   const tueely = getTueely(context);
   if (signInWay(tueely, request) !== "local") return { ok: false, problem: "notSetUp" };
   const email = typed.trim().toLowerCase();
-  if (!isAddress(email)) return { ok: false, problem: "badEmail" };
+  if (!isEmailAddress(email)) return { ok: false, problem: "badEmail" };
   if (!isOpenSite(tueely) && staffSecrets(tueely.env).adminEmails.length === 0) {
     await tueely.db
       .prepare("INSERT INTO core_staff (id, name, email, role) SELECT ?1, ?2, ?2, 'owner' WHERE NOT EXISTS (SELECT 1 FROM core_staff WHERE coalesce(level, role) = 'owner')")
@@ -250,15 +250,11 @@ export async function isTooMany(tueely: TueelyServerContext, request: Request, {
 
 /** A safe place to go after signing in: a page on this site, never another site, and never only a page's data. */
 export function safeNext(next: string | null, fallback: string): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  // Browsers leave tabs and line ends out of an address, so with one between two slashes it's another site too.
+  if (!next || !/^\/(?![/\\])\S*$/.test(next)) return fallback;
   if (!/^[^?#]*\.data(?:[?#]|$)/.test(next)) return next;
   const { pathname, search } = pageUrl({ url: `https://example.com${next}` });
-  return `${pathname}${search}`;
-}
-
-/** Whether something is an email address, as far as anyone can tell by looking. */
-export function isAddress(text: string): boolean {
-  return text.length <= 254 && /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(text);
+  return pathname.startsWith("//") ? fallback : `${pathname}${search}`;
 }
 
 /** An address with most of the name hidden: "sam.lee@example.com" is "sa…@example.com". */
@@ -362,7 +358,7 @@ async function readSession(tueely: TueelyServerContext, request: Request): Promi
     );
   }
   const chosen = checkRolePermissions(await tueely.settings.get("core.permissions"), site.permissions);
-  const name = isOpen && isAddress(row.name) ? shortAddress(row.name) : row.name;
+  const name = isOpen && isEmailAddress(row.name) ? shortAddress(row.name) : row.name;
   return { id: row.staff_id, name, email: row.email, role, permissions: permissionsFor(role, site.permissions, chosen) };
 }
 

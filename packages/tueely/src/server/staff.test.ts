@@ -7,7 +7,6 @@ import type { Database } from "./database.js";
 import { clientIp, overLimit, recentAttempts, recordAttempt } from "./rate-limit.js";
 import {
   getStaff,
-  isAddress,
   isSameOrigin,
   publicName,
   requireStaff,
@@ -91,10 +90,10 @@ describe("signing in on the real site", () => {
   });
 
   it("lets in someone on the team by the address they were added with, whatever kind it is", async () => {
-    addMember("m1", "riley@rocketmail.com");
-    const cookies = cookiesOf(await signIn("Riley@Rocketmail.com"));
-    expect(await whoIs(cookies)).toMatchObject({ id: "m1", role: "staff", name: "riley@rocketmail.com" });
-    expect(team()).toEqual([{ name: "riley@rocketmail.com", email: "riley@rocketmail.com", role: "staff", google_id: "google-riley@rocketmail.com" }]);
+    addMember("m1", "riley@rocketmail.example");
+    const cookies = cookiesOf(await signIn("Riley@Rocketmail.example"));
+    expect(await whoIs(cookies)).toMatchObject({ id: "m1", role: "staff", name: "riley@rocketmail.example" });
+    expect(team()).toEqual([{ name: "riley@rocketmail.example", email: "riley@rocketmail.example", role: "staff", google_id: "google-riley@rocketmail.example" }]);
   });
 
   it("doesn't let in anyone else, and remembers that they asked", async () => {
@@ -350,6 +349,8 @@ describe("guards", () => {
     expect(safeNext("/admin/orders.data?view=all&_routes=ordering.board#paid", "/admin")).toBe("/admin/orders?view=all");
     expect(safeNext("/admin/files?name=list.data", "/admin")).toBe("/admin/files?name=list.data");
     for (const next of [null, "", "admin", "//elsewhere.example/x", "/\\elsewhere.example", "https://elsewhere.example/"]) expect(safeNext(next, "/admin")).toBe("/admin");
+    // What a browser makes of these is another site as well.
+    for (const next of ["/\t/elsewhere.example", "/\n/elsewhere.example", "/\r\\elsewhere.example", "/.//elsewhere.example/a.data"]) expect(safeNext(next, "/admin")).toBe("/admin");
   });
 
   it("isSameOrigin trusts the browser's Origin, or Sec-Fetch-Site without one", () => {
@@ -364,6 +365,5 @@ describe("guards", () => {
   it("never shows an address to a visitor, nor all of one to a stranger on the test site", () => {
     expect([publicName("Riley Cook"), publicName("riley@example.com"), publicName(null)]).toEqual(["Riley Cook", "", ""]);
     expect([shortAddress("riley@example.com"), shortAddress("al@example.com"), shortAddress("a@example.com")]).toEqual(["ri…@example.com", "a…@example.com", "a…@example.com"]);
-    expect([isAddress("riley@rocketmail.com"), isAddress("riley@example"), isAddress("a b@example.com"), isAddress("a@b.c, d@e.f")]).toEqual([true, false, false, false]);
   });
 });

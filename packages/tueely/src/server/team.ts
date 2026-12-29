@@ -1,11 +1,11 @@
 // The team page's changes: who may sign in, with which role, and what each
 // role may do. Every change is checked against who is making it and written
 // to the activity log.
-import { canManageRole, checkRolePermissions, isStaffRole, permissionsFor, STAFF_ROLES, storedRole, type AdjustableRole, type RolePermissions, type StaffRole } from "../core/index.js";
+import { canManageRole, checkRolePermissions, isEmailAddress, isStaffRole, permissionsFor, STAFF_ROLES, storedRole, type AdjustableRole, type RolePermissions, type StaffRole } from "../core/index.js";
 import { activityStatement } from "./activity.js";
 import type { TueelyServerContext } from "./context.js";
 import { newId } from "./crypto.js";
-import { endSessionsOf, isAddress, isOpenSite, roleNow, shortAddress, staffSecrets, type StaffMember } from "./staff.js";
+import { endSessionsOf, isOpenSite, roleNow, shortAddress, staffSecrets, type StaffMember } from "./staff.js";
 
 export interface TeamMember {
   readonly id: string;
@@ -61,7 +61,7 @@ export async function listAccessRequests({ db }: Pick<TueelyServerContext, "db">
  */
 export function shownTo(tueely: Pick<TueelyServerContext, "site" | "env">, staff: StaffMember, member: Pick<TeamMember, "id" | "name" | "email">): { readonly name: string; readonly email: string | null } {
   if (!isOpenSite(tueely) || member.id === staff.id) return { name: member.name, email: member.email };
-  return { name: isAddress(member.name) ? shortAddress(member.name) : member.name, email: member.email && shortAddress(member.email) };
+  return { name: isEmailAddress(member.name) ? shortAddress(member.name) : member.name, email: member.email && shortAddress(member.email) };
 }
 
 export interface NewTeamMember {
@@ -222,7 +222,7 @@ async function findMember(tueely: TueelyServerContext, actor: StaffMember, id: s
 
 async function checkEmail(tueely: TueelyServerContext, typed: string, id: string | null): Promise<{ readonly ok: true; readonly value: string } | { readonly ok: false; readonly problem: TeamProblem }> {
   const email = typed.trim().toLowerCase();
-  if (!isAddress(email)) return { ok: false, problem: "badEmail" };
+  if (!isEmailAddress(email)) return { ok: false, problem: "badEmail" };
   if (staffSecrets(tueely.env).adminEmails.includes(email)) return { ok: false, problem: "named" };
   const other = await tueely.db.prepare("SELECT id FROM core_staff WHERE email = ? AND id IS NOT ?").bind(email, id).first();
   return other ? { ok: false, problem: "emailTaken" } : { ok: true, value: email };

@@ -13,7 +13,7 @@ import { numberFormat, toCsv } from "../core/index.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import { newId } from "./crypto.js";
 import type { Database } from "./database.js";
-import { MAX_UPLOAD_D1, mediaBucket } from "./media.js";
+import { hasRoomFor, MAX_UPLOAD_D1, mediaBucket } from "./media.js";
 import { requireStaff } from "./staff.js";
 
 /** Rows as a spreadsheet the browser saves. Never kept in a cache: it's customers' details. */
@@ -67,7 +67,7 @@ export const MAX_FILE = 1_000_000_000;
 /** The largest file a visitor can attach to a form. */
 export const MAX_ATTACHMENT = 10_000_000;
 
-export type FileProblem = "type" | "size" | "room" | "gone";
+export type FileProblem = "type" | "size" | "room" | "full" | "gone";
 
 export interface StoredFile {
   readonly id: string;
@@ -106,7 +106,8 @@ const idIn = (address: string | null) => /^\/media\/([\w-]{8,40})\/[^/]+$/.exec(
 
 /**
  * Begins an upload by staff. Gives the file's ID and how big a part to send
- * at a time, or why it can't be kept: "room" when it's too big for a site
+ * at a time, or why it can't be kept: "full" when a test site that's open to
+ * anyone has no more room, and "room" when it's too big for a site
  * without a bucket.
  */
 export async function startUpload(tueely: TueelyServerContext, { name, size }: { readonly name: string; readonly size: number }): Promise<{ readonly ok: true; readonly id: string; readonly part: number } | { readonly ok: false; readonly problem: FileProblem }> {
@@ -118,6 +119,11 @@ export async function startUpload(tueely: TueelyServerContext, { name, size }: {
   const id = newId();
   // Its name and kind are settled when the first part shows what it is.
   await db.prepare("INSERT INTO core_files (id, name, content_type, size, upload) VALUES (?, ?, '', ?, 'waiting')").bind(id, name.slice(0, 200), size).run();
+  // Asked once this one is counted, so that many at the same moment can't all slip in.
+  if (!(await hasRoomFor(tueely, 0))) {
+    await db.prepare("DELETE FROM core_files WHERE id = ?").bind(id).run();
+    return { ok: false, problem: "full" };
+  }
   return { ok: true, id, part: UPLOAD_PART };
 }
 
@@ -181,6 +187,7 @@ export async function saveFile(tueely: TueelyServerContext, file: File, { permis
   const bucket = mediaBucket(tueely);
   if (file.size > max) return { ok: false, problem: "size" };
   if (file.size > MAX_UPLOAD_D1 && !bucket) return { ok: false, problem: "size" };
+  if (!(await hasRoomFor(tueely, file.size))) return { ok: false, problem: "full" };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = fileType(file.name, bytes);
   if (!type || !kinds.includes(type.kind)) return { ok: false, problem: "type" };

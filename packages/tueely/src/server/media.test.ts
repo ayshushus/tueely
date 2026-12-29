@@ -2,7 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { rows, testBucket, testContext, testDatabase } from "../testing/index.js";
 import type { Database } from "./database.js";
-import { deleteUpload, MAX_UPLOAD_D1, readImageField, saveUpload, serveMedia } from "./media.js";
+import { saveFile, startUpload } from "./files.js";
+import { deleteUpload, MAX_ON_OPEN_SITE, MAX_UPLOAD_D1, readImageField, saveUpload, serveMedia } from "./media.js";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
@@ -86,6 +87,33 @@ describe("photos kept in R2", () => {
     await deleteUpload(tueely, saved.ok ? saved.url : null);
     expect(objects.size).toBe(0);
     expect(rows(sqlite, "SELECT COUNT(*) AS n FROM core_media")).toEqual([{ n: 0 }]);
+  });
+});
+
+describe("a test site that anyone can sign in to", () => {
+  const fill = (bytes: number, at = "2026-05-01T00:00:00.000Z") => sqlite.prepare("INSERT INTO core_files (id, name, content_type, size, is_kept, created_at) VALUES (?, 'talk.mp3', 'audio/mpeg', ?, 1, ?)").run(`f-${at}`, bytes, at);
+  const answers = async (env: Record<string, unknown>, size: number) => {
+    const tueely = setUp({ MEDIA: testBucket().media, ...env });
+    return [await saveUpload(tueely, file(PNG)), await startUpload(tueely, { name: "talk.mp3", size }), await saveFile(tueely, file("%PDF-1.7", 64, "flyer.pdf"), { kinds: ["document"] })].map((result) => (result.ok ? "ok" : result.problem));
+  };
+
+  it("takes only so much, all together", async () => {
+    fill(MAX_ON_OPEN_SITE - 2000);
+    expect(await answers({ SITE_ENV: "dev" }, 1000)).toEqual(["ok", "ok", "ok"]);
+    expect(await answers({ SITE_ENV: "dev" }, 5000)).toEqual(["ok", "full", "ok"]);
+    fill(5000, "2026-05-02T00:00:00.000Z");
+    expect(await answers({ SITE_ENV: "dev" }, 1000)).toEqual(["full", "full", "full"]);
+    // One that was refused leaves nothing behind.
+    expect(rows(sqlite, "SELECT size FROM core_files WHERE upload IS NOT NULL AND size = 5000")).toEqual([]);
+    // A real site belongs to people the owner knows.
+    expect(await answers({ SITE_ENV: "prod" }, 5000)).toEqual(["ok", "ok", "ok"]);
+  });
+
+  it("has room again once the real site has brought it up to date", async () => {
+    fill(MAX_ON_OPEN_SITE + 5000);
+    expect(await answers({ SITE_ENV: "dev" }, 1000)).toEqual(["full", "full", "full"]);
+    sqlite.prepare("INSERT INTO core_settings (key, value) VALUES ('core.copied', ?)").run(JSON.stringify({ toTest: { at: "2026-05-03T00:00:00.000Z", by: "" } }));
+    expect(await answers({ SITE_ENV: "dev" }, 1000)).toEqual(["ok", "ok", "ok"]);
   });
 });
 

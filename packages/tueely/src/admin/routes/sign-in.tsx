@@ -2,7 +2,7 @@
 // the site's own frame, with the business's sign beside it.
 import { useEffect, useRef, type RefObject } from "react";
 import { Form, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "react-router";
-import { readLook, siteLogo } from "../../core/index.js";
+import { isEmailAddress, readLook, siteLogo } from "../../core/index.js";
 import { formText, getStaff, getTueely, isOpenSite, safeNext, signInOnOwnComputer, signInWay, staffSecrets } from "../../server/index.js";
 import { Button, buttonClass, Field, IconArrowLeft, IconButton, IconClose, Input, Notice, rememberStaff, Sign, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
 import { wordsFor } from "../parts.js";
@@ -24,8 +24,9 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   // Without an owner nobody could let anyone in: ADMIN_EMAILS names the first.
   const hasOwner = isOpenSite(tueely) || secrets.adminEmails.length > 0 || (await db.prepare("SELECT 1 AS found FROM core_staff WHERE role = 'owner' AND google_id IS NOT NULL LIMIT 1").first()) !== null;
   const missing = way === "local" ? [] : [...(secrets.googleClientId ? [] : ["GOOGLE_CLIENT_ID"]), ...(secrets.googleClientSecret ? [] : ["GOOGLE_CLIENT_SECRET"]), ...(hasOwner ? [] : ["ADMIN_EMAILS"])];
+  // Anyone can write a link to this page, so of what's in it only an address is repeated.
   const problem = searchParams.get("error") ?? "";
-  const email = searchParams.get("email")?.slice(0, 254) ?? "";
+  const email = searchParams.get("email") ?? "";
   // Accounts used here before, to press instead of type. Only on a developer's own computer.
   const before = way === "local" ? (await db.prepare("SELECT email, name FROM core_staff WHERE email IS NOT NULL ORDER BY last_seen_at DESC, email LIMIT 8").all<{ email: string; name: string }>()).results : [];
   return {
@@ -35,7 +36,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     way,
     googleHref: `${site.href("core.google")}?next=${encodeURIComponent(next)}`,
     before,
-    message: PROBLEMS.includes(problem) ? site.t(`core.signIn.${problem}`, { email }) : null,
+    message: PROBLEMS.includes(problem) && (email === "" || isEmailAddress(email)) ? site.t(`core.signIn.${problem}`, { email }) : null,
     messageTone: problem === "signedOut" ? ("success" as const) : ("danger" as const),
     about: site.t(isOpenSite(tueely) ? "core.signIn.testOpen" : site.env === "dev" ? "core.signIn.test" : "core.signIn.about"),
     notSetUp: missing.length > 0 ? site.t("core.signIn.notSetUp", { missing: missing.join(", ") }) : null,

@@ -5,7 +5,7 @@ import { rows, testContext, testDatabase } from "../testing/index.js";
 import type { Database } from "./database.js";
 import { finishGoogleSignIn, googleAccount, startGoogleSignIn } from "./google.js";
 
-const ENV = { GOOGLE_CLIENT_ID: "client-id.example", GOOGLE_CLIENT_SECRET: "client-secret", SITE_ENV: "prod", ADMIN_EMAILS: "owner@rocketmail.com" };
+const ENV = { GOOGLE_CLIENT_ID: "client-id.example", GOOGLE_CLIENT_SECRET: "client-secret", SITE_ENV: "prod", ADMIN_EMAILS: "owner@rocketmail.example" };
 const CONFIG: SiteConfig = { site: { name: "Demo" }, modules: [], admin: true };
 const PAGE = "https://demo.example/admin/auth/google";
 
@@ -26,7 +26,7 @@ const claims = (nonce: string, more: Record<string, unknown> = {}) => ({
   iss: "https://accounts.google.com",
   aud: "client-id.example",
   sub: "1234567890",
-  email: "Owner@Rocketmail.com",
+  email: "Owner@Rocketmail.example",
   email_verified: true,
   nonce,
   exp: Math.floor(Date.now() / 1000) + 600,
@@ -66,7 +66,7 @@ describe("signing in with Google", () => {
     const result = await comeBack({ code: "the-code", state }, cookie);
     expect(result).toMatchObject({ ok: true, next: "/admin/hours" });
     expect(result.ok && result.headers.getSetCookie().map((line) => line.split("=")[0])).toEqual(["__Host-tueely_session", "__Host-tueely_google"]);
-    expect(rows(sqlite, "SELECT email, google_id FROM core_staff")).toEqual([{ email: "owner@rocketmail.com", google_id: "1234567890" }]);
+    expect(rows(sqlite, "SELECT email, google_id FROM core_staff")).toEqual([{ email: "owner@rocketmail.example", google_id: "1234567890" }]);
     // The code is of no use to anyone without the other half of what Google was shown.
     const verifier = sent[0]?.get("code_verifier") ?? "";
     expect(Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url")).toBe(asked.get("code_challenge"));
@@ -111,7 +111,7 @@ describe("googleAccount", () => {
   const read = (more: Record<string, unknown>) => googleAccount(token(claims("n1", more)), "client-id.example", "n1");
 
   it("reads whose account it is", () => {
-    expect(read({})).toEqual({ id: "1234567890", email: "owner@rocketmail.com" });
+    expect(read({})).toEqual({ id: "1234567890", email: "owner@rocketmail.example" });
   });
 
   it("takes nothing that isn't Google's current answer to this site about a checked address", () => {

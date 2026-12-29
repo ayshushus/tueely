@@ -91,9 +91,10 @@ Anyone who finds a test site's address can sign in with their Google account and
 - it writes emails only to people who have signed in to it;
 - people there see each other's addresses shortened, such as "sa…@example.com";
 - its short addresses lead only to its own pages;
+- it takes 1 GB of photos and files at most, since somebody pays for its storage. There's room again once it's brought up to date;
 - one press on the real site puts everything on it back.
 
-Two things are left to people. Don't put anything on a test site that isn't for everyone to see. And read what you take over from it, because somebody else may have written it.
+Two things are left to people. Don't put anything on a test site that isn't for everyone to see. And look at what you take over from it, above all prices and payment details, because somebody else may have written it. The page where you tick things says so too.
 
 To let only the team in, as on the real site:
 

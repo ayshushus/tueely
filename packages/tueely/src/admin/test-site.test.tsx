@@ -57,6 +57,14 @@ describe("the page between the two sites", () => {
     expect(later).not.toContain("This site is still empty.");
   });
 
+  it("says to look before taking something, for as long as anyone can change the test site", async () => {
+    write(test, "about", "About us");
+    const warning = "Anyone can change the test site, so look at each thing before you put it here";
+    expect((await open(await onReal())).html).toContain(warning);
+    const closed = defineConfig({ ...config, admin: { openTestSite: false } });
+    expect((await open(await signedIn(closed, real.db, ana, { SITE_ENV: "prod", TEST_DB: test.db }))).html).not.toContain(warning);
+  });
+
   it("never ticks what's newer on the real one by itself", async () => {
     const announce = (site: TestDatabase, text: string, at: string) => site.sqlite.prepare("INSERT INTO core_settings (key, value, updated_at) VALUES ('core.announcement', ?, ?)").run(JSON.stringify(text), at);
     write(test, "about", "About us");
