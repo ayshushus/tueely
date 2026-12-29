@@ -52,7 +52,7 @@ export function loyalty() {
 
 export const LOYALTY_VOCABULARY = {
   "loyalty.title": "Rewards",
-  "loyalty.about": "A stamp card on your customers' phones. No app: they show a code, you add a stamp.",
+  "loyalty.about": "A stamp card on people's phones. No app: they show a code, you add a stamp.",
   "loyalty.anyReward": "Something on us",
   "loyalty.anyRule": "One stamp each time you visit.",
   "loyalty.heading": "Come back for something free",
