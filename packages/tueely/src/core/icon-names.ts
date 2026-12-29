@@ -36,4 +36,5 @@ export type IconName =
   | "form"
   | "share"
   | "heart"
-  | "channels";
+  | "channels"
+  | "test";

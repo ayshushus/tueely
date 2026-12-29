@@ -21,9 +21,9 @@ function outbox(fail?: (mail: OutgoingMail) => unknown) {
   return { sent, send: async (mail: OutgoingMail) => (fail ? Promise.reject(fail(mail)) : void sent.push(mail)) };
 }
 
-function setUp(EMAIL: unknown, given = config) {
+function setUp(EMAIL: unknown, given = config, env: Record<string, unknown> = {}) {
   const { db, sqlite } = testDatabase(...FEATURE_NAMES);
-  const { context, tueely, waited } = testContext(given, { db, env: { EMAIL } });
+  const { context, tueely, waited } = testContext(given, { db, env: { EMAIL, ...env } });
   return { db, sqlite, context, tueely, done: async () => void (await Promise.all(waited)) };
 }
 
@@ -104,6 +104,23 @@ describe("email", () => {
       expect(await listMail(db)).toEqual([]);
     }
     expect(EMAIL.sent).toEqual([]);
+  });
+
+  it("only reaches people who sign in to the test site, from there", async () => {
+    const EMAIL = outbox();
+    const { context, tueely, db, sqlite, done } = setUp(EMAIL, config, { SITE_ENV: "dev" });
+    const add = (id: string, email: string, googleId: string | null) => sqlite.prepare("INSERT INTO core_staff (id, name, email, role, google_id) VALUES (?, ?, ?, 'owner', ?)").run(id, id, email, googleId);
+    add("ana", "ana@example.com", "g-1");
+    // On the team, and never signed in there.
+    add("ben", "ben@example.com", null);
+    await tueely.settings.set("core.mail", { to: ["Ana@example.com", "ben@example.com", "hello@example.com"], on: { "enquiries.reply": true } });
+    await enquiryAction(context, write(message), "message");
+    await done();
+    expect(EMAIL.sent.map((mail) => mail.to)).toEqual(["Ana@example.com"]);
+    expect((await listMail(db)).map(({ mail, recipients, problem }) => [mail, recipients, problem]).sort()).toEqual([
+      ["enquiries.received", "Ana@example.com", null],
+      ["enquiries.reply", "sam@example.com", "E_TEST_SITE"],
+    ]);
   });
 
   it("goes through another service when the site gives one", async () => {

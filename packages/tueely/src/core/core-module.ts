@@ -4,6 +4,7 @@
  * Written like a module so the site resolves it the same way, but it's not
  * one: core always runs, and nobody lists it.
  */
+import type { ContentTable } from "./content.js";
 import type { Database } from "./database.js";
 import type { AdminNavLink, ModuleRoute, SettingDefinition } from "./module.js";
 import type { PermissionDefinition } from "./permissions.js";
@@ -16,6 +17,9 @@ const page = (file: string) => `dist/admin/routes/${file}.js`;
 
 /** The Email page: only on a site whose config turns email on. */
 export const MAIL_ROUTE = "core.mail";
+
+/** The page between the test site and the real one: only when the config gives both an address. */
+export const TEST_SITE_ROUTE = "core.testSite";
 
 export const CORE_ROUTES: readonly ModuleRoute[] = [
   { id: "core.signIn", path: "admin/sign-in", file: page("sign-in"), area: "staff" },
@@ -32,6 +36,7 @@ export const CORE_ROUTES: readonly ModuleRoute[] = [
   { id: "core.business", path: "admin/business", file: page("business"), area: "admin" },
   { id: "core.features", path: "admin/features", file: page("features"), area: "admin" },
   { id: MAIL_ROUTE, path: "admin/email", file: page("mail"), area: "admin" },
+  { id: TEST_SITE_ROUTE, path: "admin/test-site", file: page("test-site"), area: "admin" },
   { id: "core.upload", path: "admin/upload", file: page("upload"), area: "api" },
   { id: "core.uploadFile", path: "admin/upload/file", file: page("upload-file"), area: "api" },
   { id: "core.file", path: "admin/files/:file", file: page("file"), area: "api" },
@@ -53,6 +58,7 @@ export const CORE_PERMISSIONS: Readonly<Record<string, PermissionDefinition>> = 
   "core.pictures": { label: "core.permission.pictures", roles: ["manager", "editor"] },
   "core.business": { label: "core.permission.business" },
   "core.features": { label: "core.permission.features" },
+  "core.testSite": { label: "core.permission.testSite" },
 };
 
 /** People who signed in with Google and wait for an owner to let them in. */
@@ -66,6 +72,7 @@ export const CORE_ADMIN_NAV: readonly AdminNavLink[] = [
   { route: "core.settings", label: "core.admin.settings", description: "core.admin.settingsAbout", permission: "core.settings", group: "manage", icon: "settings" },
   { route: MAIL_ROUTE, label: "core.admin.mail", description: "core.admin.mailAbout", permission: "core.settings", group: "manage", icon: "mail" },
   { route: "core.features", label: "core.admin.features", description: "core.admin.featuresAbout", permission: "core.features", group: "manage", icon: "switch" },
+  { route: TEST_SITE_ROUTE, label: "core.admin.testSite", description: "core.admin.testSiteAbout", permission: "core.testSite", group: "manage", icon: "test" },
   { route: "core.team", label: "core.admin.team", description: "core.admin.teamAbout", permission: "core.team", group: "manage", icon: "people", countLabel: "core.team.asked", count: accessRequests },
   { route: "core.activity", label: "core.admin.activity", description: "core.admin.activityAbout", permission: "core.activity", group: "manage", icon: "history" },
 ];
@@ -91,40 +98,64 @@ export const CORE_SETTINGS: Readonly<Record<string, SettingDefinition>> = {
     label: "core.setting.showInSearch",
     hint: "core.setting.showInSearchHint",
     section: "core.setting.website",
+    stays: true,
+    onlyOn: "prod",
   },
   "core.hours": {
     default: null,
     description: "The weekly hours, as the owner set them in the admin. null keeps the hours in the site config.",
+    page: "core.admin.hours",
   },
   "core.specialHours": {
     default: [],
     description: "Dates whose hours differ from the week: [{ date, hours, note }].",
+    page: "core.admin.hours",
   },
   "core.look": {
     default: {},
     description: "The site's colours, corners, page tops and logo, as the owner set them on the Look page. See Look in core/look.ts. Empty keeps the site's own CSS.",
+    page: "core.admin.look",
   },
   "core.picture": {
     default: {},
     description: "What pictures of the site's posts usually look like, and whether visitors can make them too. See PictureLook in core/picture.ts.",
+    page: "core.admin.pictures",
   },
   "core.business": {
     default: {},
     description: "The business's name, contact details and links, as the owner changed them. See BusinessDetails in core/business.ts. What's left out is the config's.",
+    page: "core.admin.business",
   },
   "core.features": {
     default: [],
     description: "The names of the modules the owner switched off on the Features page.",
+    page: "core.admin.features",
   },
   "core.mail": {
     default: {},
     description: "Where notices go, which emails are sent and the owner's own words for them, from the Email page. See MailChoices in core/mail.ts.",
+    stays: true,
   },
   "core.permissions": {
     default: {},
     description: "What each role may do, as the owner set it on the team page. A role left out keeps the defaults.",
+    stays: true,
+  },
+  "core.copied": {
+    default: {},
+    description: "When something was last copied between the test site and the real one, and by whom: { toTest: { at, by }, toReal: { at, by } }.",
+    stays: true,
   },
 };
+
+/** Core's own tables with what the business wrote: see ContentTable. */
+export const CORE_CONTENT: readonly ContentTable[] = [{ table: "core_short_addresses", title: "core.pictures.short", name: ["name"], key: ["name"], stays: ["visits"] }];
+
+/** Core's other tables. Settings, photos and files are copied in ways of their own: see server/copy.ts. */
+export const CORE_STAYS: readonly string[] = [
+  "core_settings", "core_media", "core_files", "core_staff", "core_sessions", "core_trusted_devices", "core_access_requests",
+  "core_rate_events", "core_activity", "core_mail", "core_editing",
+];
 
 // Core's wording, the first layer: modules, the preset and the site can
 // change any of it with the same keys. {time}, {day} and the like are filled in.
@@ -237,6 +268,9 @@ export const CORE_VOCABULARY = {
   "core.footer.explore": "Explore",
   "core.page.edit": "Edit this page",
   "core.footer.staff": "Staff sign-in",
+  "core.testSite.band": "This is the test site. Nothing on it is real.",
+  "core.testSite.toReal": "Go to the real site",
+  "core.testSite.badge": "Test site",
   "core.notFound.title": "Nothing here",
   "core.notFound.text": "The page may have moved, or the address has a typo in it.",
   "core.error.title": "That didn't work",
@@ -417,6 +451,8 @@ export const CORE_VOCABULARY = {
   "core.admin.mailAbout": "Who hears about what, and automatic replies.",
   "core.admin.features": "Features",
   "core.admin.featuresAbout": "Switch parts of the site on and off.",
+  "core.admin.testSite": "Test site",
+  "core.admin.testSiteAbout": "Copy between the test site and the real one.",
   "core.admin.team": "Team",
   "core.admin.teamAbout": "Who can sign in, and what each role can do.",
   "core.admin.activity": "Activity",
@@ -431,6 +467,7 @@ export const CORE_VOCABULARY = {
   "core.permission.pictures": "Make posters and short addresses",
   "core.permission.business": "Change the business's name and details",
   "core.permission.features": "Switch features on and off",
+  "core.permission.testSite": "Copy between the test site and the real one",
 
   // Team page
   "core.team.members": "Who can sign in",
@@ -549,6 +586,7 @@ export const CORE_VOCABULARY = {
   "core.pictures.problem.page": "The site has a page at {address} already. Choose another.",
   "core.pictures.problem.taken": "{address} leads somewhere else already. Remove it first, or choose another.",
   "core.pictures.problem.path": "An address starts with https:// or with /.",
+  "core.pictures.problem.testSite": "Anyone can sign in to this test site, so its short addresses only lead to its own pages.",
   // Business details page
   "core.business.about": "What people see",
   "core.business.reach": "How to reach you",
@@ -577,6 +615,52 @@ export const CORE_VOCABULARY = {
   "core.features.switchOn": "Switch on {name}",
   "core.features.needs": "Needs {names}",
   "core.features.alsoOff": "Switching this off also switches off {names}.",
+  // The page between the test site and the real one
+  "core.testSite.intro": "There are two of your site. Each has its own pages, photos, orders and team, so what you do on one never shows on the other until you copy it.",
+  "core.testSite.real": "The real site",
+  "core.testSite.realAbout": "What everybody sees. Real people order, sign up and write to you here.",
+  "core.testSite.test": "The test site",
+  "core.testSite.testAbout": "To try things on: a new page, another look, a feature you're not sure about.",
+  "core.testSite.here": "You're here",
+  "core.testSite.open": "Open it",
+  "core.testSite.take": "Put something from the test site here",
+  "core.testSite.takeAbout": "Tick what's ready, and it's on the real site at once. Nothing on the real site is deleted.",
+  "core.testSite.takeFirst": "This site is still empty. Take everything over from the test site to begin with, or untick what isn't ready.",
+  "core.testSite.takeNone": "Nothing ticked yet",
+  "core.testSite.takeOne": "Put it on the real site",
+  "core.testSite.takeMany": "Put these {count} on the real site",
+  "core.testSite.same": "The two are the same now. What you write on the test site shows up here.",
+  "core.testSite.all": "All of these",
+  "core.testSite.showAll": "Show all {count}",
+  "core.testSite.count": "{ticked} of {count}",
+  "core.testSite.new": "New",
+  "core.testSite.changed": "Changed",
+  "core.testSite.older": "Newer here",
+  "core.testSite.olderAbout": "This was changed on the real site after it was on the test site. Taking it puts the older one back.",
+  "core.testSite.taken": "Address in use",
+  "core.testSite.takenAbout": "Something else on the real site has this address. Give one of the two another one first.",
+  "core.testSite.see": "See it on the test site",
+  "core.testSite.order": "Their order",
+  "core.testSite.untitled": "Untitled",
+  "core.testSite.took": "{count} things from the test site are on the real one now.",
+  "core.testSite.tookOne": "It's on the real site now.",
+  "core.testSite.refresh": "Bring the test site up to date",
+  "core.testSite.refreshAbout": "Its pages, posts, photos and settings become the same as here, and whatever was tried out there goes. What people sent you never goes along, such as orders, messages and sign-ups, and nor does your team.",
+  "core.testSite.refreshDo": "Bring it up to date",
+  "core.testSite.refreshConfirm": "Replace everything that was written on the test site with what's here now?",
+  "core.testSite.refreshed": "The test site is the same as this one again.",
+  "core.testSite.last": "Last done {when} by {name}",
+  "core.testSite.lastHere": "Last brought up to date with the real site {when}",
+  "core.testSite.copying": "Copying photos and files, {left} to go. Keep this page open.",
+  "core.testSite.failed": "{count} photos or files couldn't be copied. Ask whoever looks after the site to look at its file storage.",
+  "core.testSite.stopped": "That didn't work, and nothing was changed. Try again, and if it goes on, tell whoever looks after the site: {why}",
+  "core.testSite.notConnected": "This site can't reach the test site yet. Whoever looks after it has to add TEST_DB and TEST_MEDIA.",
+  "core.testSite.unreadable": "The test site couldn't be read, so there's nothing to compare. Tell whoever looks after the site: {why}",
+  "core.testSite.howTitle": "When something here is ready",
+  "core.testSite.howOpen": "Open this same page on the real site.",
+  "core.testSite.howTick": "Tick what should go live there. Everything else stays only here.",
+  "core.testSite.howAgain": "To start again with what's real, bring this site up to date from there too.",
+  "core.testSite.howDo": "Open it on the real site",
   // Email, in the emails themselves
   "core.mail.hello": "Hello {name},",
   "core.mail.replyTo": "Reply to this email to write to {email}.",
@@ -588,6 +672,7 @@ export const CORE_VOCABULARY = {
   "core.mail.intro": "What the website emails you about, and what it answers people by itself. Everything is kept in this admin too, so nothing is lost if an email doesn't arrive.",
   "core.mail.ready": "Emails come from {from}. Replies go to the person who wrote, or to you.",
   "core.mail.notReady": "Email is switched on for this site, but there's nothing to send it with yet. Ask whoever looks after the site to finish setting it up.",
+  "core.mail.testSite": "This is the test site, so it only writes to people who have signed in to it. To see what an email looks like, use the address you signed in with.",
   "core.mail.to": "Where notices go",
   "core.mail.addresses": "Email addresses",
   "core.mail.toHint": "Up to {max} addresses, one on each line. Leave it empty to use the address under Business details: {email}.",
@@ -611,6 +696,7 @@ export const CORE_VOCABULARY = {
   "core.mail.failed": "Not sent",
   "core.mail.problem.other": "The mail service said no: {code}.",
   "core.mail.problem.setUp": "There's nothing to send email with yet.",
+  "core.mail.problem.testSite": "The test site only writes to people who have signed in to it.",
   "core.mail.problem.recipient": "The mail service only sends to addresses that were confirmed with it. Ask whoever looks after the site to confirm this one, or to allow sending to anyone.",
   "core.mail.problem.sender": "The address emails come from isn't set up with the mail service. Ask whoever looks after the site.",
   "core.mail.problem.limit": "Too many emails today. They start again tomorrow.",
@@ -672,6 +758,9 @@ export const CORE_VOCABULARY = {
   "core.activity.featureOn": "Switched on {names}",
   "core.activity.featureOff": "Switched off {names}",
   "core.activity.mail": "Changed what the website emails",
+  "core.activity.refreshed": "Brought the test site up to date with the real one",
+  "core.activity.took": "Put {count} things from the test site on the real one",
+  "core.activity.tookOne": "Put one thing from the test site on the real one",
 
   // Activity page
   "core.activity.older": "Older",

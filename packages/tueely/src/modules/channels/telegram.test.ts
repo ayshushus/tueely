@@ -655,6 +655,26 @@ describe("a file from Telegram", () => {
     expect(await getPost(db, { id: post.id })).not.toBeNull();
   });
 
+  it("is fetched from the real site, for a post that was copied to the test site", async () => {
+    const { db, sqlite, post } = await posted({ voice: { file_id: "voice-9", file_size: 1000, mime_type: "audio/ogg" } });
+    const file = post.files[0]!.id;
+    const from = async (site: Partial<SiteConfig["site"]>, env: Record<string, unknown>) => {
+      const { tueely } = testContext({ ...config, site: { ...config.site, ...site } }, { db, env });
+      const answer = await servePosted(tueely, new Request(`https://test.hall.example/posted/${file}/sound.ogg`), file, "sound.ogg");
+      return answer.headers.get("Location") ?? answer.status;
+    };
+    const two = { testUrl: "https://test.hall.example" };
+    const there = `https://hall.example/posted/${file}/sound.ogg`;
+    expect(await from(two, { SITE_ENV: "dev" })).toBe(there);
+    // A bot of the test site's own doesn't know it either.
+    telegram({ getFile: new Error("wrong file_id") });
+    expect(await from(two, { SITE_ENV: "dev", TELEGRAM_BOT_TOKEN: TOKEN })).toBe(there);
+    // The real one has nowhere else to look.
+    expect(await from(two, { SITE_ENV: "prod" })).toBe(404);
+    sqlite.exec("UPDATE channels_posts SET is_visible = 0");
+    expect(await from(two, { SITE_ENV: "dev" })).toBe(404);
+  });
+
   it("is kept nearby after the first time, whole, and once", async () => {
     const kept = new Map<string, Response>();
     vi.stubGlobal("caches", {

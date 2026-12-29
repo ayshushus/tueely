@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { Form, redirect, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { readLook, siteLogo } from "../../core/index.js";
-import { formText, getStaff, getTueely, isOpenSite, safeNext, signInOnOwnComputer, signInWay, siteEnv, staffSecrets } from "../../server/index.js";
+import { formText, getStaff, getTueely, isOpenSite, safeNext, signInOnOwnComputer, signInWay, staffSecrets } from "../../server/index.js";
 import { Button, buttonClass, Field, IconArrowLeft, IconButton, IconClose, Input, Notice, rememberStaff, Sign, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
 import { wordsFor } from "../parts.js";
 
@@ -37,7 +37,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     before,
     message: PROBLEMS.includes(problem) ? site.t(`core.signIn.${problem}`, { email }) : null,
     messageTone: problem === "signedOut" ? ("success" as const) : ("danger" as const),
-    about: site.t(isOpenSite(tueely) ? "core.signIn.testOpen" : siteEnv(tueely.env) === "dev" ? "core.signIn.test" : "core.signIn.about"),
+    about: site.t(isOpenSite(tueely) ? "core.signIn.testOpen" : site.env === "dev" ? "core.signIn.test" : "core.signIn.about"),
     notSetUp: missing.length > 0 ? site.t("core.signIn.notSetUp", { missing: missing.join(", ") }) : null,
     words: wordsFor(site.t, [
       "core.signIn.title",

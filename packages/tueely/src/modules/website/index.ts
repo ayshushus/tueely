@@ -24,18 +24,22 @@ export function website() {
       "website.home": {
         default: {},
         description: "The home page: its first words and photo, the story, and which sections show in what order. See HomeSettings in modules/website/home.ts.",
+        page: "website.admin.home",
       },
       "website.menu": {
         default: [],
         description: "The links at the top and foot of every page, in the owner's order: [{ href, place }]. See modules/website/menu.ts.",
+        page: "website.admin.menu",
       },
       "website.buttons": {
         default: [],
         description: "The two buttons beside the menu and on the home page: [{ label, href }]. Empty for what the features offer. See modules/website/menu.ts.",
+        page: "website.admin.menu",
       },
       "website.help": {
         default: {},
         description: "The help button in the corner of every page: { on: true, note: \"We answer within a day.\" }. See modules/website/help.ts.",
+        page: "website.faq.help",
       },
     },
     vocabulary: WEBSITE_VOCABULARY,
@@ -82,6 +86,11 @@ export function website() {
       "website.page": { route: "website.adminPage", permission: "website.edit", find: editorId("website_pages", "page") },
     },
     migrations: "migrations/website",
+    content: [
+      { table: "website_pages", title: "website.admin.pages", name: ["title"], unique: ["slug"], page: { route: "website.page", param: "page" } },
+      { table: "website_people", title: "website.admin.people", name: ["name"] },
+      { table: "website_faqs", title: "website.admin.faqs", name: ["question"] },
+    ],
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, title FROM website_pages WHERE is_published = 1 ORDER BY position").all<{ slug: string; title: string }>();
       return results.map((row) => ({ path: href("website.page", { page: row.slug }), title: row.title }));

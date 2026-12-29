@@ -20,7 +20,7 @@ import {
   staffSecrets,
   type SignInResult,
 } from "./staff.js";
-import { siteEnv } from "./stage.js";
+import { siteEnv } from "../core/index.js";
 
 const GOOGLE = { GOOGLE_CLIENT_ID: "client-id.example", GOOGLE_CLIENT_SECRET: "client-secret" };
 const REAL = { ...GOOGLE, SITE_ENV: "prod", ADMIN_EMAILS: "owner@example.com" };

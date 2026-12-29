@@ -11,6 +11,7 @@ import {
   IconClock,
   IconConciergeBell,
   IconFileText,
+  IconFlask,
   IconGift,
   IconGlobe,
   IconGraduationCap,
@@ -82,6 +83,7 @@ const NAMED: Readonly<Record<IconName, IconComponent>> = {
   share: IconMegaphone,
   heart: IconHandHeart,
   channels: IconBroadcast,
+  test: IconFlask,
 };
 
 export function NamedIcon({ name, ...props }: IconProps & { readonly name: IconName }) {

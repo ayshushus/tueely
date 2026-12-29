@@ -1,6 +1,6 @@
 // Tueely's Worker handler, for Cloudflare Workers. Use createTueelyHandler() in workers/app.ts.
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
-import { readBusiness, resolveSite, robotsTxt, siteOrigin, sitemapXml, webManifest, type ResolvedSite, type SiteConfig } from "../core/index.js";
+import { readBusiness, resolveSite, robotsTxt, siteEnv, siteOrigin, sitemapXml, webManifest, type ResolvedSite, type SiteConfig, type SiteEnv } from "../core/index.js";
 import { pageUrl } from "./address.js";
 import { tueelyContext } from "./context.js";
 import type { Database } from "./database.js";
@@ -59,12 +59,15 @@ export interface TueelyWorker {
 export function createTueelyHandler(options: TueelyHandlerOptions): TueelyWorker {
   // Resolved once per Worker instance, not per request: a config mistake
   // fails the first request loudly instead of half-working.
-  const whole = resolveSite(options.config);
+  const real = resolveSite(options.config);
+  // The same config on the test site, which SITE_ENV says a Worker is.
+  let test: ResolvedSite | undefined;
+  const siteFor = (env: SiteEnv) => (env === "dev" ? (test ??= resolveSite(options.config, { env })) : real);
   const handle = createRequestHandler(options.build, options.mode);
   const binding = options.databaseBinding ?? "DB";
   const extraHeaders = Object.entries(options.headers ?? DEFAULT_HEADERS);
   const seoFiles = options.seoFiles ?? true;
-  const isPrivate = privatePaths(whole);
+  const isPrivate = privatePaths(real);
 
   const withHeaders = (response: Response, isShown = true) => {
     if (extraHeaders.length === 0 && isShown) return response;
@@ -78,6 +81,7 @@ export function createTueelyHandler(options: TueelyHandlerOptions): TueelyWorker
     async fetch(request, env, ctx) {
       const bindings = env as Record<string, unknown>;
       const db = bindings[binding] as Database | undefined;
+      const whole = siteFor(siteEnv(bindings));
 
       const moved = redirectFor(request, whole);
       if (moved) return withHeaders(moved);
@@ -128,8 +132,9 @@ async function activeSite(site: ResolvedSite, settings: Settings): Promise<Resol
   }
 }
 
-/** Whether search engines may show the site. A site that isn't ready yet, or a copy to show somebody, asks them not to. */
+/** Whether search engines may show the site. The test site never, and nor does a real one that isn't ready yet. */
 async function isShownInSearch(site: ResolvedSite, settings: Settings | null): Promise<boolean> {
+  if (site.env === "dev") return false;
   const usual = site.settingDefault("core.showInSearch");
   return (await (settings?.get("core.showInSearch") ?? Promise.resolve(usual)).catch(() => usual)) !== false;
 }

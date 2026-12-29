@@ -54,6 +54,8 @@ export function jobs() {
       "jobs.job": { route: "jobs.adminJob", permission: "jobs.edit", find: editorId("jobs_openings", "job") },
     },
     migrations: "migrations/jobs",
+    content: [{ table: "jobs_openings", title: "jobs.admin.openings", name: ["title"], unique: ["slug"], page: { route: "jobs.job", param: "job" } }],
+    stays: ["jobs_applications"],
     vocabulary: JOBS_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, title FROM jobs_openings WHERE status = 'open'").all<{ slug: string; title: string }>();

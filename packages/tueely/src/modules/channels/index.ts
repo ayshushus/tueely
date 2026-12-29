@@ -36,6 +36,7 @@ export function channels() {
       "channels.bot": {
         default: null,
         description: "The Telegram bot that tells the site what's posted: { name, address, mark }, its name, the address it was told to send to and a mark of its token. Set when Telegram is connected.",
+        stays: true,
       },
     },
     permissions: { "channels.edit": { label: "channels.permission.edit", roles: ["manager", "editor"] } },
@@ -89,6 +90,15 @@ export function channels() {
       },
     },
     migrations: "migrations/channels",
+    content: [
+      { table: "channels_pages", title: "channels.admin.title", name: ["title"], needs: { parent_id: "channels_pages" }, unique: ["slug"], page: { route: "channels.page", param: "page" } },
+      { table: "channels_times", key: ["page_id", "weekday", "starts_at", "title"], partOf: { column: "page_id", table: "channels_pages" } },
+      { table: "channels_posts", title: "channels.admin.posts", name: ["title", "text"], needs: { page_id: "channels_pages" }, unique: ["page_id, slug"], same: "source", stays: ["plays"] },
+      { table: "channels_files", partOf: { column: "post_id", table: "channels_posts" }, unique: ["source"] },
+      { table: "channels_listed", key: ["list_id", "post_id"], ties: true, needs: { list_id: "channels_pages", post_id: "channels_posts" } },
+    ],
+    // Where posts come from, and what was said there: each site hears that from its own bot.
+    stays: ["channels_sources", "channels_notes"],
     vocabulary: CHANNELS_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const [{ results }, playlists, live, quotes] = await Promise.all([

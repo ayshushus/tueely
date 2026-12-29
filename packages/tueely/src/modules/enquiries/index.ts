@@ -64,6 +64,7 @@ export function enquiries(options: EnquiriesOptions = {}) {
     // What's on it is the business's own details, and its hours.
     editors: { "enquiries.contact": { route: "core.business", permission: "core.business" } },
     migrations: "migrations/enquiries",
+    stays: ["enquiries_messages"],
     vocabulary: ENQUIRIES_VOCABULARY,
   });
 }

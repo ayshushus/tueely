@@ -1,8 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rows, testContext, testDatabase } from "../testing/index.js";
+import { rows, testBucket, testContext, testDatabase } from "../testing/index.js";
 import type { Database } from "./database.js";
-import { deleteUpload, MAX_UPLOAD_D1, readImageField, saveUpload, serveMedia, type MediaBucket } from "./media.js";
+import { deleteUpload, MAX_UPLOAD_D1, readImageField, saveUpload, serveMedia } from "./media.js";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
@@ -20,24 +20,6 @@ function file(start: number[] | string, size = 64, name = "photo.png", type = "i
   const bytes = new Uint8Array(Math.max(size, head.length));
   bytes.set(head);
   return new File([bytes], name, { type });
-}
-
-/** An R2 bucket kept in memory. */
-function bucket() {
-  const objects = new Map<string, { bytes: Uint8Array<ArrayBuffer>; contentType: string | undefined }>();
-  const media: MediaBucket = {
-    async put(key, value, options) {
-      objects.set(key, { bytes: new Uint8Array(value), contentType: options?.httpMetadata?.contentType });
-    },
-    async get(key) {
-      const object = objects.get(key);
-      return object ? { body: new Response(object.bytes).body as ReadableStream, httpMetadata: { contentType: object.contentType } } : null;
-    },
-    async delete(key) {
-      for (const one of [key].flat()) objects.delete(one);
-    },
-  };
-  return { media, objects };
 }
 
 const setUp = (env: Record<string, unknown> = {}) => testContext({ site: { name: "Demo" }, modules: [], admin: true }, { db, env }).tueely;
@@ -82,7 +64,7 @@ describe("photos kept in D1", () => {
 
 describe("photos kept in R2", () => {
   it("go to the MEDIA bucket, up to 8 MB, and are served from it", async () => {
-    const { media, objects } = bucket();
+    const { media, objects } = testBucket();
     const tueely = setUp({ MEDIA: media });
     const saved = await saveUpload(tueely, file(PNG, 2_000_000));
     expect(saved.ok).toBe(true);
@@ -97,7 +79,7 @@ describe("photos kept in R2", () => {
   });
 
   it("are deleted from the bucket and the database together", async () => {
-    const { media, objects } = bucket();
+    const { media, objects } = testBucket();
     const tueely = setUp({ MEDIA: media });
     const saved = await saveUpload(tueely, file(PNG));
     await deleteUpload(tueely, "https://elsewhere.example/photo.png");

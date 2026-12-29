@@ -201,6 +201,28 @@ describe("createTueelyHandler: a site that isn't for search engines yet", () => 
   });
 });
 
+describe("createTueelyHandler: the test site", () => {
+  const two = { ...config, site: { ...config.site, testUrl: "https://test.demo.example" } };
+  const { db, sqlite } = testDatabase();
+  sqlite.exec("INSERT INTO core_settings (key, value) VALUES ('core.showInSearch', 'true')");
+  const open = async (host: string, path: string, SITE_ENV?: string) => {
+    const response = await worker({ config: two, build: () => page() }).fetch(new Request(`https://${host}${path}`), { DB: db, SITE_ENV }, ctx);
+    return { robots: response.headers.get("X-Robots-Tag"), text: await response.text() };
+  };
+
+  it("is never for search engines, whatever was saved or copied to it", async () => {
+    expect((await open("test.demo.example", "/menu", "dev")).robots).toBe("noindex, nofollow");
+    expect((await open("test.demo.example", "/robots.txt", "dev")).text).not.toContain("Sitemap");
+    for (const env of ["prod", undefined]) expect((await open("demo.example", "/menu", env)).robots).toBeNull();
+  });
+
+  it("links to itself, wherever it was opened", async () => {
+    expect((await open("test.demo.example", "/sitemap.xml", "dev")).text).toContain("<loc>https://test.demo.example/menu</loc>");
+    expect((await open("localhost:5173", "/sitemap.xml", "dev")).text).toContain("<loc>https://localhost:5173/menu</loc>");
+    expect((await open("worker.example", "/sitemap.xml", "prod")).text).toContain("<loc>https://demo.example/menu</loc>");
+  });
+});
+
 describe("createTueelyHandler: telling modules about visits", () => {
   async function visits(request: Request, status = 200, path = "/menu") {
     const seen: string[] = [];

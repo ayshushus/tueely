@@ -31,6 +31,7 @@ export function sharing() {
       "sharing.item": { route: "sharing.adminItem", permission: "sharing.edit", find: editorId("sharing_items", "flyer") },
     },
     migrations: "migrations/sharing",
+    content: [{ table: "sharing_items", title: "sharing.title", name: ["title"], unique: ["slug"], stays: ["sends"], page: { route: "sharing.item", param: "flyer" } }],
     vocabulary: SHARING_VOCABULARY,
     sitemapPaths: async (db, href) => {
       // A day behind at most, wherever the business is: the page itself knows exactly.

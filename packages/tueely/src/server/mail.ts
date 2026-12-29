@@ -7,6 +7,9 @@
  * `mail` function that makes a sender. What someone sent is kept in the
  * database first, and the email goes after the answer: one that can't be
  * sent never loses a message, and says why on the Email page.
+ *
+ * The test site only writes to people who have signed in to it, so that
+ * trying things there never reaches a customer.
  */
 import { greetingName, isEmailAddress, isMailOn, lookPalette, LOOKS, mailHtml, mailText, paletteFrom, readLook, readMailChoices, siteOrigin, type MailChoices, type MailContent, type MailRow } from "../core/index.js";
 import type { TueelyServerContext } from "./context.js";
@@ -134,13 +137,26 @@ export async function sendTestMail(tueely: TueelyServerContext, to: readonly str
   return sendAndNote(tueely, "core.test", to, subject, { title: subject, text: site.t("core.mail.testText"), foot: [site.t("core.mail.whyBusiness", { site: site.site.name })] });
 }
 
+/** Those of these addresses that somebody has signed in to the admin with. */
+async function peopleHere(db: Database, addresses: readonly string[]): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT email FROM core_staff WHERE google_id IS NOT NULL AND email IN (SELECT lower(value) FROM json_each(?))")
+    .bind(JSON.stringify(addresses))
+    .all<{ email: string }>();
+  const known = new Set(results.map((row) => row.email));
+  return addresses.filter((address) => known.has(address.toLowerCase()));
+}
+
 /** Sends one email and notes how it went. Gives what went wrong, or null. */
-async function sendAndNote(tueely: TueelyServerContext, key: string, to: readonly string[], subject: string, content: MailContent, replyTo?: string): Promise<string | null> {
+async function sendAndNote(tueely: TueelyServerContext, key: string, all: readonly string[], subject: string, content: MailContent, replyTo?: string): Promise<string | null> {
   const { site, settings, db } = tueely;
   const sender = mailSender(tueely);
   const title = subject.replace(/\s+/g, " ").trim().slice(0, 160);
+  const allowed = site.env === "dev" ? await peopleHere(db, all) : all;
+  const to = allowed.length > 0 ? allowed : all;
   let problem: string | null = null;
   if (!sender) problem = "E_NOT_SET_UP";
+  else if (allowed.length === 0) problem = "E_TEST_SITE";
   else if (await overLimit(db, { bucket: "core.mail", key: "all", limit: MOST_A_DAY, windowMinutes: 1440 })) problem = "E_SITE_LIMIT";
   else {
     const look = readLook(await settings.get<unknown>("core.look"));

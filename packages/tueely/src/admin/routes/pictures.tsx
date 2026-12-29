@@ -59,7 +59,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const title = page === ELSEWHERE ? "" : ((await pageTitles(site, db)).get(page) ?? "");
   const added = await addShortAddress(tueely, { name: formText(form, "name", 120), target, title });
   const address = printedAddress(absoluteUrl(siteOrigin(site, request.url), `/${added.name}`));
-  if (!added.ok) return { ok: false as const, field: added.problem === "path" ? "link" : "name", message: site.t(`core.pictures.problem.${added.problem}`, { address }) };
+  if (!added.ok) return { ok: false as const, field: added.problem === "path" || added.problem === "testSite" ? "link" : "name", message: site.t(`core.pictures.problem.${added.problem}`, { address }) };
   await log("core.activity.short", added.name);
   return { ok: true as const, message: site.t("core.pictures.added", { address }) };
 }

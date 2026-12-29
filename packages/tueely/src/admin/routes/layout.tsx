@@ -46,6 +46,7 @@ export default function AdminLayout() {
         <Link to={home} className="flex items-center gap-3 px-6 pb-5 pt-6">
           <Brand name={siteName} logo={logo} />
         </Link>
+        {frame.testSite ? <TestSite label={frame.testSite} className="-mt-2 mb-4 ml-6 w-fit" /> : null}
         <div className="px-3 pb-3">
           <FinderButton label={words.find} />
         </div>
@@ -56,9 +57,12 @@ export default function AdminLayout() {
       </aside>
 
       <header className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-3 pl-4 pr-2 ${dark} lg:hidden print:hidden`}>
-        <Link to={home} className="flex min-w-0 items-center gap-2.5">
-          <Brand name={siteName} logo={logo} />
-        </Link>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Link to={home} className="flex min-w-0 items-center gap-2.5">
+            <Brand name={siteName} logo={logo} />
+          </Link>
+          {frame.testSite ? <TestSite label={frame.testSite} className="shrink-0" /> : null}
+        </div>
         <IconButton aria-label={words.menu} popoverTarget="admin-menu" className="relative">
           <IconMenu className="size-6" />
           {waiting ? <span className="absolute right-2 top-2 size-2.5 rounded-full bg-primary ring-2 ring-ink" /> : null}
@@ -78,6 +82,16 @@ export default function AdminLayout() {
       </main>
       <Finder frame={frame} />
     </div>
+  );
+}
+
+/** So nobody takes the test site for the real one: they look the same otherwise. */
+function TestSite({ label, className }: { readonly label: string; readonly className: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent py-0.5 pl-2 pr-2.5 text-xs font-semibold leading-5 text-accent-foreground ${className}`}>
+      <NamedIcon name="test" className="size-3.5" />
+      {label}
+    </span>
   );
 }
 

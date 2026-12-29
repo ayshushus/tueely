@@ -26,6 +26,7 @@ export function newsletter() {
     adminNav: [{ route: "newsletter.admin", label: "newsletter.admin.title", description: "newsletter.admin.about", permission: "newsletter.manage", group: "people", icon: "send" }],
     dashboard: [{ permission: "newsletter.manage", load: async (context) => (await import("./dashboard.js")).newsletterDashboard(context) }],
     migrations: "migrations/newsletter",
+    stays: ["newsletter_subscribers"],
     vocabulary: NEWSLETTER_VOCABULARY,
   });
 }

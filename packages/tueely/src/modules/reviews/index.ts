@@ -45,6 +45,7 @@ export function reviews() {
     mails: [{ key: "reviews.received", to: "business", label: "reviews.mail.received", subject: "reviews.mail.receivedSubject", button: "reviews.mail.open" }],
     editors: { "reviews.index": { route: "reviews.admin", permission: "reviews.manage" } },
     migrations: "migrations/reviews",
+    content: [{ table: "reviews_reviews", title: "reviews.title", name: ["name"], only: "status = 'shown'", stays: ["email"] }],
     vocabulary: REVIEWS_VOCABULARY,
   });
 }

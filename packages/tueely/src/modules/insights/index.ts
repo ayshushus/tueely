@@ -21,6 +21,7 @@ export function insights() {
     dashboard: [{ permission: "insights.view", load: async (context) => (await import("./dashboard.js")).insightsDashboard(context) }],
     onVisit: async (visit) => (await import("./server.js")).recordVisit(visit),
     migrations: "migrations/insights",
+    stays: ["insights_pages", "insights_visits", "insights_today", "insights_keys"],
     vocabulary: INSIGHTS_VOCABULARY,
   });
 }

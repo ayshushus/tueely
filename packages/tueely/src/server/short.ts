@@ -8,6 +8,7 @@ import { getTueely, type TueelyServerContext } from "./context.js";
 import type { Database } from "./database.js";
 import { missingPage } from "./missing.js";
 import { listedPages } from "./pages.js";
+import { isOpenSite } from "./staff.js";
 
 export interface ShortAddress {
   readonly name: string;
@@ -25,8 +26,8 @@ export async function listShortAddresses(db: Database): Promise<ShortAddress[]> 
   return results;
 }
 
-/** Why one can't be made: nothing to type in it, a page of the site's own, one that leads elsewhere, or not an address it could lead to. */
-export type ShortProblem = "name" | "page" | "taken" | "path";
+/** Why one can't be made: nothing to type in it, a page of the site's own, one that leads elsewhere, not an address it could lead to, or another site on a test site that's open to anyone. */
+export type ShortProblem = "name" | "page" | "taken" | "path" | "testSite";
 
 /** Makes one. Asking for one that leads to the same place already is fine. */
 export async function addShortAddress(tueely: TueelyServerContext, { name: typed, target: to, title }: { readonly name: string; readonly target: string; readonly title: string }): Promise<{ readonly ok: true; readonly name: string } | { readonly ok: false; readonly problem: ShortProblem; readonly name: string }> {
@@ -38,6 +39,8 @@ export async function addShortAddress(tueely: TueelyServerContext, { name: typed
   const own = origin ? siteOrigin(site, origin) : "";
   const target = safeLink(own && `${to.trim()}/`.startsWith(`${own}/`) ? to.trim().slice(own.length) || "/" : to.trim());
   if (!target || !/^(\/(?!\/)|https?:\/\/)/i.test(target)) return { ok: false, problem: "path", name };
+  // Or a stranger could send people anywhere from an address they trust.
+  if (isOpenSite(tueely) && !target.startsWith("/")) return { ok: false, problem: "testSite", name };
   if (await isPage(tueely, `/${name}`)) return { ok: false, problem: "page", name };
   const before = await db.prepare("SELECT target FROM core_short_addresses WHERE name = ?").bind(name).first<{ target: string }>();
   if (before) return before.target === target ? { ok: true, name } : { ok: false, problem: "taken", name };

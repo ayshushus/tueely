@@ -146,7 +146,7 @@ export function ordering(options: OrderingOptions = {}) {
   const settings: Record<string, SettingDefinition> = {
     "ordering.pickup": { default: true, label: "ordering.setting.pickup", section: orders, description: "Customers can order to pick up." },
     ...(options.delivery ? { "ordering.delivery": { default: false, label: "ordering.setting.delivery", hint: "ordering.setting.deliveryHint", section: orders } } : {}),
-    "ordering.paused": { default: false, label: "ordering.setting.paused", section: orders, description: "Stops online orders until switched back." },
+    "ordering.paused": { default: false, label: "ordering.setting.paused", section: orders, description: "Stops online orders until switched back.", stays: true },
     "ordering.pauseMessage": { default: "", label: "ordering.setting.pauseMessage", section: orders, input: { kind: "text", maxLength: 200 } },
     "ordering.payOnline": { default: true, label: "ordering.setting.payOnline", hint: "ordering.setting.payOnlineHint", section: orders },
     "ordering.payInStore": { default: true, label: "ordering.setting.payInStore", section: orders },
@@ -154,7 +154,7 @@ export function ordering(options: OrderingOptions = {}) {
     "ordering.codePrefix": { default: "A", label: "ordering.setting.codePrefix", hint: "ordering.setting.codePrefixHint", section: orders, input: { kind: "text", maxLength: 3 } },
 
     "ordering.prepMinutes": { default: 20, label: "ordering.setting.prepMinutes", section: timing, input: minutes(240) },
-    "ordering.busyMinutes": { default: 0, label: "ordering.setting.busyMinutes", hint: "ordering.setting.busyMinutesHint", section: timing, input: minutes(240) },
+    "ordering.busyMinutes": { default: 0, label: "ordering.setting.busyMinutes", hint: "ordering.setting.busyMinutesHint", section: timing, input: minutes(240), stays: true },
     "ordering.slotMinutes": { default: 15, label: "ordering.setting.slotMinutes", section: timing, input: { kind: "number", min: 5, max: 120, unit: "core.unit.minutes" } },
     "ordering.scheduleDays": { default: 3, label: "ordering.setting.scheduleDays", hint: "ordering.setting.scheduleDaysHint", section: timing, input: { kind: "number", min: 0, max: 14, unit: "core.unit.days" } },
     "ordering.lastOrderMinutes": { default: 15, label: "ordering.setting.lastOrderMinutes", section: timing, input: minutes(240) },
@@ -177,11 +177,11 @@ export function ordering(options: OrderingOptions = {}) {
           "ordering.deliveryRadiusKm": { default: 5, label: "ordering.setting.deliveryRadiusKm", section: delivery, input: { kind: "number", min: 1, max: 100, unit: "core.unit.km" } },
           "ordering.deliveryHandoffMinutes": { default: 10, label: "ordering.setting.deliveryHandoffMinutes", section: delivery, input: minutes(120) },
           "ordering.deliveryMinutesPerKm": { default: 4, label: "ordering.setting.deliveryMinutesPerKm", section: delivery, input: { kind: "number", min: 0, max: 30, unit: "core.unit.minutes" } },
-          "ordering.storeLocation": { default: null, description: "Where deliveries start from: { lat, lng, label }. Set on the delivery page." },
+          "ordering.storeLocation": { default: null, description: "Where deliveries start from: { lat, lng, label }. Set on the delivery page.", page: "ordering.admin.delivery" },
         }
       : {}),
 
-    ...(options.shipping ? { "ordering.shipping": { default: null, description: "Whether orders are sent, the prices by place, and what can go. Set on the shipping page." } } : {}),
+    ...(options.shipping ? { "ordering.shipping": { default: null, description: "Whether orders are sent, the prices by place, and what can go. Set on the shipping page.", page: "ordering.admin.shipping" } } : {}),
 
     ...(options.till
       ? {
@@ -243,6 +243,7 @@ export function ordering(options: OrderingOptions = {}) {
       ...(options.shipping ? [{ key: "ordering.sent", to: "visitor" as const, label: "ordering.mail.sent", subject: "ordering.mail.sentSubject", text: "ordering.mail.sentText", button: "ordering.mail.sentButton" }] : []),
     ],
     migrations: "migrations/ordering",
+    stays: ["ordering_orders", "ordering_order_lines", "ordering_events", "ordering_payments", "ordering_guest_orders", "ordering_stripe_events", "ordering_geocode_cache", "ordering_approvals"],
     vocabulary: ORDERING_VOCABULARY,
   });
 }

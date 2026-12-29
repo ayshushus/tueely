@@ -238,6 +238,12 @@
   --color-success: #5cc98c;
 }
 
+/* The edge of the band over the test site: the tape around something that isn't finished. */
+@utility taped {
+  border-bottom: 0.375rem solid transparent;
+  border-image: repeating-linear-gradient(-45deg, var(--color-ink) 0 0.5rem, var(--color-accent) 0.5rem 1rem) 6;
+}
+
 /*
  * A section of a page on the dark colour, on the brand's or on the sign's.
  * Everything in it takes colours that can be read there, without knowing

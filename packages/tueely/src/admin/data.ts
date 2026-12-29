@@ -76,6 +76,8 @@ export async function adminFrame(context: Readonly<RouterContextProvider>, reque
     /** The same links, under headings, in the order the day goes. */
     groups: ADMIN_GROUPS.map((group) => ({ group, label: site.t(`core.group.${group}`), links: links.filter((link) => link.group === group) })).filter((group) => group.links.length > 0),
     home: site.href("core.admin"),
+    /** On the test site: what says so beside the business's name. null on the real one. */
+    testSite: site.env === "dev" ? site.t("core.testSite.badge") : null,
     signOut: site.href("core.signOut"),
     upload: site.href("core.upload"),
     uploadFile: site.href("core.uploadFile"),
@@ -146,7 +148,7 @@ async function setupSteps(context: Readonly<RouterContextProvider>, staff: Staff
     { label: "core.setup.team", route: "core.team", permission: "core.team", done: async () => (await listTeam(tueely)).length > 1 },
   ];
   // The last thing before a site is there for everyone, on one that began out of sight. It's gone once it's done.
-  const isHidden = (await settings.get("core.showInSearch")) === false;
+  const isHidden = site.env === "prod" && (await settings.get("core.showInSearch")) === false;
   const last = isHidden ? [{ label: "core.setup.showInSearch", route: "core.settings", permission: "core.settings", done: async () => false }] : [];
   const steps = [...own, ...site.modules.flatMap((mod) => mod.setup ?? []), ...last].filter((step) => staff.permissions.has(step.permission));
   return Promise.all(

@@ -1,11 +1,13 @@
 // Module contract.
 import type { NavLink, ResolvedSite } from "./config.js";
+import type { ContentTable } from "./content.js";
 import type { DashboardContext, DashboardSource } from "./dashboard.js";
 import type { Database } from "./database.js";
 import type { IconName } from "./icon-names.js";
 import type { ModuleMail } from "./mail.js";
 import type { PermissionDefinition } from "./permissions.js";
 import type { SettingInput } from "./settings.js";
+import type { SiteEnv } from "./stage.js";
 import type { Translate, Vocabulary } from "./vocabulary.js";
 
 export interface SettingDefinition<T = unknown> {
@@ -21,6 +23,12 @@ export interface SettingDefinition<T = unknown> {
   readonly section?: string;
   /** How the admin asks for it and which values it accepts. Default: from the type of `default`. */
   readonly input?: SettingInput;
+  /** Wording key for the page of its own where it's set, when that isn't the settings screen. Settings with the same one go together when they're copied to the other site. */
+  readonly page?: string;
+  /** The test site and the real one each have their own, and it's never copied: whether orders are paused right now, who gets the email. */
+  readonly stays?: boolean;
+  /** The only site it means something on, such as "prod" for being shown in search engines. The settings screen of the other leaves it out. */
+  readonly onlyOn?: SiteEnv;
 }
 
 /**
@@ -191,6 +199,10 @@ export interface ModuleDefinition<Options = unknown> {
   readonly editors?: Readonly<Record<string, PageEditor>>;
   /** Folder of numbered SQL migrations relative to module's package root. E.g. "migrations/catalog". */
   readonly migrations?: string;
+  /** Its tables with what the business wrote, which can be copied between the test site and the real one. See ContentTable. */
+  readonly content?: readonly ContentTable[];
+  /** Its other tables: what people sent or did, and what the site keeps for itself. They're never copied. */
+  readonly stays?: readonly string[];
   /**
    * Pages that come from the database, such as each product's own page: for
    * /sitemap.xml, and with a title, so figures can name them. `href` fills in
@@ -263,6 +275,10 @@ export function defineModule<const Options>(definition: ModuleDefinition<Options
     if (!definition.permissions?.[source.permission]) {
       throw new Error(`Module "${name}" shows figures on the admin's home page to people with "${source.permission}", which isn't one of its permissions.`);
     }
+  }
+  const prefix = tablePrefix(name);
+  for (const table of [...(definition.content ?? []).map((entry) => entry.table), ...(definition.stays ?? [])]) {
+    if (!table.startsWith(prefix)) throw new Error(`Table "${table}" in module "${name}" must start with "${prefix}".`);
   }
   for (const step of definition.setup ?? []) {
     // Or the settings page, for something the owner decides there.

@@ -64,6 +64,10 @@ export function services() {
       "services.item": { route: "services.adminItem", permission: "services.edit", find: editorId("services_items", "service") },
     },
     migrations: "migrations/services",
+    content: [
+      { table: "services_groups", title: "services.admin.groups", name: ["name"] },
+      { table: "services_items", title: "services.title", name: ["name"], needs: { group_id: "services_groups" }, unique: ["slug"], page: { route: "services.item", param: "service" } },
+    ],
     vocabulary: SERVICES_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, name FROM services_items WHERE is_visible = 1 ORDER BY position").all<{ slug: string; name: string }>();

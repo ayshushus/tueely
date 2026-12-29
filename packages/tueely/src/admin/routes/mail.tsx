@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Form, useActionData, useLoaderData, useNavigation, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { CORE_VOCABULARY, dateFormat, isEmailAddress, isMailOn, LONGEST_MAIL_TEXT, MOST_MAIL_ADDRESSES, readMailChoices, type MailChoices, type ResolvedSite } from "../../core/index.js";
-import { formChecked, formText, getTueely, listMail, logActivity, mailSender, noticeAddresses, requireStaff, sendTestMail } from "../../server/index.js";
+import { formChecked, formText, getTueely, isOpenSite, listMail, logActivity, mailSender, noticeAddresses, requireStaff, sendTestMail, shortAddress } from "../../server/index.js";
 import { Badge, Button, Field, IconMail, Notice, Switch, TextArea } from "../../ui/index.js";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, SaveBar, useAdminWords, wordsUnder } from "../parts.js";
 
 /** What each of the mail service's codes comes down to. */
 const PROBLEMS: Readonly<Record<string, string>> = {
   E_NOT_SET_UP: "setUp",
+  E_TEST_SITE: "testSite",
   E_RECIPIENT_NOT_ALLOWED: "recipient",
   E_RECIPIENT_PLAN_RESTRICTED: "recipient",
   E_SENDER_NOT_VERIFIED: "sender",
@@ -46,6 +47,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     words: wordsUnder(site.t, CORE_VOCABULARY, "core.mail."),
     status: mailSender(tueely) ? { ready: true, text: site.t("core.mail.ready", { from: site.mail?.from ?? "" }) } : { ready: false, text: site.t("core.mail.notReady") },
     to: choices.to.join("\n"),
+    testSite: site.env === "dev" ? site.t("core.mail.testSite") : null,
     toHint: own ? site.t("core.mail.toHint", { max: MOST_MAIL_ADDRESSES, email: own }) : site.t("core.mail.toHintNone", { max: MOST_MAIL_ADDRESSES }),
     nobody: noticeAddresses(tueely, choices).length === 0,
     notices: mails.filter((mail) => mail.to === "business"),
@@ -53,7 +55,8 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     sent: sent.map((mail) => ({
       id: mail.id,
       subject: mail.subject,
-      to: site.t("core.mail.sentTo", { to: mail.recipients }),
+      // Where anyone can sign in, other people's addresses are shortened: see team.ts.
+      to: site.t("core.mail.sentTo", { to: isOpenSite(tueely) ? mail.recipients.split(", ").map(shortAddress).join(", ") : mail.recipients }),
       when: when.format(new Date(mail.createdAt)),
       problem: mail.problem ? why(site, mail.problem) : null,
     })),
@@ -97,7 +100,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
 }
 
 export default function MailPage() {
-  const { title, words, status, to, toHint, nobody, notices, replies, sent } = useLoaderData<typeof loader>();
+  const { title, words, status, testSite, to, toHint, nobody, notices, replies, sent } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const word = useAdminWords();
   const busy = useNavigation().state !== "idle";
@@ -105,6 +108,7 @@ export default function MailPage() {
     <AdminPage title={title} description={words["core.mail.intro"]} narrow>
       <ActionNotice result={result} saved={word("core.admin.saved")} />
       {status.ready ? null : <Notice tone="info">{status.text}</Notice>}
+      {testSite ? <Notice tone="info">{testSite}</Notice> : null}
       <Form method="post" className="grid gap-6">
         <AdminSection title={words["core.mail.to"]} {...(status.ready ? { description: status.text } : {})}>
           <div className="grid gap-5">

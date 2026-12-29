@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as staffFile from "../admin/routes/file.js";
 import * as uploadRoute from "../admin/routes/upload-file.js";
-import { rows, signedIn, testContext, testDatabase } from "../testing/index.js";
+import { rows, signedIn, testBucket, testContext, testDatabase } from "../testing/index.js";
 import { deleteFile, deleteFiles, fileAddress, fileType, finishUpload, putPart, readFileField, readRange, saveFile, serveFile, startUpload, UPLOAD_PART } from "./files.js";
-import type { MediaBucket } from "./media.js";
 
 const text = (value: string) => new TextEncoder().encode(value);
 const mp3 = (size: number) => {
@@ -12,46 +11,6 @@ const mp3 = (size: number) => {
   return bytes;
 };
 const config = { site: { name: "Demo" }, modules: [], admin: true } as const;
-
-/** An R2 bucket kept in memory, with uploads in parts. */
-function bucket() {
-  const objects = new Map<string, Uint8Array>();
-  const uploads = new Map<string, Map<number, Uint8Array>>();
-  const media: MediaBucket = {
-    async put(key, value) {
-      objects.set(key, new Uint8Array(value));
-    },
-    async get(key, options) {
-      const bytes = objects.get(key);
-      const { offset, length } = options?.range ?? { offset: 0, length: bytes?.length ?? 0 };
-      return bytes ? { body: new Response(bytes.slice(offset, offset + length)).body as ReadableStream } : null;
-    },
-    async delete(key) {
-      for (const one of [key].flat()) objects.delete(one);
-    },
-    async createMultipartUpload() {
-      const uploadId = `upload-${uploads.size + 1}`;
-      uploads.set(uploadId, new Map());
-      return { uploadId };
-    },
-    resumeMultipartUpload(key, uploadId) {
-      const parts = uploads.get(uploadId)!;
-      return {
-        async uploadPart(partNumber, value) {
-          parts.set(partNumber, new Uint8Array(value));
-          return { partNumber, etag: `etag-${partNumber}` };
-        },
-        async complete(list) {
-          objects.set(key, Uint8Array.from(list.flatMap((part) => [...parts.get(part.partNumber)!])));
-        },
-        async abort() {
-          uploads.delete(uploadId);
-        },
-      };
-    },
-  };
-  return { media, objects, uploads };
-}
 
 function setUp(env: Record<string, unknown> = {}) {
   const { db, sqlite } = testDatabase();
@@ -91,7 +50,7 @@ describe("the part of a file a player asks for", () => {
 
 describe("uploading in parts", () => {
   it("puts a big recording together, and plays it from the middle", async () => {
-    const { media, objects } = bucket();
+    const { media, objects } = testBucket();
     const { db, tueely } = setUp({ MEDIA: media });
     const bytes = mp3(UPLOAD_PART + 1234);
     const started = await startUpload(tueely, { name: "C:\\Classes\\Week one (1).mp3", size: bytes.length });
@@ -126,7 +85,7 @@ describe("uploading in parts", () => {
   });
 
   it("stops at the first part of something it doesn't take", async () => {
-    const { media } = bucket();
+    const { media } = testBucket();
     const { sqlite, tueely } = setUp({ MEDIA: media });
     const page = text("<!doctype html>");
     const started = await startUpload(tueely, { name: "lesson.mp3", size: page.length });
@@ -159,7 +118,7 @@ describe("uploading in parts", () => {
 
 describe("deleting files", () => {
   it("takes as many as there are, in a few calls, and leaves the rest", async () => {
-    const { media, objects } = bucket();
+    const { media, objects } = testBucket();
     const calls: string[] = [];
     const { db, sqlite, tueely } = setUp({ MEDIA: { ...media, delete: (keys: string | string[]) => (calls.push(`${[keys].flat().length} files`), media.delete(keys)) } });
     const add = sqlite.prepare("INSERT INTO core_files (id, name, content_type, size, is_kept) VALUES (?, 'a.pdf', 'application/pdf', 1, 1)");
@@ -181,7 +140,7 @@ describe("deleting files", () => {
   });
 
   it("can start again when the bucket didn't answer", async () => {
-    const { media, objects } = bucket();
+    const { media, objects } = testBucket();
     let isDown = true;
     const { sqlite, tueely } = setUp({ MEDIA: { ...media, delete: (keys: string | string[]) => (isDown ? Promise.reject(new Error("down")) : media.delete(keys)) } });
     const saved = await saveFile(tueely, new File([text("%PDF-1.7")], `${"𝒜".repeat(120)}.pdf`), { kinds: ["document"] });

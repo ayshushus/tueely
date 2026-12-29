@@ -3,6 +3,8 @@
 export { activityStatement, listActivity, logActivity } from "./activity.js";
 export type { ActivityEntry } from "./activity.js";
 export { pageUrl } from "./address.js";
+export { compareSites, lastCopied, refreshTest, takeFromTest, testSide } from "./copy.js";
+export type { CopyGroup, CopyItem, CopyResult, LastCopied } from "./copy.js";
 export { getPageMeta, getSiteData, getTueely, tueelyContext } from "./context.js";
 export type { SiteData, TueelyServerContext } from "./context.js";
 export { hmac, newId, randomToken, safeEqual, sha256 } from "./crypto.js";
@@ -33,8 +35,6 @@ export type { RateLimit } from "./rate-limit.js";
 export { freeSlug, moveRow, placeRow, sqlContains } from "./rows.js";
 export { createSettings } from "./settings.js";
 export type { Settings } from "./settings.js";
-export { siteEnv } from "./stage.js";
-export type { SiteEnv } from "./stage.js";
 export { getStaff, isOpenSite, isSameOrigin, publicName, readCookie, requireStaff, safeNext, shortAddress, signInOnOwnComputer, signInWay, signInWithGoogleAccount, signOut, staffSecrets } from "./staff.js";
 export { editorOf, editors } from "./editors.js";
 export type { GoogleAccount, SignInProblem, SignInResult, StaffMember, StaffSecrets } from "./staff.js";

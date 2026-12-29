@@ -322,6 +322,21 @@ export function catalog(options: CatalogOptions = {}) {
         : {}),
     },
     migrations: "migrations/catalog",
+    content: [
+      { table: "catalog_categories", title: "catalog.categories", name: ["name"], unique: ["slug"], page: { route: "catalog.category", param: "category" } },
+      {
+        table: "catalog_items",
+        title: "catalog.items",
+        name: ["name"],
+        needs: { category_id: "catalog_categories" },
+        unique: ["slug", "barcode", "sku"],
+        keeps: ["stock_count", "is_sold_out"],
+        page: { route: "catalog.item", param: "item" },
+      },
+      { table: "catalog_option_groups", partOf: { column: "item_id", table: "catalog_items" } },
+      { table: "catalog_options", partOf: { column: "group_id", table: "catalog_option_groups" } },
+    ],
+    stays: ["catalog_stock_movements"],
     ...(options.pages ? { sitemapPaths } : {}),
   });
 }

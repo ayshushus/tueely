@@ -40,6 +40,8 @@ export function events() {
       "events.event": { route: "events.adminEvent", permission: "events.edit", find: editorId("events_events", "event") },
     },
     migrations: "migrations/events",
+    content: [{ table: "events_events", title: "events.title", name: ["title"], unique: ["slug"], page: { route: "events.event", param: "event" } }],
+    stays: ["events_guests"],
     vocabulary: EVENTS_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, title FROM events_events WHERE status = 'published' ORDER BY starts_at DESC LIMIT 500").all<{ slug: string; title: string }>();

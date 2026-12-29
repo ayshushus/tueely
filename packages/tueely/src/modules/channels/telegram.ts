@@ -27,7 +27,7 @@
  *
  * https://core.telegram.org/bots/api
  */
-import { absoluteUrl, readEmbed } from "../../core/index.js";
+import { absoluteUrl, readEmbed, siteOrigin } from "../../core/index.js";
 import { hmac, safeEqual, saveUpload, sha256, type Database, type TueelyServerContext } from "../../server/index.js";
 import { QUOTE_TAKES } from "./kinds.js";
 import { arrange } from "./lists.js";
@@ -83,12 +83,13 @@ export interface TelegramBot {
 /** What tells one token from another, without giving it away. */
 const markOf = async (token: string) => (await sha256(`tueely:telegram:bot:${token}`)).slice(0, 12);
 
-/** The bot as it was connected. Null when it wasn't, or when the site has another bot's token or another domain since then. */
-export async function connectedBot({ site, env, settings }: Pick<TueelyServerContext, "site" | "env" | "settings">): Promise<TelegramBot | null> {
+/** The bot as it was connected. Null when it wasn't, or when the site has another bot's token or another address since then. */
+export async function connectedBot({ site, env, settings, origin }: Pick<TueelyServerContext, "site" | "env" | "settings" | "origin">): Promise<TelegramBot | null> {
   const token = telegramToken({ env });
   const bot = await settings.get<{ readonly name?: unknown; readonly address?: unknown; readonly mark?: unknown } | null>("channels.bot");
   if (!token || typeof bot?.name !== "string" || typeof bot.address !== "string" || bot.mark !== (await markOf(token))) return null;
-  return site.site.url && bot.address !== absoluteUrl(site.site.url, site.href("channels.telegram")) ? null : { name: bot.name, address: bot.address };
+  const here = siteOrigin(site, origin);
+  return here && bot.address !== absoluteUrl(here, site.href("channels.telegram")) ? null : { name: bot.name, address: bot.address };
 }
 
 /** How long ago something that went wrong still says anything about now. */

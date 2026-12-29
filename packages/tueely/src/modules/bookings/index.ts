@@ -69,6 +69,7 @@ export function bookings() {
     ],
     editors: { "bookings.index": { route: "core.settings", permission: "core.settings" } },
     migrations: "migrations/bookings",
+    stays: ["bookings_requests"],
     vocabulary: BOOKINGS_VOCABULARY,
   });
 }

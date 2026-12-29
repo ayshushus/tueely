@@ -6,12 +6,12 @@ import { getTueely, logActivity, requireStaff } from "../../server/index.js";
 import { Field, Input, Select, Switch, TextArea } from "../../ui/index.js";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, SaveBar } from "../parts.js";
 
-/** The settings the screen shows: those with a label and an input. */
+/** The settings the screen shows: those with a label and an input that mean something on this one of the two sites. */
 function editable(site: ResolvedSite): Array<[string, ResolvedSetting, SettingInput]> {
   const list: Array<[string, ResolvedSetting, SettingInput]> = [];
   for (const [key, definition] of site.settings) {
     const input = settingInput(definition);
-    if (definition.label && input) list.push([key, definition, input]);
+    if (definition.label && input && (definition.onlyOn ?? site.env) === site.env) list.push([key, definition, input]);
   }
   return list;
 }

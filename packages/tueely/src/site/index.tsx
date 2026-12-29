@@ -18,6 +18,7 @@ import { Announcement, EmbedProvider, JsonLd, PageTopsContext, PhotoViewerProvid
 import type { FrameData } from "./frame.js";
 import { PageMessage } from "./message.js";
 import { StaffButton } from "./staff-button.js";
+import { TestSiteBand } from "./test-site-band.js";
 
 export type { FrameData } from "./frame.js";
 export { PageMessage } from "./message.js";
@@ -69,13 +70,14 @@ export function SiteFrame({ children }: { readonly children: ReactNode }) {
   const page = usePageFrame();
   const { pathname } = useLocation();
   if (!frame) return <>{children}</>;
-  const { site, nav, actions, contact, hours, links, small, cart, newsletter, player, edit, help, tops, words, announcement } = frame;
+  const { site, nav, actions, contact, hours, links, small, cart, newsletter, player, edit, help, tops, words, announcement, testSite } = frame;
   const onBrand = page.header === "brand" || (page.header === "top" && tops === "painted");
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#page" className="sr-only z-50 bg-ink px-5 py-3 font-semibold text-ink-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         {words["core.nav.skip"]}
       </a>
+      {testSite ? <TestSiteBand {...testSite} /> : null}
       <Announcement text={announcement} />
       <SiteHeader
         site={site}

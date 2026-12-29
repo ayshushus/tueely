@@ -1,0 +1,283 @@
+// The page between the test site and the real one. On the real one, things
+// are copied in both directions here: see server/copy.ts. On the test site
+// it says how that's done, because that one can't reach the real site.
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
+import { CORE_VOCABULARY, dateFormat } from "../../core/index.js";
+import { compareSites, formInteger, formText, getTueely, lastCopied, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
+import { Badge, Button, buttonClass, IconArrowRight, IconArrowUpRight, IconCheck, Notice } from "../../ui/index.js";
+import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, fillWords, wordsUnder } from "../parts.js";
+
+const bare = (address: string) => address.replace(/^https?:\/\//, "").replace(/\/$/, "");
+const said = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
+
+export async function loader({ context, request }: LoaderFunctionArgs) {
+  await requireStaff(context, request, "core.testSite");
+  const tueely = getTueely(context);
+  const { site } = tueely;
+  const isTest = site.env === "dev";
+  const other = site.otherUrl!;
+  const here = new URL(request.url).origin;
+  const date = dateFormat(site.site.locale, { dateStyle: "medium", timeStyle: "short", timeZone: site.site.timezone });
+  const last = await lastCopied(tueely);
+  const line = (key: "core.testSite.last" | "core.testSite.lastHere", copied: { at: string; by: string } | null) => (copied ? site.t(key, { when: date.format(new Date(copied.at)), name: copied.by }) : null);
+
+  const test = testSide(tueely);
+  let groups: readonly CopyGroup[] = [];
+  let isEmpty = false;
+  let problem = isTest || test ? null : site.t("core.testSite.notConnected");
+  if (test) {
+    try {
+      ({ groups, isEmpty } = await compareSites(tueely, test));
+    } catch (error) {
+      console.error("The test site couldn't be read:", error);
+      problem = site.t("core.testSite.unreadable", { why: said(error) });
+    }
+  }
+  return {
+    title: site.t("core.admin.testSite"),
+    isTest,
+    real: { address: isTest ? other : here, name: bare(isTest ? other : (site.site.url ?? here)) },
+    test: { address: isTest ? here : other, name: bare(isTest ? here : other) },
+    /** This same page on the other site. */
+    there: new URL(site.href("core.testSite"), other).href,
+    problem,
+    groups,
+    isEmpty,
+    lastToTest: line(isTest ? "core.testSite.lastHere" : "core.testSite.last", last.toTest),
+    lastToReal: line("core.testSite.last", last.toReal),
+    words: wordsUnder(site.t, CORE_VOCABULARY, "core.testSite."),
+  };
+}
+
+export async function action({ context, request }: ActionFunctionArgs) {
+  const staff = await requireStaff(context, request, "core.testSite");
+  const tueely = getTueely(context);
+  const { t } = tueely.site;
+  const test = testSide(tueely);
+  if (!test) return { ok: false as const, left: 0, failed: 0, message: t("core.testSite.notConnected") };
+  const form = await request.formData();
+  const failed = Math.max(0, formInteger(form, "failed") ?? 0);
+  const isRefresh = formText(form, "intent", 10) === "refresh";
+  try {
+    const result = isRefresh
+      ? await refreshTest(tueely, test, staff, failed)
+      : await takeFromTest(tueely, test, staff, form.getAll("take").filter((id): id is string => typeof id === "string"), failed);
+    if (!result.done) return { ok: true as const, left: result.left, failed: result.failed };
+    const message = isRefresh ? t("core.testSite.refreshed") : t(result.count === 1 ? "core.testSite.tookOne" : "core.testSite.took", { count: result.count });
+    return { ok: true as const, left: 0, failed: 0, message: result.failed > 0 ? `${message} ${t("core.testSite.failed", { count: result.failed })}` : message };
+  } catch (error) {
+    console.error("Copying between the two sites didn't work:", error);
+    return { ok: false as const, left: 0, failed: 0, message: t("core.testSite.stopped", { why: said(error) }) };
+  }
+}
+
+type Data = Awaited<ReturnType<typeof loader>>;
+type Words = Data["words"];
+
+export default function TestSitePage() {
+  const data = useLoaderData<typeof loader>();
+  const { title, isTest, real, test, problem, words: w } = data;
+  return (
+    <AdminPage title={title} description={w["core.testSite.intro"]}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Side name={w["core.testSite.real"]} about={w["core.testSite.realAbout"]} site={real} here={isTest ? null : w["core.testSite.here"]} open={w["core.testSite.open"]} className="on-ink" />
+        <Side name={w["core.testSite.test"]} about={w["core.testSite.testAbout"]} site={test} here={isTest ? w["core.testSite.here"] : null} open={w["core.testSite.open"]} className="taped bg-accent text-accent-foreground" />
+      </div>
+      {problem ? <Notice tone="danger">{problem}</Notice> : isTest ? <HowTo data={data} /> : <Copying data={data} />}
+    </AdminPage>
+  );
+}
+
+/** One of the two sites, on a sign with its address. */
+function Side({ name, about, site, here, open, className }: { readonly name: string; readonly about: string; readonly site: Data["real"]; readonly here: string | null; readonly open: string; readonly className: string }) {
+  return (
+    <section className={`flex flex-col gap-3 rounded-[min(var(--radius-card),1rem)] px-5 pb-5 pt-4.5 sm:px-6 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        <h2 className="font-semibold">{name}</h2>
+        {here ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <IconCheck className="size-4" />
+            {here}
+          </span>
+        ) : (
+          <a href={site.address} target="_blank" rel="noreferrer" className="tap-box inline-flex items-center gap-1 font-semibold underline underline-offset-4">
+            {open}
+            <IconArrowUpRight className="size-4" />
+          </a>
+        )}
+      </div>
+      <p className="display-sm break-words">{site.name}</p>
+      <p className="max-w-md text-[0.9375rem] leading-relaxed opacity-90">{about}</p>
+    </section>
+  );
+}
+
+/** On the test site: what to do when something on it is ready. */
+function HowTo({ data }: { readonly data: Data }) {
+  const { words: w, there, lastToTest } = data;
+  return (
+    <AdminSection title={w["core.testSite.howTitle"]}>
+      <ol className="grid max-w-2xl gap-3.5 text-[0.9375rem] leading-relaxed">
+        {[w["core.testSite.howOpen"], w["core.testSite.howTick"], w["core.testSite.howAgain"]].map((step, index) => (
+          <li key={step} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3.5">
+            <span aria-hidden="true" className="type-number grid size-7 place-items-center rounded-full bg-primary pt-[0.05em] text-sm text-primary-foreground">
+              {index + 1}
+            </span>
+            <span className="pt-0.5">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <a href={there} target="_blank" rel="noreferrer" className={buttonClass("primary")}>
+          {w["core.testSite.howDo"]}
+          <IconArrowUpRight className="size-4.5" />
+        </a>
+        {lastToTest ? <span className="text-sm text-muted-foreground">{lastToTest}</span> : null}
+      </div>
+    </AdminSection>
+  );
+}
+
+/** On the real one: from the test site to here, and from here to the test site. */
+function Copying({ data }: { readonly data: Data }) {
+  const { words: w, groups, isEmpty, lastToTest, lastToReal } = data;
+  const copier = useCopier();
+  const { left, busy } = copier;
+  const free = groups.flatMap((group) => group.items.filter((item) => !item.isTaken).map((item) => item.id));
+  // A new real site takes everything, unless someone says otherwise.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(isEmpty ? free : []));
+  const chosen = free.filter((id) => ticked.has(id));
+  const tick = (ids: readonly string[], on: boolean) => setTicked((before) => new Set(on ? [...before, ...ids] : [...before].filter((id) => !ids.includes(id))));
+  const going = left > 0 ? fillWords(w["core.testSite.copying"], { left }) : null;
+
+  return (
+    <>
+      <ActionNotice result={busy ? null : copier.result} saved="" />
+      <AdminSection title={w["core.testSite.take"]} description={isEmpty && groups.length > 0 ? w["core.testSite.takeFirst"] : w["core.testSite.takeAbout"]} flush actions={lastToReal ? <span className="text-sm text-muted-foreground">{lastToReal}</span> : undefined}>
+        {groups.length === 0 ? (
+          <EmptyState>{w["core.testSite.same"]}</EmptyState>
+        ) : (
+          <copier.Form method="post" onSubmit={copier.start}>
+            <input type="hidden" name="intent" value="take" />
+            {chosen.map((id) => (
+              <input key={id} type="hidden" name="take" value={id} />
+            ))}
+            {groups.map((group) => (
+              <Group key={group.title} group={group} ticked={ticked} tick={tick} words={w} />
+            ))}
+            <div className="sticky bottom-0 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-card px-5 py-4 sm:px-6">
+              <Button disabled={busy || chosen.length === 0}>
+                {chosen.length === 0 ? w["core.testSite.takeNone"] : chosen.length === 1 ? w["core.testSite.takeOne"] : fillWords(w["core.testSite.takeMany"], { count: chosen.length })}
+                {chosen.length > 0 ? <IconArrowRight className="size-4.5" /> : null}
+              </Button>
+              {busy && copier.intent === "take" ? <Going>{going}</Going> : null}
+            </div>
+          </copier.Form>
+        )}
+      </AdminSection>
+
+      <AdminSection title={w["core.testSite.refresh"]} description={w["core.testSite.refreshAbout"]}>
+        <copier.Form
+          method="post"
+          className="flex flex-wrap items-center gap-x-5 gap-y-3"
+          onSubmit={(event) => {
+            if (window.confirm(w["core.testSite.refreshConfirm"])) copier.start(event);
+            else event.preventDefault();
+          }}
+        >
+          <input type="hidden" name="intent" value="refresh" />
+          <Button tone="secondary" disabled={busy}>
+            {w["core.testSite.refreshDo"]}
+          </Button>
+          {busy && copier.intent === "refresh" ? <Going>{going}</Going> : lastToTest ? <span className="text-sm text-muted-foreground">{lastToTest}</span> : null}
+        </copier.Form>
+      </AdminSection>
+    </>
+  );
+}
+
+function Going({ children }: { readonly children: ReactNode }) {
+  return (
+    <span role="status" className="text-sm font-medium text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** How many of a list are shown before someone asks for the rest. */
+const SHOWN = 8;
+
+/** Everything of one kind that's different, to tick one by one or all at once. */
+function Group({ group, ticked, tick, words: w }: { readonly group: CopyGroup; readonly ticked: ReadonlySet<string>; readonly tick: (ids: readonly string[], on: boolean) => void; readonly words: Words }) {
+  const [open, setOpen] = useState(false);
+  const free = group.items.filter((item) => !item.isTaken).map((item) => item.id);
+  const on = free.filter((id) => ticked.has(id)).length;
+  const all = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (all.current) all.current.indeterminate = on > 0 && on < free.length;
+  }, [on, free.length]);
+  const box = "size-4.5 shrink-0 accent-[var(--color-link)]";
+  const shown = open ? group.items : group.items.slice(0, SHOWN);
+  return (
+    <fieldset className="border-b border-border last-of-type:border-0">
+      <legend className="sr-only">{group.title}</legend>
+      <label className="flex cursor-pointer items-center gap-3 bg-muted/60 px-5 py-2.5 text-sm sm:px-6">
+        <input ref={all} type="checkbox" checked={free.length > 0 && on === free.length} disabled={free.length === 0} onChange={(event) => tick(free, event.target.checked)} aria-label={`${group.title}: ${w["core.testSite.all"]}`} className={box} />
+        <span className="font-bold">{group.title}</span>
+        <span className="type-figures ml-auto text-muted-foreground">{fillWords(w["core.testSite.count"], { ticked: on, count: group.items.length })}</span>
+      </label>
+      <ul className="divide-y divide-border">
+        {shown.map((item) => {
+          const why = item.isTaken ? w["core.testSite.takenAbout"] : item.state === "older" ? w["core.testSite.olderAbout"] : null;
+          return (
+            <li key={item.id} className="flex items-start gap-x-4 px-5 sm:px-6">
+              <label className={`flex min-w-0 flex-1 items-start gap-3 py-3 text-[0.9375rem] ${item.isTaken ? "" : "cursor-pointer"}`}>
+                <input type="checkbox" checked={ticked.has(item.id) && !item.isTaken} disabled={item.isTaken} onChange={(event) => tick([item.id], event.target.checked)} className={`mt-0.5 ${box}`} />
+                <span className="min-w-0">
+                  <span className="mr-2.5 break-words font-medium">{item.name}</span>
+                  <Badge tone={item.isTaken ? "danger" : item.state === "new" ? "success" : item.state === "older" ? "accent" : "neutral"}>{item.isTaken ? w["core.testSite.taken"] : w[`core.testSite.${item.state}`]}</Badge>
+                  {why ? <span className="mt-1 block text-sm leading-snug text-muted-foreground">{why}</span> : null}
+                </span>
+              </label>
+              {item.href ? (
+                <a href={item.href} target="_blank" rel="noreferrer" title={w["core.testSite.see"]} aria-label={`${w["core.testSite.see"]}: ${item.name}`} className="tap-box my-2.5 shrink-0 rounded-[min(var(--radius-control),0.5rem)] p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <IconArrowUpRight className="size-4.5" />
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {group.items.length > shown.length ? (
+        <button type="button" onClick={() => setOpen(true)} className="w-full cursor-pointer border-t border-border px-5 py-3 text-left text-sm font-semibold text-link hover:bg-muted/60 sm:px-6">
+          {fillWords(w["core.testSite.showAll"], { count: group.items.length })}
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Sends a form, and sends it again for as long as there are photos and files to go. */
+function useCopier() {
+  const fetcher = useFetcher<typeof action>();
+  const { state, data, submit } = fetcher;
+  const [sent, setSent] = useState<FormData | null>(null);
+  const goesOn = sent !== null && data?.ok === true && data.left > 0;
+  useEffect(() => {
+    if (state !== "idle" || !sent || !data) return;
+    if (!goesOn) return setSent(null);
+    sent.set("failed", String(data.failed));
+    submit(sent, { method: "post" });
+  }, [state, data, sent, goesOn, submit]);
+  return {
+    Form: fetcher.Form,
+    start: (event: SubmitEvent<HTMLFormElement>) => setSent(new FormData(event.currentTarget)),
+    intent: sent?.get("intent") ?? null,
+    left: data?.ok ? data.left : 0,
+    busy: state !== "idle" || goesOn,
+    result: data ?? null,
+  };
+}
+
+export { AdminErrorBoundary as ErrorBoundary };

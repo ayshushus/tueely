@@ -18,7 +18,8 @@ export type {
 } from "./config.js";
 export { describeContact, formatAddress, mapSearchUrl, phoneHref } from "./contact.js";
 export type { Address, ContactInfo, ContactView } from "./contact.js";
-export { ADMIN_PATH, CORE_VOCABULARY, NOT_FOUND_FILE, SITE_PAGE_FILE, SITE_PAGE_IN_FRAME_FILE } from "./core-module.js";
+export type { ContentTable } from "./content.js";
+export { ADMIN_PATH, CORE_CONTENT, CORE_STAYS, CORE_VOCABULARY, NOT_FOUND_FILE, SITE_PAGE_FILE, SITE_PAGE_IN_FRAME_FILE } from "./core-module.js";
 export { toCsv } from "./csv.js";
 export { changeSince, percentChange, scaleSteps } from "./dashboard.js";
 export type { DashboardChart, DashboardContext, DashboardFigure, DashboardList, DashboardPart, DashboardSource } from "./dashboard.js";
@@ -97,6 +98,8 @@ export { shareLinks, shareView } from "./share.js";
 export type { ShareView, ShareWay } from "./share.js";
 export { isRecord, parseJson, readAddress, readRows, readText } from "./rows.js";
 export { searchable, slugify } from "./slug.js";
+export { siteEnv } from "./stage.js";
+export type { SiteEnv } from "./stage.js";
 export {
   addDays,
   clockTime,

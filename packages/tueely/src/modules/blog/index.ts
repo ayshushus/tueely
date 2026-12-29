@@ -92,6 +92,23 @@ export function blog() {
       "blog.post": { route: "blog.adminPost", permission: "blog.write", find: editorId("blog_posts", "post") },
     },
     migrations: "migrations/blog",
+    content: [
+      { table: "blog_topics", title: "blog.admin.topics", name: ["name"], unique: ["slug"], page: { route: "blog.topic", param: "topic" } },
+      {
+        table: "blog_posts",
+        title: "blog.admin.title",
+        name: ["title"],
+        needs: { topic_id: "blog_topics" },
+        unique: ["slug"],
+        stays: ["staff_id"],
+        counts: "version",
+        page: { route: "blog.post", param: "post" },
+        before: `INSERT INTO blog_versions (id, post_id, version, title, excerpt, body, saved_by, saved_at)
+          SELECT lower(hex(randomblob(12))), id, version, title, excerpt, body, updated_by, updated_at FROM blog_posts WHERE id IN (SELECT value FROM json_each(?1))`,
+      },
+      { table: "blog_post_topics", key: ["post_id", "topic_id"], partOf: { column: "post_id", table: "blog_posts" }, needs: { topic_id: "blog_topics" } },
+    ],
+    stays: ["blog_versions"],
     vocabulary: BLOG_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const now = new Date().toISOString();

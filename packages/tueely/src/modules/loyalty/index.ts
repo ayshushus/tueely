@@ -45,6 +45,7 @@ export function loyalty() {
     ],
     editors: { "loyalty.join": { route: "core.settings", permission: "core.settings" } },
     migrations: "migrations/loyalty",
+    stays: ["loyalty_cards", "loyalty_events"],
     vocabulary: LOYALTY_VOCABULARY,
   });
 }

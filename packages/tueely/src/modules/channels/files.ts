@@ -6,6 +6,7 @@
  *
  * Players ask for a part at a time, which is how they skip ahead.
  */
+import { redirect } from "react-router";
 import { photoSizeName } from "../../core/index.js";
 import { cacheKey, edgeCache, readRange, type TueelyServerContext } from "../../server/index.js";
 import type { ChannelFile } from "./posts.js";
@@ -68,7 +69,10 @@ export async function servePosted(tueely: TueelyServerContext, request: Request,
     .first<Row>();
   const isSmall = name.startsWith(SMALL) && row?.preview_id !== null;
   const fileId = isSmall ? row?.preview_id : row?.telegram_id;
-  if (!token || !row || !fileId) return notFound();
+  if (!row || !fileId) return notFound();
+  // Only the bot a post came in on can ask for its files. The test site has one of its own, or none, so what was copied from the real site is fetched from there.
+  const elsewhere = () => (tueely.site.env === "dev" && tueely.site.otherUrl ? redirect(new URL(new URL(request.url).pathname, tueely.site.otherUrl).href) : notFound());
+  if (!token) return elsewhere();
 
   const range = request.headers.get("Range");
   const cache = edgeCache();
@@ -77,7 +81,7 @@ export async function servePosted(tueely: TueelyServerContext, request: Request,
   if (kept) return saves ? withHeader(kept, "Content-Disposition", attachment(row)) : kept;
 
   const answer = await fetchFile(token, fileId, range);
-  if (!answer?.ok) return notFound();
+  if (!answer?.ok) return elsewhere();
   const type = isSmall ? "image/jpeg" : row.content_type;
   const isShown = SHOWN.test(type);
   const headers: Record<string, string> = {

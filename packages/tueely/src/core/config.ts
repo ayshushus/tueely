@@ -11,6 +11,7 @@ import {
   CORE_SETTINGS,
   CORE_VOCABULARY,
   MAIL_ROUTE,
+  TEST_SITE_ROUTE,
 } from "./core-module.js";
 import { parseOpeningHours, type OpeningHours, type WeeklyHours } from "./hours.js";
 import { LOGO_STYLES, PAGE_TOPS, type LogoStyle, type PageTops } from "./look.js";
@@ -19,6 +20,7 @@ import type { IconName } from "./icon-names.js";
 import type { AdminNavLink, ModuleDefinition, ModuleRoute, NavPlace, RouteArea, SettingDefinition } from "./module.js";
 import { ADJUSTABLE_ROLES, STAFF_ROLES, type AdjustableRole, type PermissionDefinition, type StaffRole } from "./permissions.js";
 import type { PresetDefinition } from "./preset.js";
+import type { SiteEnv } from "./stage.js";
 import { createTranslator, mergeVocabulary, type Translate, type Vocabulary } from "./vocabulary.js";
 
 export interface SiteInfo {
@@ -39,8 +41,10 @@ export interface SiteInfo {
   readonly icon?: string;
   /** Picture shown when a link to the site is shared, e.g. "/og.jpg". 1200 × 630 pixels suits every app. */
   readonly image?: string;
-  /** The address the site is served at, e.g. "https://example.com". Links in the sitemap and in link previews use it. */
+  /** The address of the real site, e.g. "https://example.com". Links in the sitemap and in link previews use it. */
   readonly url?: string;
+  /** The address of the test site, e.g. "https://test.example.com". Each of the two leads to the other. See docs/DEV-AND-PROD.md in tueely/tueely. */
+  readonly testUrl?: string;
   /** BCP 47 locale, e.g. "en-CA". */
   readonly locale?: string;
   /** ISO 4217 code, e.g. "CAD". */
@@ -164,7 +168,12 @@ export interface ResolvedSetting extends SettingDefinition {
 export type ResolvedSiteInfo = Required<Pick<SiteInfo, "name" | "locale" | "currency" | "timezone">> & SiteInfo;
 
 export interface ResolvedSite {
+  /** On the test site it has no `url`: links there go to wherever it was opened, on the web or on a developer's own computer. */
   readonly site: ResolvedSiteInfo;
+  /** Which of the business's two sites this is. */
+  readonly env: SiteEnv;
+  /** The address of the other one: the real site's on the test site, and the test site's on the real one. null when there's only this one. */
+  readonly otherUrl: string | null;
   /** Enabled modules, sorted so each comes after the modules it requires. */
   readonly modules: readonly ModuleDefinition[];
   /** Every page the enabled modules add, with final paths. */
@@ -230,12 +239,12 @@ export interface ResolvedSite {
   adjust(changes: { readonly off?: readonly string[]; readonly business?: BusinessDetails }): ResolvedSite;
 }
 
-/** Checks a site config and works out everything the package needs from it. */
-export function resolveSite(config: SiteConfig): ResolvedSite {
-  return resolve(config, new Set(), null);
+/** Checks a site config and works out everything the package needs from it. `env` is which of the two sites it's for: siteEnv(env) in a Worker. */
+export function resolveSite(config: SiteConfig, { env = "prod" }: { readonly env?: SiteEnv } = {}): ResolvedSite {
+  return resolve(config, env, new Set(), null);
 }
 
-function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSite | null): ResolvedSite {
+function resolve(config: SiteConfig, env: SiteEnv, off: ReadonlySet<string>, whole: ResolvedSite | null): ResolvedSite {
   const byName = new Map<string, ModuleDefinition>();
   for (const mod of config.modules) {
     if (byName.has(mod.name)) {
@@ -301,6 +310,8 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
       // Staff pages exist only on a site with the admin, and the Email page only on one that sends email.
       if (!admin && (area === "admin" || area === "staff")) continue;
       if (!config.mail && route.id === MAIL_ROUTE) continue;
+      // The page between the two sites, when there are two.
+      if (route.id === TEST_SITE_ROUTE && !(config.site.url && config.site.testUrl)) continue;
       const resolvedPath = trimSlashes(paths[route.id] ?? route.path);
       // The page reads its parameters by name: a new path must keep them all.
       if (pathParams(resolvedPath) !== pathParams(route.path)) {
@@ -345,11 +356,13 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
     return (doing.length > 0 ? doing : [...offered].sort((a, b) => (a.standIn ?? 0) - (b.standIn ?? 0))).map((action) => ({ href: href(action.route), label: t(action.label) }));
   };
 
-  const given = { locale: "en-CA", currency: "CAD", timezone: "America/Toronto", ...config.site };
+  const given: ResolvedSiteInfo = { locale: "en-CA", currency: "CAD", timezone: "America/Toronto", ...config.site };
   checkSiteInfo(given);
+  const otherUrl = (env === "dev" ? given.url : given.testUrl) ?? null;
   // Its name stays as it's typed, because it may be registered like that.
   const { tagline, description } = given;
-  const site = { ...given, ...(tagline ? { tagline: curlyApostrophes(tagline) } : {}), ...(description ? { description: curlyApostrophes(description) } : {}) };
+  const { url, ...info } = { ...given, ...(tagline ? { tagline: curlyApostrophes(tagline) } : {}), ...(description ? { description: curlyApostrophes(description) } : {}) };
+  const site: ResolvedSiteInfo = env === "prod" && url ? { ...info, url } : info;
 
   const defaultSitemap = [
     "/",
@@ -375,7 +388,7 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
     const key = JSON.stringify([[...gone].sort(), info === config.site ? null : info]);
     let variant = variants.get(key);
     if (!variant) {
-      variant = resolve(info === config.site ? config : { ...config, site: info }, gone, resolved);
+      variant = resolve(info === config.site ? config : { ...config, site: info }, env, gone, resolved);
       const [oldest] = variants.keys();
       if (variants.size >= 8 && oldest !== undefined) variants.delete(oldest);
       variants.set(key, variant);
@@ -385,6 +398,8 @@ function resolve(config: SiteConfig, off: ReadonlySet<string>, whole: ResolvedSi
 
   const resolved: ResolvedSite = Object.freeze({
     site,
+    env,
+    otherUrl,
     modules,
     routes,
     nav: config.nav ? config.nav(defaultNav) : defaultNav,
@@ -479,6 +494,12 @@ function checkSiteInfo(site: ResolvedSiteInfo): void {
   }
   if (site.url !== undefined && !isWebAddress(site.url)) {
     throw new Error(`site.url must be the full address the site is served at, like "https://example.com", not "${site.url}".`);
+  }
+  if (site.testUrl !== undefined && !isWebAddress(site.testUrl)) {
+    throw new Error(`site.testUrl must be the full address of the test site, like "https://test.example.com", not "${site.testUrl}".`);
+  }
+  if (site.url !== undefined && site.testUrl !== undefined && new URL(site.url).host === new URL(site.testUrl).host) {
+    throw new Error(`site.url and site.testUrl are two sites, so they need two addresses, not "${site.url}" for both. A site that's only for testing has testUrl alone.`);
   }
   if (site.businessType !== undefined && !/^[A-Z][A-Za-z]+$/.test(site.businessType)) {
     throw new Error(`site.businessType must be a schema.org type such as "Restaurant", "Bakery" or "Store", not "${site.businessType}".`);

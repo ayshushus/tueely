@@ -305,7 +305,7 @@ describe("resolveSite: admin", () => {
     expect(site.admin).toEqual({ path: "admin", openTestSite: true, roles: null, layoutFile: expect.any(String) });
     expect(site.href("core.admin")).toBe("/admin");
     expect(site.href("ordering.board")).toBe("/admin/orders");
-    expect([...site.permissions.keys()]).toEqual(["core.team", "core.hours", "core.settings", "core.activity", "core.look", "core.pictures", "core.business", "core.features", "ordering.board"]);
+    expect([...site.permissions.keys()]).toEqual(["core.team", "core.hours", "core.settings", "core.activity", "core.look", "core.pictures", "core.business", "core.features", "core.testSite", "ordering.board"]);
     // Day to day first, then the website, then what's managed now and then.
     expect(site.adminNav.map((link) => link.href)).toEqual(["/admin/orders", "/admin/look", "/admin/pictures", "/admin/business", "/admin/hours", "/admin/settings", "/admin/features", "/admin/team", "/admin/activity"]);
   });
@@ -320,6 +320,30 @@ describe("resolveSite: admin", () => {
     const site = resolveSite({ site: { name: "T" }, modules: [club] });
     expect(site.sitemapPaths).toEqual(["/", "/club"]);
     expect(site.href("club.tonight")).toBe("/tonight");
+  });
+
+  it("knows which of a business's two sites it is, and where the other one is", () => {
+    const at = (site: Partial<SiteConfig["site"]>, env?: "dev" | "prod") => resolveSite({ site: { name: "T", ...site }, modules: [], admin: true }, env ? { env } : {});
+    const both = { url: "https://shop.example", testUrl: "https://test.shop.example" };
+    expect(at(both)).toMatchObject({ env: "prod", otherUrl: "https://test.shop.example", site: { url: "https://shop.example" } });
+    // Links on the test site go to wherever it was opened.
+    const test = at(both, "dev");
+    expect(test).toMatchObject({ env: "dev", otherUrl: "https://shop.example" });
+    expect(test.site.url).toBeUndefined();
+    // The page between them is only there when there are two.
+    expect([at(both), test].map((site) => site.hasRoute("core.testSite"))).toEqual([true, true]);
+    for (const alone of [{ url: both.url }, { testUrl: both.testUrl }, {}]) {
+      expect(at(alone).hasRoute("core.testSite")).toBe(false);
+      expect(at(alone, "dev").otherUrl).toBe(alone.url ?? null);
+    }
+    expect(at({ testUrl: both.testUrl }, "dev").adminNav.map((link) => link.href)).not.toContain("/admin/test-site");
+    expect(at(both).adminNav.map((link) => link.href)).toContain("/admin/test-site");
+  });
+
+  it("refuses one address for two sites, and one that isn't an address", () => {
+    const at = (site: Partial<SiteConfig["site"]>) => () => resolveSite({ site: { name: "T", ...site }, modules: [] });
+    expect(at({ url: "https://shop.example", testUrl: "https://shop.example/test" })).toThrow("two addresses");
+    expect(at({ url: "https://shop.example", testUrl: "test.shop.example" })).toThrow("site.testUrl");
   });
 
   it("offers the roles its features have a use for, or the ones the config lists", () => {

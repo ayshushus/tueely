@@ -32,6 +32,7 @@ export function gallery() {
     ],
     editors: { "gallery.index": { route: "gallery.admin", permission: "gallery.manage" } },
     migrations: "migrations/gallery",
+    content: [{ table: "gallery_photos", title: "gallery.admin.title", name: ["caption", "alt"] }],
     vocabulary: GALLERY_VOCABULARY,
   });
 }

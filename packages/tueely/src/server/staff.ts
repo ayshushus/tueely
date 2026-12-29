@@ -19,7 +19,6 @@ import { pageUrl } from "./address.js";
 import { getTueely, type TueelyServerContext } from "./context.js";
 import { newId, randomToken, sha256 } from "./crypto.js";
 import { clientIp, isLimited, recordAttempt } from "./rate-limit.js";
-import { siteEnv } from "./stage.js";
 
 /** Someone signed in to the admin. */
 export interface StaffMember {
@@ -111,8 +110,8 @@ export function signInWay(tueely: TueelyServerContext, request: Request): "googl
 }
 
 /** Whether anyone with a Google account is an owner here: on a test site, unless its config closes it. */
-export function isOpenSite({ site, env }: Pick<TueelyServerContext, "site" | "env">): boolean {
-  return siteEnv(env) === "dev" && site.admin !== null && site.admin.openTestSite;
+export function isOpenSite({ site }: Pick<TueelyServerContext, "site">): boolean {
+  return site.env === "dev" && site.admin !== null && site.admin.openTestSite;
 }
 
 // Each request's answer, worked out once however many loaders ask.

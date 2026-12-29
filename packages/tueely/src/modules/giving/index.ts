@@ -35,6 +35,7 @@ export function giving() {
     ],
     editors: { "giving.index": { route: "giving.admin", permission: "giving.edit" } },
     migrations: "migrations/giving",
+    content: [{ table: "giving_page", title: "giving.title" }],
     vocabulary: GIVING_VOCABULARY,
   });
 }

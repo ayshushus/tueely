@@ -60,6 +60,8 @@ const NEW_SETTINGS: Readonly<Record<string, unknown>> = {
   "core.mail": {},
   // Only the pages of features that are new as well have the button.
   "core.picture": {},
+  // When things were copied between the test site and the real one: never, on a site that's alone.
+  "core.copied": {},
 };
 
 /** Pages the last release didn't have, in features it did. Each is "not found" until someone turns it on. */

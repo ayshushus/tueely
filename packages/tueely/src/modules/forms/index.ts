@@ -53,6 +53,8 @@ export function forms() {
     ],
     editors: { "forms.form": { route: "forms.adminForm", permission: "forms.edit", find: editorId("forms_forms", "form") } },
     migrations: "migrations/forms",
+    content: [{ table: "forms_forms", title: "forms.title", name: ["title"], unique: ["slug"], private: ["notify"], page: { route: "forms.form", param: "form" } }],
+    stays: ["forms_answers"],
     vocabulary: FORMS_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, title FROM forms_forms WHERE is_open = 1 ORDER BY title").all<{ slug: string; title: string }>();

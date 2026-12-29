@@ -13,7 +13,7 @@ import { measurePhoto } from "./measure-photo.js";
 
 /** The parts of an R2 bucket binding the package uses. */
 export interface MediaBucket {
-  put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  put(key: string, value: ArrayBuffer | ReadableStream, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string, options?: { range?: { offset: number; length: number } }): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
   delete(key: string | string[]): Promise<void>;
   /** For files too big to send at once. See files.ts. */

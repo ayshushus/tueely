@@ -67,12 +67,12 @@ function siteOf(root: SiteRoute["module"], page: SiteRoute["module"], more: Reco
 /** The package's root layout, passed on. */
 const packageSite = siteOf({ ...frame, loader }, pageInFrame, { "core.notFound": { parentId: "core.page", path: "*", module: notFound } });
 
-async function open(path: string, settings: Record<string, unknown> = {}, headers: HeadersInit = {}, details: { logo?: string; themeColor?: string; pageTops?: "plain" } = { logo: "/logo.svg" }, build = packageSite) {
+async function open(path: string, settings: Record<string, unknown> = {}, headers: HeadersInit = {}, details: { logo?: string; themeColor?: string; pageTops?: "plain"; url?: string; testUrl?: string } = { logo: "/logo.svg" }, build = packageSite, env: Record<string, unknown> = {}) {
   const { db, sqlite } = testDatabase();
   for (const [key, value] of Object.entries(settings)) sqlite.prepare("INSERT INTO core_settings (key, value) VALUES (?, ?)").run(key, JSON.stringify(value));
   sqlite.exec("INSERT INTO core_short_addresses (name, target, title) VALUES ('winter', '/story?from=poster', 'Our story')");
   const worker = createTueelyHandler({ config: { site: { name: "Demo Kitchen", locale: "en-CA", timezone: "America/Toronto", ...details }, modules: [front, pages], vocabulary: { "core.notFound.title": "Lost?" }, admin: true }, build: () => build });
-  const response = await worker.fetch(new Request(`https://demo.example${path}`, { headers }), { DB: db }, { waitUntil: () => {} });
+  const response = await worker.fetch(new Request(`https://demo.example${path}`, { headers }), { DB: db, ...env }, { waitUntil: () => {} });
   return { response, status: response.status, type: response.headers.get("Content-Type"), html: await response.text() };
 }
 
@@ -98,6 +98,18 @@ describe("a site made of the package's root and entry", () => {
     expect(html).toContain('<link rel="icon" href="/media/new.png"/>');
     expect(html).toContain("<title>The New Kitchen</title>");
     expect(html).toContain('<meta name="theme-color" content="#1f5fd6"/>');
+  });
+
+  it("says on the test site that it's one, with the way to the real one when there is one", async () => {
+    const two = { url: "https://demo.example", testUrl: "https://test.demo.example" };
+    const said = async (details: { url?: string; testUrl?: string }, env = {}) => (await open("/story", {}, {}, details, packageSite, env)).html;
+    const test = await said(two, { SITE_ENV: "dev" });
+    expect(test).toContain("This is the test site.");
+    expect(test).toContain('href="https://demo.example"');
+    const alone = await said({ testUrl: two.testUrl }, { SITE_ENV: "dev" });
+    expect(alone).toContain("This is the test site.");
+    expect(alone).not.toContain("Go to the real site");
+    for (const env of [{}, { SITE_ENV: "prod" }]) expect(await said(two, env)).not.toContain("This is the test site.");
   });
 
   it("runs the header into a page's painted top, unless the site or the owner has them plain", async () => {

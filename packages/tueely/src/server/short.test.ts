@@ -13,9 +13,9 @@ const kitchen = defineModule({
 });
 const config: SiteConfig = { site: { name: "Demo" }, modules: [kitchen], redirects: { "/old-menu": "/menu" } };
 
-function setUp(over: Partial<SiteConfig> = {}) {
+function setUp(over: Partial<SiteConfig> = {}, env: Record<string, unknown> = {}) {
   const { db, sqlite } = testDatabase();
-  const made = testContext({ ...config, ...over }, { db });
+  const made = testContext({ ...config, ...over }, { db, env });
   const add = (name: string, target = "/menu/winter-pie", title = "Winter pie") => addShortAddress(made.tueely, { name, target, title });
   /** Where an address with no page of its own leads, or 404. */
   const go = async (path: string, headers = {}) => {
@@ -62,6 +62,15 @@ describe("making a short address", () => {
     const { add, sqlite } = setUp();
     for (const target of ["", "javascript:alert(1)", "//elsewhere.example", "menu", "mailto:hello@example.com", "tel:5550100", "https://demo.example.evil.example:x"]) expect(await add("pie", target), target).toMatchObject({ ok: false, problem: "path" });
     expect(rows(sqlite, "SELECT * FROM core_short_addresses")).toEqual([]);
+  });
+
+  it("leads nowhere else from a test site that anyone can sign in to", async () => {
+    const open = setUp({ admin: true }, { SITE_ENV: "dev" });
+    expect(await open.add("pie", "https://elsewhere.example")).toEqual({ ok: false, problem: "testSite", name: "pie" });
+    expect(await open.add("pie", "/menu/winter-pie")).toEqual({ ok: true, name: "pie" });
+    const closed = setUp({ admin: { openTestSite: false } }, { SITE_ENV: "dev" });
+    expect(await closed.add("pie", "https://elsewhere.example")).toEqual({ ok: true, name: "pie" });
+    expect(await setUp({ admin: true }).add("pie", "https://elsewhere.example")).toEqual({ ok: true, name: "pie" });
   });
 });
 

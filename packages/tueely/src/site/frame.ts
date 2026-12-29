@@ -67,6 +67,8 @@ export async function getFrameData(context: Readonly<RouterContextProvider>, req
     links: data.site.links ?? [],
     /** For the small print at the foot of the page. */
     small: staff,
+    /** What the test site says over every page, so nobody takes it for the real one. null on the real one. */
+    testSite: site.env === "dev" ? { text: site.t("core.testSite.band"), link: site.otherUrl ? { href: site.otherUrl, label: site.t("core.testSite.toReal") } : null } : null,
     cart,
     /** The words of the player for recordings, or null when the site has none. */
     player: site.hasRoute("channels.index") ? wordsFor(site.t, PLAYER_WORDS) : null,
