@@ -38,6 +38,8 @@ The band says "This is the test site. Nothing on it is real.", and leads to the 
 
 On the real site, the admin has a page called **Test site**. It copies in both directions. The test site has the same page, and there it only says how it's done: the real site can reach the test site, and the test site can't reach the real one at all.
 
+![The Test site page: the two sites side by side, and under them what's new on the test site, with two things ticked to go on the real one](images/testsite.webp)
+
 | | Bring the test site up to date | Put something on the real site |
 | --- | --- | --- |
 | Direction | Real to test | Test to real |
