@@ -201,6 +201,16 @@ describe("on somebody's own computer", () => {
     expect((await real.signIn("owner@example.com")).ok).toBe(true);
   });
 
+  it("makes the first to sign in on a real site without a team its owner, and nobody after", async () => {
+    const real = local({ SITE_ENV: "prod", LOCAL_SIGN_IN: "yes" });
+    expect((await real.signIn("first@example.com")).ok).toBe(true);
+    expect(await real.signIn("second@example.com")).toEqual({ ok: false, problem: "notStaff" });
+    expect(team()).toMatchObject([{ email: "first@example.com", role: "owner" }]);
+    // Online there's no such thing: ADMIN_EMAILS says who the owners are.
+    sqlite.exec("DELETE FROM core_staff");
+    expect(await signIn("first@example.com", REAL)).toEqual({ ok: false, problem: "notStaff" });
+  });
+
   it("is the only place where that works", async () => {
     // Online, whatever the secrets say.
     const online = local({ SITE_ENV: "dev", LOCAL_SIGN_IN: "yes" }, "https://demo.example/admin/sign-in");

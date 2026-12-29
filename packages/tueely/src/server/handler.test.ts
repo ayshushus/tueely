@@ -25,6 +25,26 @@ const worker = (options: Partial<TueelyHandlerOptions> = {}) =>
     ...options,
   });
 
+describe("createTueelyHandler: one address", () => {
+  const goes = async (address: string, url: string, init?: RequestInit) => {
+    const site = defineConfig({ ...config, site: { name: "Demo", url, testUrl: "https://test.example" } });
+    const response = await worker({ config: site }).fetch(new Request(address, init), env, ctx).catch(() => null);
+    return response?.status === 301 ? response.headers.get("Location") : null;
+  };
+
+  it("sends www. to the site's own address, with the rest of what was asked", async () => {
+    expect(await goes("https://www.demo.example/menu?q=tea", "https://demo.example")).toBe("https://demo.example/menu?q=tea");
+    expect(await goes("https://demo.example/", "https://www.demo.example")).toBe("https://www.demo.example/");
+  });
+
+  it("leaves every other address alone, and a form that's sent", async () => {
+    expect(await goes("https://demo.example/menu", "https://demo.example")).toBeNull();
+    expect(await goes("https://demo.workers.example/menu", "https://demo.example")).toBeNull();
+    expect(await goes("http://localhost:5174/menu", "https://demo.example")).toBeNull();
+    expect(await goes("https://www.demo.example/menu", "https://demo.example", { method: "POST" })).toBeNull();
+  });
+});
+
 describe("createTueelyHandler: robots.txt and sitemap.xml", () => {
   it("serves robots.txt pointing at the sitemap", async () => {
     const response = await worker().fetch(new Request("https://demo.example/robots.txt"), env, ctx);

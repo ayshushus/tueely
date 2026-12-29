@@ -81,9 +81,11 @@ export function createTueelyHandler(options: TueelyHandlerOptions): TueelyWorker
     async fetch(request, env, ctx) {
       const bindings = env as Record<string, unknown>;
       const db = bindings[binding] as Database | undefined;
-      const whole = siteFor(siteEnv(bindings));
+      const stage = siteEnv(bindings);
+      const whole = siteFor(stage);
 
-      const moved = redirectFor(request, whole);
+      const { url, testUrl } = options.config.site;
+      const moved = mainAddressFor(request, stage === "dev" ? testUrl : url) ?? redirectFor(request, whole);
       if (moved) return withHeaders(moved);
 
       // Features the owner switched off are left out from here on: no page,
@@ -161,6 +163,20 @@ function tellVisit(request: Request, response: Response, site: ResolvedSite, db:
       mod.onVisit!({ db, site, path, request }).catch((error: unknown) => console.error(`The ${mod.name} module couldn't record a visit`, error)),
     ),
   );
+}
+
+/**
+ * A permanent redirect from www.example.com to example.com, or the other way
+ * round when the config's address has the www: search engines, sign-ins and
+ * links people send all have the one address.
+ */
+export function mainAddressFor(request: Request, address: string | undefined): Response | null {
+  if (!address || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  const url = new URL(request.url);
+  const main = new URL(address);
+  const bare = (host: string) => host.replace(/^www\./, "");
+  if (url.hostname === main.hostname || bare(url.hostname) !== bare(main.hostname)) return null;
+  return new Response(null, { status: 301, headers: { Location: `${main.origin}${url.pathname}${url.search}` } });
 }
 
 /** A permanent redirect for an old address in the config's redirects, keeping the query string. */
