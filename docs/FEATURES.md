@@ -93,6 +93,7 @@ One and many, as they're written in the middle of a sentence. Every page, button
 | `services.service` | service | | | program | |
 | `bookings.booking` | booking | reservation | | visit | appointment |
 | `events.event` | event | | | | |
+| `reviews.review` | review | | | | |
 
 A name changes the word. It doesn't change a page's own title or its address:
 

@@ -42,7 +42,7 @@ export function website() {
         page: "website.faq.help",
       },
     },
-    names: { "catalog.item": ["item", "items"], "services.service": ["service", "services"], "events.event": ["event", "events"] },
+    names: { "catalog.item": ["item", "items"], "services.service": ["service", "services"], "events.event": ["event", "events"], "reviews.review": ["review", "reviews"] },
     vocabulary: WEBSITE_VOCABULARY,
     permissions: {
       "website.edit": { label: "website.permission.edit", roles: ["manager", "editor"] },
@@ -295,7 +295,7 @@ export const WEBSITE_VOCABULARY = {
   "website.section.eventsAbout": "The next few, as tickets.",
   "website.section.blog": "Posts",
   "website.section.blogAbout": "The newest, or those on one topic.",
-  "website.section.reviews": "Reviews",
+  "website.section.reviews": "[reviews.reviews]",
   "website.section.reviewsAbout": "What people say: the ones marked as featured.",
   "website.section.gallery": "Gallery",
   "website.section.galleryAbout": "The featured photos, side by side.",

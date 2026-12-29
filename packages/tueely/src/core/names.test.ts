@@ -74,11 +74,13 @@ describe("names", () => {
       "services.service": ["yodel", "yodels"],
       "bookings.booking": ["xylem", "xylems"],
       "events.event": ["quilt", "quilts"],
+      "reviews.review": ["verdict", "verdicts"],
     } as const;
-    const old = /\b(items?|products?|dish(es)?|categor(y|ies)|ranges?|sections?|departments?|services?|programs?|bookings?|reservations?|appointments?|visits?|events?)\b/i;
+    const isHeld = (key: string) => (/^(catalog|services|bookings|events)\.(admin|activity|permission|problem|stock|content|section|setting)\b/.test(key) || key.startsWith("reviews.")) && !/also$|^bookings\.problem/i.test(key);
+    const old = /\b(items?|products?|dish(es)?|categor(y|ies)|ranges?|sections?|departments?|services?|programs?|bookings?|reservations?|appointments?|visits?|events?|reviews?)\b/i;
     for (const preset of [undefined, appointments(), restaurant(), retail(), school()]) {
       const words = allWords({ site: { name: "Place" }, modules: everything(), names, ...(preset ? { preset } : {}) });
-      const left = words.filter(([key, text]) => /^(catalog|services|bookings|events)\.(admin|activity|permission|problem|stock|content|section|setting)\b/.test(key) && !/also$|^bookings\.problem/i.test(key) && old.test(text.replace(/\{\w+\}/g, "")));
+      const left = words.filter(([key, text]) => isHeld(key) && old.test(text.replace(/\{\w+\}/g, "")));
       expect(left.map(([key, text]) => `${preset?.name ?? "none"} ${key}: ${text}`)).toEqual([]);
     }
   });
