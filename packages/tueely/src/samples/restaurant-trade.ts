@@ -24,7 +24,7 @@ export const restaurantOrders = (clock: SampleClock): SampleTable[] =>
     driver: JULES,
     streets: ["Lantern Street", "Alder Avenue", "Quarry Road", "Mill Lane", "Harbord Row", "Clement Street", "Tannery Way", "Orchard Crescent"],
     city: "Toronto",
-    notes: ["Extra napkins, please.", "Ring twice, the bell is shy.", "No onions on anything.", "It's a birthday. Could you write Happy 7th on the box?", "Leave it with the front desk.", "Well done on the crust, please."],
+    notes: ["Extra napkins, please.", "Ring twice, the bell is shy.", "No onions on anything.", "Could you write WELL DONE MILA on the box?", "Leave it with the front desk.", "Well done on the crust, please."],
     tax: 0.13,
     delivers: true,
     ships: {
@@ -52,7 +52,7 @@ export const restaurantOrders = (clock: SampleClock): SampleTable[] =>
   });
 
 export function restaurantBookings(clock: SampleClock): SampleTable[] {
-  const notes = ["A birthday. She'll pretend she doesn't want a candle.", "Could we have the corner by the plants?", "One high chair, please.", "Two of us don't eat meat.", "We're in a bit of a hurry: a play at eight.", "First time back since we got engaged here."];
+  const notes = ["It's a surprise for her. If she calls, you don't know me.", "Could we have the corner by the plants?", "One high chair, please.", "Two of us don't eat meat.", "We're in a bit of a hurry: a train at eight.", "First time back since we moved away."];
   const rows: SampleRow[] = [];
   let index = 0;
   const add = (date: string, time: string, party: number, status: string, rest: SampleRow = {}) => {
@@ -137,11 +137,11 @@ export function restaurantReviews(clock: SampleClock): SampleTable[] {
         row(3, 23, 5, "Best crust in the city. I've done the research, and I have the trousers to prove it.", 33, { is_featured: true, source: "Google" }),
         row(4, 30, 4, "Lovely food and very kind people. It gets loud on a Friday, so ask for the garden corner if you want to talk.", 8, { reply: "Fair point, and good advice. Before seven it's calmer, and we're putting felt under the chairs. Wren" }),
         row(5, 16, 5, "I ate by myself at the counter with a book, and nobody made it strange. That's rarer than good pizza.", 41),
-        row(6, 2, 5, "Ordered online at noon on a Tuesday, and picked it up nineteen minutes later, still hot. The box had a drawing of a dog on it. We don't have a dog. We loved it.", 26),
+        row(6, 2, 5, "Ordered online at noon on a Tuesday, and picked it up nineteen minutes later, still hot. The box had a drawing of our front door on it. It was the wrong door. We loved it.", 26),
         row(7, 37, 4, "The dough class is worth every cent. I'd have liked it to be a bit longer, but by then I was very full.", 47, { reply: "We keep trying to make it longer, and people keep falling asleep. Come back for the bread one. Odile" }),
         row(8, 19, 5, "They remembered my name after one visit, and that I'd had an exam. I passed, by the way.", 58, { source: "Google" }),
         row(9, 26, 5, "A room where nobody's in a rush, and the bread's worth crossing town for.", 90, { name: "Food pages", source: "The Lantern Street Weekly" }),
-        row(10, 13, 5, "Had my birthday there. They pretended not to know until the lights went out. Ten out of ten, would be surprised again.", 1, { status: "new", email: person(13).email }),
+        row(10, 13, 5, "Told them my mother was coming and that she's hard to please. She had thirds. Ten out of ten, she'd like to move in.", 1, { status: "new", email: person(13).email }),
         row(11, 35, 3, "Food was great, but we waited half an hour for the bill on Saturday. We'd still come back.", 2, { status: "new", email: person(35).email }),
         row(12, 5, 1, "BUY CHEAP WATCHES", 15, { status: "hidden", name: "watch shop" }),
       ],

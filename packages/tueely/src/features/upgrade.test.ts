@@ -87,6 +87,9 @@ const GONE_NAMES: readonly string[] = ["SIGN_IN_METHODS", "approveWithPin", "isW
 /** Customers' words that are gone, and nothing says them any more. */
 const GONE_WORDS: readonly string[] = [];
 
+/** Customers' words that say something else: only examples of what to write, that suit everyone now. */
+const NEW_EXAMPLES: readonly string[] = ["bookings.notesHint"];
+
 /** Words only staff read. The admin's screens may be redrawn, and say things better. */
 const FOR_STAFF =
   /^(core\.(activity|admin|business|editor|look|permission|role|setting|signIn|signOut|team)|core\.hours\.\w+|\w+\.(about|activity|admin|field|option|options|permission|setting|stock)|bookings\.(section|status)|ordering\.(action|board|deliveryPage|detail|driver|history|online|problem|receipt|refund|sales|till)|services\.kind|website\.(person|sections))\b/;
@@ -150,7 +153,7 @@ describe.each(sites)("a site from the last release ($name)", ({ before, now, wor
 
   it("says the same to its customers", () => {
     // Apart from its apostrophes, which are curly now.
-    for (const key of words.filter((word) => !FOR_STAFF.test(word) && !GONE_WORDS.includes(word))) expect(now.t(key), key).toBe(curlyApostrophes(before.t(key)));
+    for (const key of words.filter((word) => !FOR_STAFF.test(word) && !GONE_WORDS.includes(word) && !NEW_EXAMPLES.includes(word))) expect(now.t(key), key).toBe(curlyApostrophes(before.t(key)));
   });
 });
 

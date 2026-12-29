@@ -30,7 +30,7 @@ export interface SiteFooterProps {
   readonly sign?: boolean;
 }
 
-/** The year where the business is, so the server and the browser agree around New Year. */
+/** The year where the business is, so the server and the browser agree in the last hours of a year. */
 const year = ({ timezone }: SiteFooterProps["site"]): string => dateFormat("en", { year: "numeric", ...(timezone ? { timeZone: timezone } : {}) }).format(new Date());
 
 const LINK = "tap-box underline-offset-4 hover:underline";

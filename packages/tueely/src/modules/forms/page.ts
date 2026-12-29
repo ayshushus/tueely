@@ -75,7 +75,7 @@ export type FormResult =
   /** `problems` is by question. */
   | { readonly ok: false; readonly message: string; readonly problems: Readonly<Record<string, string>> };
 
-/** An answer as people read it: a date in words, with its year, since it's often a birthday. */
+/** An answer as people read it: a date in words, with its year, since it's often when somebody was born. */
 export const answerText = (answer: Answer, locale: string) => (answer.kind === "date" && answer.text ? dateFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${answer.text}T00:00:00Z`)) : answer.text);
 
 /** Takes what someone sent: checks it, keeps it, and tells the business. For the action of the form's page. */

@@ -214,35 +214,35 @@ describe("describeHours", () => {
 
 describe("special days", () => {
   const t = createTranslator({ "core.closed": "Closed", "core.closedNow": "Closed now", "core.openNow": "Open now", "core.until": "until {time}", "core.opensOn": "opens {day} at {time}", "core.opensTomorrow": "opens tomorrow at {time}", "core.opensToday": "opens today at {time}" });
-  const christmas = [
-    { date: "2026-12-24", ranges: parseDayHours("11:30-15:00", "2026-12-24"), note: "Christmas Eve" },
-    { date: "2026-12-25", ranges: [], note: "Christmas Day" },
+  const fewDays = [
+    { date: "2026-12-17", ranges: parseDayHours("11:30-15:00", "2026-12-17"), note: "Staff training" },
+    { date: "2026-12-18", ranges: [], note: "New floor" },
   ];
 
   it("replace the usual hours on their date", () => {
-    // Thursday 24 December at 18:00: usually open for dinner, closed early today.
-    const now = at("2026-12-24T18:00:00-05:00");
+    // Thursday 17 December at 18:00: usually open for dinner, closed early today.
+    const now = at("2026-12-17T18:00:00-05:00");
     expect(openStateAt(week, ZONE, now).open).toBe(true);
-    expect(openStateAt(week, ZONE, now, christmas)).toEqual({ open: false, closesAt: null, opensAt: { inDays: 2, day: "sat", time: "12:00" } });
+    expect(openStateAt(week, ZONE, now, fewDays)).toEqual({ open: false, closesAt: null, opensAt: { inDays: 2, day: "sat", time: "12:00" } });
   });
 
   it("close early, and say so", () => {
-    const view = describeHours(week, { timeZone: ZONE, locale: "en-CA", t, now: at("2026-12-24T12:00:00-05:00"), special: christmas });
-    expect(view.status).toEqual({ open: true, label: "Open now", detail: "until 3:00\u00a0p.m.", note: "Christmas Eve" });
+    const view = describeHours(week, { timeZone: ZONE, locale: "en-CA", t, now: at("2026-12-17T12:00:00-05:00"), special: fewDays });
+    expect(view.status).toEqual({ open: true, label: "Open now", detail: "until 3:00\u00a0p.m.", note: "Staff training" });
   });
 
   it("are listed for the coming four weeks, not the past", () => {
-    const view = describeHours(week, { timeZone: ZONE, locale: "en-CA", t, now: at("2026-12-24T12:00:00-05:00"), special: [{ date: "2026-12-01", ranges: [], note: "" }, ...christmas, { date: "2027-02-01", ranges: [], note: "" }] });
+    const view = describeHours(week, { timeZone: ZONE, locale: "en-CA", t, now: at("2026-12-17T12:00:00-05:00"), special: [{ date: "2026-12-01", ranges: [], note: "" }, ...fewDays, { date: "2027-02-01", ranges: [], note: "" }] });
     expect(view.changes).toEqual([
-      { date: "2026-12-24", name: "Thursday, December 24", hours: "11:30\u00a0a.m. – 3:00\u00a0p.m.", lines: ["11:30\u00a0a.m. – 3:00\u00a0p.m."], note: "Christmas Eve", isToday: true },
-      { date: "2026-12-25", name: "Friday, December 25", hours: "Closed", lines: ["Closed"], note: "Christmas Day", isToday: false },
+      { date: "2026-12-17", name: "Thursday, December 17", hours: "11:30\u00a0a.m. – 3:00\u00a0p.m.", lines: ["11:30\u00a0a.m. – 3:00\u00a0p.m."], note: "Staff training", isToday: true },
+      { date: "2026-12-18", name: "Friday, December 18", hours: "Closed", lines: ["Closed"], note: "New floor", isToday: false },
     ]);
   });
 
   it("let a late night before a closed day still run past midnight", () => {
-    // Christmas Day closed, but Thursday's usual close is 22:00 so nothing runs over; Friday night does.
-    const boxing = [{ date: "2026-12-26", ranges: [], note: "" }];
-    expect(openStateAt(week, ZONE, at("2026-12-26T00:30:00-05:00"), boxing).open).toBe(true);
+    // Closed on Friday, but Thursday's usual close is 22:00 so nothing runs over; Friday night does.
+    const saturday = [{ date: "2026-12-19", ranges: [], note: "" }];
+    expect(openStateAt(week, ZONE, at("2026-12-19T00:30:00-05:00"), saturday).open).toBe(true);
   });
 });
 

@@ -193,7 +193,7 @@ A business's details are part of its config, under `site`: `description`, `url`,
 | Address with a directions link, phone, email | `<ContactDetails>` | `getSiteData(...).contact` |
 | The business in search results | `<JsonLd>` in the root layout | `getSiteData(...).structuredData` |
 | A page's title, description and link preview | the page's `meta` export | `getPageMeta(context, request, { title })` in its loader |
-| A notice at the top of every page ("Closed for Christmas Day") | `<Announcement>` | `getSiteData(...).announcement`, set on the admin's settings page |
+| A notice at the top of every page ("Closed for repairs on Friday") | `<Announcement>` | `getSiteData(...).announcement`, set on the admin's settings page |
 | `/robots.txt` and `/sitemap.xml` | `createTueelyHandler` | the config's pages, and pages modules list from the database, such as each product's; the config's `sitemap` function adds a site's own |
 | Whether search engines may show the site | `createTueelyHandler`, in a header of every page | the setting `core.showInSearch`: yes, unless the config or the owner says no |
 | Old addresses sent on to new ones | `createTueelyHandler` | the config's `redirects` |

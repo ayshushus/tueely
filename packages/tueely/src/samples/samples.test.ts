@@ -84,14 +84,23 @@ describe("sample content", () => {
   });
 
   // Every new site starts from this, so it has to suit whoever opens it.
-  it("serves no alcohol and no pork, and plays no music", () => {
+  it("serves no alcohol and no pork, plays no music, and keeps nobody's holidays", () => {
     const off = [
       /\b(?:alcohol\w*|liquors?|liqueurs?|wines?|winer(?:y|ies)|beers?|brewer(?:y|ies)|ciders?|ales?|lagers?|cocktails?|negronis?|spritz|vermouth|prosecco|champagne|sangria|gin|rum|vodka|tequila|mezcal|whisk(?:e)?y|bourbon|brandy|limoncello|amaro|grappa|barolo|chianti|pinot|merlot|bartenders?|sommeliers?|corkage|pubs?)\b/gi,
       /\b(?:pork|ham|bacon|prosciutto|pancetta|guanciale|salam[ei]|pepperoni|sausages?|chorizo|nduja|mortadella|lard|porchetta|carbonara|amatriciana)\b/gi,
       /\b(?:music\w*|songs?|jazz|piano|guitars?|violins?|drums?|choirs?|concerts?|orchestras?|singers?|singing|karaoke|vinyl|acoustic|open mic)\b/gi,
+      /\b(?:christmas\w*|xmas|easter|halloween|valentine\w*|thanksgiving|new year\w*|diwali|hanukkah|santa|carols?|birthdays?|horoscopes?|lotter(?:y|ies)|raffles?|casinos?|gambl\w*|theatres?|cinemas?|danc(?:e|es|ing))\b/gi,
     ];
     const written = moments.map((now) => sampleSql(everything, { now })).join("\n");
     expect(off.flatMap((words) => written.match(words) ?? [])).toEqual([]);
+  });
+
+  // A photo of somebody needs their yes, and dates sooner than a photo of a room.
+  it("shows no people and no animals in its photos", () => {
+    const written = moments.flatMap((now) => sampleTables(everything, now).flatMap(({ rows }) => rows)).map((row) => JSON.stringify(row)).join("\n");
+    const alts = [...written.matchAll(/"(?:alt|image_alt|photoAlt)":"([^"]*)"/g), ...written.matchAll(/!\[([^\]]*)\]/g)].map((match) => match[1]!.replace(/\$\d+ a person/, ""));
+    expect(alts.length).toBeGreaterThan(40);
+    expect(alts.filter((alt) => /\b(?:people|persons?|m[ae]n|wom[ae]n|child(?:ren)?|kids?|cooks?|chefs?|bakers?|hands?|faces?|dogs?|cats?|birds?|owls?|horses?)\b/i.test(alt))).toEqual([]);
   });
 
   it("only writes to the tables of modules the site has", () => {

@@ -77,7 +77,7 @@ export function restaurantEvents(clock: SampleClock): SampleTable[] {
       guests.push({ id: `guest-${id}-${index + 1}`, event_id: `event-${id}`, name: guest.name, email: guest.email, phone: index % 3 === 0 ? guest.phone : null, party_size: party, notes: notes[index] ?? null, status, created_at: clock.minutes(-60 * (6 + index * 19)) });
     }
   };
-  coming("dough-class", [2, 1, 2, 1, 3], 3, "going", { 0: "It's his birthday, but he doesn't know that we know.", 2: "One of us can't have dairy." });
+  coming("dough-class", [2, 1, 2, 1, 3], 3, "going", { 0: "He thinks he's coming to help us move a table.", 2: "One of us can't have dairy." });
   coming("sunday-supper", [2, 4, 1, 2, 6, 2, 1, 3, 2], 1, "going", { 1: "Two vegetarians.", 2: "Coming by myself. Seat me next to someone who talks.", 4: "Nut allergy, serious." });
   coming("six-small-farms", [2, 2, 4, 1, 2, 2, 3], 5, "going", { 2: "Could we sit together?" });
   coming("small-hands", [3, 2, 1, 2], 8, "going", { 0: "Three children and one very tired parent." });
@@ -101,9 +101,9 @@ function event(
   { price, note = "", capacity, max = 6, signup = "here" }: { readonly price?: number; readonly note?: string; readonly capacity?: number; readonly max?: number; readonly signup?: "here" | "none" },
 ): SampleRow {
   const alts: Record<string, string> = {
-    evening: "The dining room at night, with low lights",
-    class: "Three people cooking together at a kitchen counter",
-    "shared-table": "Hands and plates around a white table, with Welcome written on the cloth in five languages",
+    evening: "A table for two under a wooden lamp, against a dark green wall",
+    class: "Rounds of dough and a rolling pin on a floured wooden table",
+    "shared-table": "A long wooden table set outside, with candles and a string of lights above it",
     "pour-over": "Hot water poured from a kettle into a glass coffee jug",
     dough: "An uncooked pizza with tomato, mozzarella and basil on a floured board",
     loaves: "Three dark sourdough loaves dusted with flour",
@@ -180,7 +180,7 @@ export function restaurantServices(): SampleTable[] {
     {
       table: "services_items",
       rows: [
-        item("back-room", "group-here", "The back room", "A table for twenty-two, with its own door and nobody else's noise.", BACK_ROOM, "supper", "People eating at a long wooden table by candlelight", ["person", 6500], {
+        item("back-room", "group-here", "The back room", "A table for twenty-two, with its own door and nobody else's noise.", BACK_ROOM, "supper", "A long wooden table set with white plates, jars and candles", ["person", 6500], {
           audience: "12 to 22 people",
           duration_minutes: 180,
           prices: [
@@ -192,11 +192,11 @@ export function restaurantServices(): SampleTable[] {
           is_featured: true,
           position: 1,
         }),
-        item("whole-place", "group-here", "The whole place", "Mondays after three. Sixty seated, ninety standing, and the oven's yours.", WHOLE_PLACE, "room", "The dining room by day, with high windows and hanging lamps", ["ask", null], { audience: "40 to 90 people", is_featured: true, position: 2 }),
-        item("class-of-your-own", "group-here", "A class of your own", "A table of flour, two cooks to answer questions, and lunch is what you made.", "The [dough class](to:events.index), but it's only you. Good for teams who are tired of escape rooms, and for families with a birthday to fill.\n\nWe start at a time that suits you, any morning from Tuesday to Friday. Everyone goes home with dough and a recipe.", "class", "Three people cooking together at a kitchen counter", ["person", 8500], { audience: "8 to 14 people", duration_minutes: 150, is_bookable: true, is_featured: true, position: 3 }),
-        item("travelling-oven", "group-there", "The travelling oven", "A wood oven on a trailer, two cooks, and pizza until people stop asking.", VAN, "baker", "A cook turning a pizza in a wood oven covered in gold tiles", ["from", 180000], { audience: "40 people or more", is_featured: true, position: 1 }),
+        item("whole-place", "group-here", "The whole place", "Mondays after three. Sixty seated, ninety standing, and the oven's yours.", WHOLE_PLACE, "room", "A long wooden counter with bentwood chairs, and the open kitchen behind it", ["ask", null], { audience: "40 to 90 people", is_featured: true, position: 2 }),
+        item("class-of-your-own", "group-here", "A class of your own", "A table of flour, two cooks to answer questions, and lunch is what you made.", "The [dough class](to:events.index), but it's only you. Good for teams who are tired of escape rooms, and for families with a school holiday to fill.\n\nWe start at a time that suits you, any morning from Tuesday to Friday. Everyone goes home with dough and a recipe.", "class", "Rounds of dough and a rolling pin on a floured wooden table", ["person", 8500], { audience: "8 to 14 people", duration_minutes: 150, is_bookable: true, is_featured: true, position: 3 }),
+        item("travelling-oven", "group-there", "The travelling oven", "A wood oven on a trailer, two cooks, and pizza until people stop asking.", VAN, "peel", "A pizza on a long peel in front of the embers", ["from", 180000], { audience: "40 people or more", is_featured: true, position: 1 }),
         item("office-trays", "group-there", "Trays for the office", "Hot lunch for ten or more, with plates, forks and nothing to wash up.", "Two pastas, a salad, bread and something sweet, labelled so nobody has to ask what's in it. Order by four the day before and we bring it between half past eleven and one.\n\nTell us how many eat meat and we'll do the sums.", "pesto", "Pesto pasta with tomatoes in a white bowl", ["person", 1900], { audience: "10 people or more", position: 2 }),
-        item("cake-with-a-name", "group-there", "A cake with a name on it", "Tall tiramisù or baked cheesecake, for ten to thirty. Give us four days.", "Odile makes them and Wren writes the names, because Odile's handwriting looks like a doctor's.\n\nTell us the name, the date and how many people. Collect it any time after noon, or we'll bring it to your table with the lights down.", "cheesecake", "A slice of blueberry cheesecake on a plate", ["from", 5800], { audience: "10 to 30 people", button_href: "to:forms.form/birthday-cake", button_label: "Order yours", position: 3 }),
+        item("cake-with-a-name", "group-there", "A cake with a name on it", "Tall tiramisù or baked cheesecake, for ten to thirty. Give us four days.", "Odile makes them and Wren writes the names, because Odile's handwriting looks like a doctor's.\n\nTell us the name, the date and how many people. Collect it any time after noon, or have it brought to your table after the pasta.", "cheesecake", "A slice of blueberry cheesecake on a plate", ["from", 5800], { audience: "10 to 30 people", button_href: "to:forms.form/order-a-cake", button_label: "Order yours", position: 3 }),
       ],
     },
   ];

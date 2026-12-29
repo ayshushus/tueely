@@ -111,7 +111,7 @@ This covers pages and the home page, posts, forms, events, services, jobs, flyer
 | --- | --- |
 | Look | One of the ready-made looks or a brand colour, the corners, how pages start, and the logo, with a preview. [More](WEBSITE.md#what-the-owner-can-change) |
 | Business details | The name, what it says under it, phone, email, address, and links such as Instagram. The header, footer, contact page and search engines all follow. |
-| Hours | The week's opening hours, and special days: a holiday closed, Christmas Eve until 3 p.m. The config's hours are the starting point. |
+| Hours | The week's opening hours, and special days: closed for staff training, open until midnight for a night market The config's hours are the starting point. |
 | Features | Switch parts of the site on and off. Their pages and links go at once and nothing is deleted. [More](FEATURES.md#switching-a-feature-off) |
 | Settings | Every module's settings with a label: tax, delivery fees, how far ahead people can book, how posts and services are listed, the announcement at the top of the site, whether search engines may show it. Each is checked before it's saved. |
 | Pictures | A picture of any page to post or print, and the [short addresses](PICTURES.md#short-addresses) to put on them |

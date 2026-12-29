@@ -115,7 +115,7 @@ export const SECTIONS: readonly SampleSection[] = [
     items: [
       { id: "country-loaf", name: "Country loaf", about: "Our everyday sourdough, sliced or whole. Out of the oven at seven.", price: 900, photo: "loaf", tags: ["vegan"], stock: [14, 6], counted: COUNTED["country-loaf"], unit: "800 g", cost: 170, popular: 10 },
       { id: "dark-rye", name: "Dark rye", about: "Dense, malty, and better on the second day.", price: 1000, photo: "loaves", tags: ["vegan"], stock: [4, 5], counted: COUNTED["dark-rye"], unit: "900 g", cost: 190, popular: 5 },
-      { id: "pizza-kit", name: "Pizza kit for two", about: "Two balls of dough, sauce, mozzarella and basil, with instructions that work in any oven.", price: 2400, was: 2800, photo: "pizza-box", tags: ["vegetarian", "new"], stock: [9, 3], counted: COUNTED["pizza-kit"], unit: "makes two", cost: 780, popular: 5 },
+      { id: "pizza-kit", name: "Pizza kit for two", about: "Two balls of dough, sauce, mozzarella and basil, with instructions that work in any oven.", price: 2400, was: 2800, photo: "dough", tags: ["vegetarian", "new"], stock: [9, 3], counted: COUNTED["pizza-kit"], unit: "makes two", cost: 780, popular: 5 },
     ],
   },
   {

@@ -20,7 +20,7 @@ We buy from people we can phone. Flour from a mill that grinds it the week we us
 
 ## The room
 
-Half the tables are kept for people who walk in. Dogs are fine on the patio. High chairs are by the door, crayons are at the counter, and nobody minds if you stay for another coffee.`;
+Half the tables are kept for people who walk in. There's room for a pushchair on the patio. High chairs are by the door, crayons are at the counter, and nobody minds if you stay for another coffee.`;
 
 const PRIVACY = `This page says what we keep about you when you use this site, and why. It's short because we don't keep much.
 
@@ -49,7 +49,7 @@ const ACCESS = `We want everyone to be able to eat here. If something on this pa
 - The accessible washroom is on the ground floor, past the counter.
 - Large-print and plain-language menus are at the host stand.
 - It's quietest before noon and between three and five.
-- Assistance dogs are welcome everywhere, and get a bowl of water.`;
+- Assistance animals are welcome everywhere.`;
 
 /** Under the text about the restaurant. */
 const ABOUT_SECTIONS = [
@@ -72,8 +72,8 @@ const PARTY_SECTIONS = [
     id: "room",
     kind: "text",
     title: "One long table, or the whole place",
-    text: "Birthdays, last days at work, a wedding that wanted to be a dinner. We've had all of them, and most of them came back.\n\nThe food is what we always cook, from the oven we always use, brought out as it's ready and passed around. You don't choose between chicken and fish.",
-    ...photo("supper", "People eating at a long wooden table by candlelight"),
+    text: "Big families, last days at work, a wedding that wanted to be a dinner. We've had all of them, and most of them came back.\n\nThe food is what we always cook, from the oven we always use, brought out as it's ready and passed around. You don't choose between chicken and fish.",
+    ...photo("supper", "A long wooden table set with white plates, jars and candles"),
     side: "right",
     links: [
       { label: "Tell us the date", href: "to:enquiries.quote" },
@@ -87,8 +87,8 @@ const PARTY_SECTIONS = [
     tone: "muted",
     items: [
       { ...photo("brunch-table", "A table covered with plates of waffles, fruit and pancakes"), title: "The long table", text: "Up to eighteen of you beside the oven, any day but Saturday. Shared plates, and the kitchen decides the order.", link: { label: "Book the table", href: "to:bookings.index" } },
-      { ...photo("evening", "The dining room at night, with a long counter and low lights"), title: "The whole room", text: "Sixty seated or ninety standing. Mondays all day, other days until four. The patio is yours, and so is the oven.", link: { label: "Ask for a price", href: "to:enquiries.quote" } },
-      { ...photo("baker", "A cook turning a pizza in a wood oven covered in gold tiles"), title: "We come to you", text: "The small oven travels on a trailer. We bring it, the dough and two cooks, and leave the garden as we found it.", link: { label: "Ask for a price", href: "to:enquiries.quote" } },
+      { ...photo("room", "A long wooden counter with bentwood chairs, and the open kitchen behind it"), title: "The whole room", text: "Sixty seated or ninety standing. Mondays all day, other days until four. The patio is yours, and so is the oven.", link: { label: "Ask for a price", href: "to:enquiries.quote" } },
+      { ...photo("peel", "A pizza on a long peel in front of the embers"), title: "We come to you", text: "The small oven travels on a trailer. We bring it, the dough and two cooks, and leave the garden as we found it.", link: { label: "Ask for a price", href: "to:enquiries.quote" } },
     ],
   },
   {
@@ -107,7 +107,7 @@ const PARTY_SECTIONS = [
     id: "ask",
     kind: "call",
     title: "Have a date in mind?",
-    text: "Mondays go first, and December goes in September.",
+    text: "Mondays go first, and June is gone by March.",
     links: [
       { label: "Tell us about it", href: "to:enquiries.quote" },
       { label: "Where we are", href: "to:website.visit" },
@@ -122,7 +122,7 @@ const STREET_SECTIONS = [
     kind: "text",
     title: "Not everything here is on the menu",
     text: "Some of what this place does isn't for sale. There's a table on Mondays, stories on Thursdays, and a board by the door for whatever the street is up to.\n\nWe've been on this corner long enough to owe it a few things.",
-    ...photo("shared-table", "Hands and plates around a white table, with Welcome written on the cloth in five languages"),
+    ...photo("shared-table", "A long wooden table set outside, with candles and a string of lights above it"),
     side: "right",
   },
   { id: "table", kind: "giving", title: "The free table" },
@@ -184,7 +184,7 @@ export function restaurantWebsite(_clock: SampleClock): SampleTable[] {
         { id: "faq-delivery", question: "How far do you deliver?", answer: "Up to eight kilometres. Type your address at checkout and it tells you the fee and about how long it takes.", topic: "Orders", is_featured: false, position: 6 },
         { id: "faq-change", question: "Can I change an order after I've placed it?", answer: "Call us as soon as you can. If the pizza isn't in the oven yet, we can usually still change it.", topic: "Orders", is_featured: false, position: 7 },
         { id: "faq-party", question: "Can I have the place to myself?", answer: "On Mondays, yes. It fits sixty seated or ninety standing. [Tell us the date](to:enquiries.quote) and we'll send you a price.", topic: "Parties", is_featured: true, position: 8 },
-        { id: "faq-cake", question: "Can we bring our own cake?", answer: "Of course, and we'll find you a knife and candles. We also [bake them](to:forms.form/birthday-cake) if you tell us five days ahead.", topic: "Parties", is_featured: false, position: 9 },
+        { id: "faq-cake", question: "Can we bring our own cake?", answer: "Of course, and we'll find you a knife and enough plates. We also [bake them](to:forms.form/order-a-cake) if you tell us five days ahead.", topic: "Parties", is_featured: false, position: 9 },
         { id: "faq-minimum", question: "Is there a minimum?", answer: "For the long table, twelve people. For the whole room there's a minimum spend, which depends on the day, and we tell you before you decide anything.", topic: "Parties", is_featured: false, position: 10 },
         { id: "faq-cancel", question: "What if we have to cancel?", answer: "Up to two weeks before, you get everything back. After that we keep what we've already spent on food, and send you the receipts.", topic: "Parties", is_featured: false, position: 11 },
       ],

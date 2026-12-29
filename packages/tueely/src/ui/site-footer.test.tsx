@@ -8,7 +8,7 @@ describe("SiteFooter", () => {
     vi.useRealTimers();
   });
 
-  it("shows the year in the site's timezone around New Year", () => {
+  it("shows the year in the site's timezone, when it isn't the same everywhere", () => {
     // 2027-01-01 01:00 UTC is still 2026 in Toronto, already 2027 in Tokyo.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2027-01-01T01:00:00Z"));

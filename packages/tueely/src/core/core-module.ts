@@ -733,7 +733,7 @@ export const CORE_VOCABULARY = {
   "core.hours.specialHint": "A date here replaces that day's usual hours. Past dates are removed.",
   "core.hours.date": "Date",
   "core.hours.note": "Note",
-  "core.hours.notePlaceholder": "Christmas Day",
+  "core.hours.notePlaceholder": "Staff training",
 
   // Settings page
   "core.setting.website": "Website",

@@ -74,7 +74,7 @@ Beef shin, in pieces the size of your fist. Never mince: mince is for people in 
 
 Then onions, carrots, celery, a tube of tomato paste cooked until it goes from red to brick, a good splash of vinegar, and enough stock to come halfway up. A rind of parmesan. One star anise, which nobody can ever name.
 
-![A cook under two copper lamps, finishing a plate](/photos/pass.webp "Tomas, on the last plate of the night. The pan's already on.")
+![Copper pans hanging above an old iron stove](/photos/pans.webp "The big one, bottom left, is the ragù's. It's only on its hook for the photo.")
 
 Lid on. Into the back of the oven. Lights out.
 
@@ -97,7 +97,7 @@ People think service is about being quick. Being quick is nice. But nobody ever 
 ## So here's what helps me
 
 - Book under the name you want to be called.
-- Tell me if it's a birthday. Tell me if you'd *hate* us to mention it.
+- Tell me if you've had good news. Tell me if you'd *hate* us to mention it.
 - If something's wrong with your plate, say so while I can still fix it. You're not being difficult. You're giving me a chance.
 
 And if I call you by the wrong name, blame the scarf.`;
@@ -125,9 +125,9 @@ There's a glass roof now, with panels that open when it's warm, and four heaters
 
 It adds twenty-six seats, and we're keeping every one of them for people who walk in. No booking and no list. If there's a chair, it's yours.
 
-![People eating at a long wooden table by candlelight, under a timber roof](/photos/supper.webp "The first Saturday. Nobody asked for a blanket until ten.")
+![A long wooden table set outside, with candles and a string of lights above it](/photos/shared-table.webp "The first Saturday. Nobody asked for a blanket until ten.")
 
-Dogs are still welcome. They still can't have the crusts, whatever they tell you.`;
+Bring something warm for later. Or borrow something: there are three jumpers in the chest that nobody has come back for.`;
 
 const TOMATOES = `Once a year we close the kitchen for an afternoon, open every tin of tomatoes we can get hold of, and taste them cold, with a spoon, blindfolded. It's less fun than it sounds.
 
@@ -234,13 +234,13 @@ export function restaurantJournal(clock: SampleClock): SampleTable[] {
         post("three-days", "Three days to make a pizza, ninety seconds to cook it", "What happens to our dough between Friday and Monday, why we mostly leave it alone, and how to do it in an ordinary oven.", THREE_DAYS, "topic-oven", odile, ["dough", "An uncooked pizza with tomato, mozzarella and basil on a floured board"], 4, { is_featured: true }),
         post("the-patio", "The patio is open all year now", "A glass roof, four heaters and a chest of blankets. Twenty-six more seats, all kept for people who walk in.", PATIO, "topic-news", ines, ["plants", "A green banquette under hanging plants"], 9),
         post("overnight-ragu", "The ragù that cooks while we sleep", "At eleven at night the oven is no good for pizza and too hot to clean. It turns out that's just what beef shin wants.", RAGU, "topic-recipes", tomas, ["ragu", "Penne in a dark beef sauce, on a white plate"], 16),
-        post("how-i-remember-your-name", "How I remember your name", "I don't have a good memory. I have a method, a green scarf and a book that nobody else is allowed to touch.", NAMES, "topic-people", wren, ["evening", "The dining room at night, with a long counter and low lights"], 27),
+        post("how-i-remember-your-name", "How I remember your name", "I don't have a good memory. I have a method, a green scarf and a book that nobody else is allowed to touch.", NAMES, "topic-people", wren, ["evening", "A table for two under a wooden lamp, against a dark green wall"], 27),
         post("yesterdays-bread", "Four things to do with yesterday's bread", "Bread doesn't go off, it goes hard. Here's what we do with the loaves that don't sell.", OLD_BREAD, "topic-recipes", odile, ["loaf", "A cut sourdough loaf on a wooden board"], 38),
         post("a-little-smoke", "Why there's smoke in your iced tea", "It started as a joke on a slow Tuesday. Then they ordered another one.", SMOKE, "topic-people", kit, ["iced-tea", "Two tall glasses of iced tea with mint"], 52),
         post("eleven-tins", "We tasted eleven tins of tomatoes so you don't have to", "Blindfolded, with a spoon. The most expensive came sixth.", TOMATOES, "topic-oven", tomas, ["margherita", "A margherita pizza with basil leaves"], 71),
         post("coffee-by-the-window", "Coffee gets a counter of its own", "It used to live beside the oven, at thirty-five degrees. Now there's a grinder, a queue and four stools.", COFFEE, "topic-news", kit, ["coffees", "Cups of coffee between green plants"], 124),
         post("in-through-the-window", "The day the oven came in through the window", "Nine hundred kilos, and eleven centimetres wider than the door.", WINDOW, "topic-oven", tomas, ["fire", "A wood fire burning inside the brick oven"], 201),
-        post("keep-the-stalks", "Keep the mushroom stalks", "Nobody puts them in a photo, and they taste more of mushroom than the rest of the mushroom.", STALKS, "topic-recipes", tomas, ["herbs", "Hands chopping on a white board, with mushrooms beside them"], 268),
+        post("keep-the-stalks", "Keep the mushroom stalks", "Nobody puts them in a photo, and they taste more of mushroom than the rest of the mushroom.", STALKS, "topic-recipes", tomas, ["mushrooms", "Golden mushrooms and a knife on a wooden board"], 268),
         post("one-long-table", "Why there's one long table", "A job, a flat and a marriage proposal, all in a year, all at the same end of it.", LONG_TABLE, "topic-people", wren, ["brunch-table", "A long table covered with plates, seen from above"], 356),
         post("the-first-night", "Eleven chairs, and what broke on the first night", "The card machine, a chair, the dishwasher and the door. Not the oven.", FIRST_NIGHT, "topic-people", ines, null, 488),
         post("the-spring-menu", "What's coming in when the snow goes", "Asparagus, wild garlic, and the first eggs from the farm up the road.", "The first asparagus gets here in a van, wrapped in wet newspaper, about three weeks after everyone stops believing in it.\n\nThis year we're doing very little to it. A minute in the oven's mouth, brown butter, a soft egg.\n\nThere'll be wild garlic on the mushroom pizza, and the ragù takes a holiday until the evenings get cold again.", "topic-news", tomas, ["egg-toast", "A soft egg on toast"], -6),

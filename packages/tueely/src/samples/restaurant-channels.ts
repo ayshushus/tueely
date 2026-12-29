@@ -34,7 +34,7 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
       photos: [
         ["class", 1300, 867],
         ["dough", 1300, 867],
-        ["herbs", 880, 1100],
+        ["basil", 880, 1100],
       ],
     },
     {
@@ -50,7 +50,7 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
       text: "- **The first day:** cut side down on the board. No bag.\n- **Two days after that:** a paper bag, or a clean tea towel.\n- **Any longer:** slice it, freeze it, and toast it straight from the freezer.\n\nNever the fridge. It goes stale there faster than on the counter, and nobody believes this until they've tried.",
       tags: ["Bread"],
     },
-    { at: on(8, "20:32"), text: "The pass at half past eight. Nobody's talking, which means it's going well.", photos: [["pass", 880, 1100]] },
+    { at: on(8, "23:32"), text: "Every pan back on its hook by half past eleven. Nobody's talking, which means it went well.", photos: [["pans", 880, 1100]] },
     {
       at: on(10, "11:15"),
       title: "About the black spots",
@@ -71,7 +71,7 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
       ],
     },
     { at: on(15, "10:30"), text: "No four cheese for a few days. The people with the goats are on holiday, and they've earned it.", tags: ["Tonight"] },
-    { at: on(18, "16:45"), text: "New boxes. They hold the heat ten minutes longer, and they go in the compost, grease and all.", photos: [["pizza-box", 1300, 867]] },
+    { at: on(18, "16:45"), text: "New boxes. They hold the heat ten minutes longer, and they go in the compost, grease and all." },
     { at: on(21, "17:20"), text: "Made at three, gone by nine. If you want to be sure of one, tell us when you [book](to:bookings.index).", tags: ["Tonight"], photos: [["tiramisu", 880, 880]] },
     { at: on(25, "09:05"), text: "Lost: one small green mitten, by the door. Found: three umbrellas, and a very good book about owls. They're behind the counter." },
     {
@@ -87,7 +87,7 @@ export function restaurantChannels(clock: SampleClock): SampleTable[] {
     { text: "Order the one you can't pronounce. Point at it. We'll know.", by: "Wren", tags: ["At the table"] },
     { text: "Salt the tomatoes first. Then go and do something else for ten minutes.", by: "Tomas", tags: ["In the kitchen"] },
     { text: "A girl of six, to her father:\n\n“If you leave the crust, the bread will think it was something it said.”", by: "Table four, on Sunday", tags: ["At the table", "Bread"] },
-    { text: "Basil hates the fridge. Stand it in a glass of water, the way you would flowers.", by: "Tomas", tags: ["In the kitchen"], photo: ["herbs", 880, 1100] },
+    { text: "Basil hates the fridge. Stand it in a glass of water, the way you would flowers.", by: "Tomas", tags: ["In the kitchen"], photo: ["basil", 880, 1100] },
     { text: "Arrive hungry. Leave slowly.", by: "Wren", tags: ["At the table"] },
     {
       text: "The baker I learned from gave me one job for a whole month: carry the loaves from the oven to the rack, and set them down without a sound. I thought it was about the bread. It was about my hands. After that he let me shape, and I've never since been in a hurry with anything that was still warm.",

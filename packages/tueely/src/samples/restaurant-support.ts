@@ -48,7 +48,7 @@ export function restaurantFlyers(clock: SampleClock): SampleTable[] {
           id: "flyer-gift",
           slug: "dinner-on-me",
           title: "Dinner's on me",
-          message: "I'd love one of these for my birthday, if you're wondering.",
+          message: "I'd love one of these, if you're wondering.",
           image_url: "/photos/flyer-gift.jpg",
           image_alt: "Dinner's on me. Gift cards from $25, at the till or by phone.",
           position: 4,
@@ -73,7 +73,7 @@ export function restaurantGiving(clock: SampleClock): SampleTable[] {
             "What you give buys the rest: flour, oil, meat twice a month, and the gas for the small oven. We pay the rent and the lights ourselves, so none of it goes there.\n\n" +
             "At the end of each season we put up what came in and what we spent, by the door and in the [journal](to:blog.index).",
           image_url: "/photos/shared-table.webp",
-          image_alt: "Hands and plates around a white table, with Welcome written on the cloth in five languages",
+          image_alt: "A long wooden table set outside, with candles and a string of lights above it",
           amounts: [
             { id: "four", minor: 1600, text: "Dinner for four people who'd go without." },
             { id: "ten", minor: 4000, text: "Dinner for ten, with dessert." },

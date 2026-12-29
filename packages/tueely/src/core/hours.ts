@@ -36,14 +36,14 @@ export type WeeklyHours = Readonly<Record<Weekday, readonly TimeRange[]>>;
 
 /**
  * A date whose hours differ from the usual week: a holiday closure, or
- * shorter hours on Christmas Eve. The owner sets these in the admin.
+ * shorter hours for a staff training. The owner sets these in the admin.
  */
 export interface SpecialDay {
   /** The local date, "2026-12-24". */
   readonly date: string;
   /** That day's openings. Empty when closed all day. */
   readonly ranges: readonly TimeRange[];
-  /** Why the hours differ, "Christmas Eve". Empty when there's no reason given. */
+  /** Why the hours differ, "Staff training". Empty when there's no reason given. */
   readonly note: string;
 }
 
@@ -77,7 +77,7 @@ export interface HoursChange {
   /** "Closed", or "11:00 a.m. – 3:00 p.m." */
   readonly hours: string;
   readonly lines: readonly string[];
-  /** "Christmas Eve", or empty. */
+  /** "Staff training", or empty. */
   readonly note: string;
   readonly isToday: boolean;
 }
@@ -100,7 +100,7 @@ export interface HoursStatus {
   readonly label: string;
   /** "until 10:00 p.m.", "opens tomorrow at 11:00 a.m.", or null when there's nothing to add. */
   readonly detail: string | null;
-  /** Why today's hours differ from the usual week, "Christmas Eve". Left out on ordinary days. */
+  /** Why today's hours differ from the usual week, "Staff training". Left out on ordinary days. */
   readonly note?: string;
 }
 

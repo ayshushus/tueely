@@ -103,7 +103,7 @@ export const BOOKINGS_VOCABULARY = {
   "bookings.closedThatDay": "We're closed that day. Please choose another.",
   "bookings.noTimesLeft": "No times left that day. Please choose another.",
   "bookings.notes": "Anything we should know? (optional)",
-  "bookings.notesHint": "A high chair, a birthday, an allergy.",
+  "bookings.notesHint": "A high chair, an allergy, a table by the door.",
   "bookings.send": "Send request",
   "bookings.sending": "Sending…",
   "bookings.sentTitle": "Request sent",

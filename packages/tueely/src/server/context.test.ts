@@ -83,12 +83,12 @@ describe("getSiteData: the owner's changes", () => {
     vi.useFakeTimers({ now: new Date("2026-12-22T12:00:00-05:00") }); // a Tuesday, at lunch
     const { context, tueely } = testContext(config);
     await tueely.settings.set("core.hours", { tue: "09:00-11:00", wed: "09:00-11:00" });
-    await tueely.settings.set("core.specialHours", [{ date: "2026-12-25", hours: "closed", note: "Christmas Day" }]);
-    await tueely.settings.set("core.announcement", "  Closed Christmas Day.  ");
+    await tueely.settings.set("core.specialHours", [{ date: "2026-12-31", hours: "closed", note: "Staff training" }]);
+    await tueely.settings.set("core.announcement", "  Closed next Thursday.  ");
     const data = await getSiteData(context);
     expect(data.hours?.status).toMatchObject({ open: false, detail: "opens tomorrow at 9:00\u00a0a.m." });
-    expect(data.hours?.changes.map((day) => day.note)).toEqual(["Christmas Day"]);
-    expect(data.announcement).toBe("Closed Christmas Day.");
+    expect(data.hours?.changes.map((day) => day.note)).toEqual(["Staff training"]);
+    expect(data.announcement).toBe("Closed next Thursday.");
     expect(data.structuredData).toMatchObject({
       openingHoursSpecification: [
         { dayOfWeek: "Tuesday", opens: "09:00" },

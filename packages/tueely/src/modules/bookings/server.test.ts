@@ -98,7 +98,7 @@ describe("createBooking", () => {
   });
 
   it("follows a day the owner closed, and the switch to stop taking requests", async () => {
-    await tueely.settings.set("core.specialHours", [{ date: "2026-12-24", hours: "closed", note: "Christmas Eve" }]);
+    await tueely.settings.set("core.specialHours", [{ date: "2026-12-24", hours: "closed", note: "Staff training" }]);
     expect(await createBooking(tueely, input({ date: "2026-12-24" }))).toMatchObject({ ok: false, problem: { key: "bookings.problem.closedDay" } });
     await tueely.settings.set("bookings.open", false);
     expect(await createBooking(tueely, input())).toMatchObject({ ok: false, problem: { key: "bookings.problem.closed" } });

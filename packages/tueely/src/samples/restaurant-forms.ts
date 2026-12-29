@@ -11,12 +11,12 @@ const CAKE: readonly SampleQuestion[] = [
   { kind: "name", label: "Your name", isRequired: true },
   { kind: "email", label: "Email", isRequired: true, isHalf: true },
   { kind: "phone", label: "Phone", isHalf: true },
-  { kind: "date", label: "When is the party?", isRequired: true, isHalf: true, say: (clock) => clock.day(9 + Math.floor(clock.random() * 30)) },
+  { kind: "date", label: "When do you need it?", isRequired: true, isHalf: true, say: (clock) => clock.day(9 + Math.floor(clock.random() * 30)) },
   { kind: "number", label: "How many will it feed?", isRequired: true, isHalf: true, say: oneOf("8", "10", "12", "16", "20", "24") },
   { kind: "choice", label: "What's inside?", isRequired: true, options: ["Olive oil and lemon", "Chocolate and hazelnut", "Vanilla and strawberry", "Surprise us"], say: oneOf("Olive oil and lemon", "Chocolate and hazelnut", "Vanilla and strawberry", "Surprise us") },
-  { kind: "text", label: "What should we write on it?", hint: "Up to about 25 letters fit.", say: oneOf("Happy 7th, Mila!", "Nonna is 80", "Sam and Jo", "Well done, Dr. Okafor", "") },
+  { kind: "text", label: "What should we write on it?", hint: "Up to about 25 letters fit.", say: oneOf("Well done, Mila!", "Welcome home, Nonna", "Sam and Jo", "Thank you, Dr. Okafor", "") },
   { kind: "choices", label: "Anyone who can't have something?", options: ["Nuts", "Gluten", "Eggs", "Dairy"], say: oneOf("", "", "Nuts", "Gluten", "Nuts, Eggs") },
-  { kind: "long", label: "Anything else you have in mind?", say: oneOf("", "Dinosaurs if you can, or anything green.", "Nothing fancy. She likes figs.", "Could it have two tiers? We'll pick it up around noon.") },
+  { kind: "long", label: "Anything else you have in mind?", say: oneOf("", "Strawberries if you can, or anything green.", "Nothing fancy. She likes figs.", "Could it have two tiers? We'll pick it up around noon.") },
   { kind: "file", label: "A photo of something you like" },
 ];
 
@@ -48,7 +48,7 @@ const VISIT: readonly SampleQuestion[] = [
 ];
 
 const FORMS: readonly SampleForm[] = [
-  { id: "form-cake", slug: "birthday-cake", title: "Order a birthday cake", intro: "Tell us who it's for and what they like. We'll write back within a day with a drawing and a price.\n\nWe need five days, and a week in December.", questions: CAKE, button: "Ask for a cake", thanks: "Odile will write back within a day with a drawing and a price. Nothing is ordered until you say yes.", place: "footer", count: 9, notes: { 3: "Drawing sent. Waiting to hear about the two tiers." } },
+  { id: "form-cake", slug: "order-a-cake", title: "Order a cake", intro: "Tell us who it's for and what they like. We'll write back within a day with a drawing and a price.\n\nWe need five days, and a week in the summer.", questions: CAKE, button: "Ask for a cake", thanks: "Odile will write back within a day with a drawing and a price. Nothing is ordered until you say yes.", place: "footer", count: 9, notes: { 3: "Drawing sent. Waiting to hear about the two tiers." } },
   { id: "form-club", slug: "kids-kitchen-club", title: "Kids' kitchen club", intro: "Six Saturdays, eight to twelve years old, one long table. They make the dough, light nothing, and take home dinner. $180 for all six.", questions: CLUB, button: "Save a place", thanks: "We'll write within two days to say whether there's a place, and what to bring. You pay on the first Saturday.", place: "footer", count: 14, notes: { 5: "On the list for the 10:00 group. Paid." } },
   { id: "form-visit", slug: "how-was-it", title: "How was it?", intro: "Two minutes, and the whole kitchen reads it on Monday.", questions: VISIT, button: "Send it", thanks: "That helps. If you left your email, one of us will write back.", place: "none", count: 11, isNameless: true },
 ];
