@@ -77,7 +77,7 @@ function Feature({ feature }: { readonly feature: FeatureData }) {
   // Show the switch where it's going, not where it was.
   const on = fetcher.formData ? fetcher.formData.get("on") !== null : feature.on;
   return (
-    <li className="bg-card p-5 sm:p-6">
+    <li id={feature.name} className="scroll-mt-20 bg-card p-5 target:bg-accent/60 sm:p-6">
       <fetcher.Form method="post" onChange={(event) => void fetcher.submit(event.currentTarget)}>
         <input type="hidden" name="name" value={feature.name} />
         <label className={`flex items-start gap-4 ${feature.blocked ? "cursor-not-allowed" : "cursor-pointer"}`}>

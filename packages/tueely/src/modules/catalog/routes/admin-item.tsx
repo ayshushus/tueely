@@ -8,6 +8,7 @@ import { Button, buttonClass, Field, formatPrice, IconChevronDown, IconExternalL
 import { editorGroups, formChecked, formOptional, formText, optionalCount, optionalMoney, readOptionGroups, readTags } from "../admin-form.js";
 import type { CatalogOptions } from "../index.js";
 import { OptionGroupsEditor } from "../option-groups-editor.js";
+import { usesPrices } from "../prices.js";
 import { hasHalfSeller, MOST_SELLERS, readSellers, type Seller } from "../sellers.js";
 import { deleteItem, getItemForAdmin, listCategoriesForAdmin, nextPosition, saveItem, type AdminItem } from "../server.js";
 
@@ -83,13 +84,14 @@ async function load(context: LoaderFunctionArgs["context"], request: Request, id
   const staff = await requireStaff(context, request, "catalog.edit");
   const { site, db } = getTueely(context);
   const options = (site.modules.find((mod) => mod.name === "catalog")?.options ?? {}) as CatalogOptions;
+  const hasPrices = await usesPrices(getTueely(context));
   const found = id && id !== "new" ? await getItemForAdmin(db, id) : null;
   if (id !== "new" && !found) throw new Response(site.t("catalog.admin.notFound"), { status: 404 });
-  return { staff, site, db, options, found, canSeeCosts: options.stock === true && staff.permissions.has("catalog.costs") };
+  return { staff, site, db, options, found, hasPrices, isSold: site.has("ordering"), canSeeCosts: options.stock === true && staff.permissions.has("catalog.costs") };
 }
 
 export async function loader({ context, request, params }: LoaderFunctionArgs) {
-  const { staff, site, db, options, found, canSeeCosts } = await load(context, request, params.id);
+  const { staff, site, db, options, found, hasPrices, isSold, canSeeCosts } = await load(context, request, params.id);
   const { currency, locale } = site.site;
   const digits = currencyDigits(currency);
   const amount = (minor: number | null | undefined) => (minor === null || minor === undefined ? "" : (minor / 10 ** digits).toFixed(digits));
@@ -103,6 +105,8 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     groups: editorGroups(found?.groups ?? [], currency),
     categories: categories.map((category) => ({ id: category.id, name: category.name })),
     options: { stock: options.stock === true, barcodes: options.barcodes === true, pages: options.pages === true },
+    hasPrices,
+    isSold,
     canSeeCosts,
     // The count itself changes on the stock page, where every change is kept.
     stockNow: item && item.stockCount !== null ? site.t("catalog.field.stockNow", { count: item.stockCount }) : null,
@@ -116,7 +120,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
         path: see ?? menu,
         list: see ? menu : null,
         title: item.name,
-        line: [item.brand, [formatPrice(item.priceMinor, currency, locale), item.unitLabel].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+        line: [item.brand, hasPrices ? [formatPrice(item.priceMinor, currency, locale), item.unitLabel].filter(Boolean).join(" ") : null].filter(Boolean).join(", "),
         text: item.description,
         photos: [item.imageUrl],
       })),
@@ -126,7 +130,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
-  const { staff, site, db, options, found, canSeeCosts } = await load(context, request, params.id);
+  const { staff, site, db, options, found, hasPrices, isSold, canSeeCosts } = await load(context, request, params.id);
   const tueely = getTueely(context);
   const { currency } = site.site;
   const form = await request.formData();
@@ -142,12 +146,13 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   if (!image.ok) return { ok: false as const, message: photoProblem(tueely, image.problem), field: "photo" };
   const groups = readOptionGroups(formText(form, "groups", 50_000), currency);
   const tags = readTags(formText(form, "tags", 500));
-  const price = optionalMoney(form, "price", currency);
-  const wasPrice = optionalMoney(form, "wasPrice", currency);
+  // What a site doesn't ask for stays as it was, for when it does.
+  const price = hasPrices ? optionalMoney(form, "price", currency) : (found?.item.priceMinor ?? 0);
+  const wasPrice = hasPrices ? optionalMoney(form, "wasPrice", currency) : (found?.item.wasPriceMinor ?? null);
   const cost = canSeeCosts ? optionalMoney(form, "cost", currency) : (found?.item.costMinor ?? null);
   const startingStock = optionalCount(form, "startingStock");
   const lowStockAt = optionalCount(form, "lowStockAt");
-  const maxPerOrder = optionalCount(form, "maxPerOrder");
+  const maxPerOrder = isSold ? optionalCount(form, "maxPerOrder") : (found?.item.maxPerOrder ?? null);
   const categoryId = formText(form, "categoryId", 40) || null;
   // A new item goes at the end of its category unless a place is given.
   const position = formInteger(form, "position") ?? found?.item.position ?? (await nextPosition(db, { category: categoryId }));
@@ -176,7 +181,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       costMinor: cost,
       imageUrl: image.url,
       brand: formOptional(form, "brand", 80),
-      unitLabel: formOptional(form, "unitLabel", 40),
+      unitLabel: hasPrices ? formOptional(form, "unitLabel", 40) : (keep("unitLabel") as string | null),
       sku: formOptional(form, "sku", 60),
       barcode: options.barcodes ? formOptional(form, "barcode", 60) : (keep("barcode") as string | null),
       slug: options.pages ? formOptional(form, "slug", 80) : (keep("slug") as string | null),
@@ -185,7 +190,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       isVisible: formChecked(form, "isVisible"),
       isFeatured: formChecked(form, "isFeatured"),
       isSoldOut: formChecked(form, "isSoldOut"),
-      isOrderable: formChecked(form, "isOrderable"),
+      isOrderable: isSold ? formChecked(form, "isOrderable") : (found?.item.isOrderable ?? true),
       isArchived: formChecked(form, "isArchived"),
       trackStock: options.stock ? formChecked(form, "trackStock") : found?.item.stockCount !== null && found?.item.stockCount !== undefined,
       startingStock,
@@ -207,7 +212,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
 const MORE = ["maxPerOrder", "sku", "barcode", "slug", "tags"];
 
 export default function AdminItemPage() {
-  const { isNew, item, groups, categories, options, stockNow, canSeeCosts, saved, currency, see, picture, back, words: w } = useLoaderData<typeof loader>();
+  const { isNew, item, groups, categories, options, stockNow, hasPrices, isSold, canSeeCosts, saved, currency, see, picture, back, words: w } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const optional = (label: string) => `${label} (${w["core.admin.optional"]})`;
   const errorFor = (name: string) => (result && result.field === name ? { error: result.message } : {});
@@ -243,12 +248,16 @@ export default function AdminItemPage() {
               <Field label={optional(w["catalog.field.description"])} className="sm:col-span-2">
                 {(ids) => <TextArea {...ids} name="description" defaultValue={item?.description ?? ""} maxLength={2000} rows={3} />}
               </Field>
-              <Field label={`${w["catalog.field.price"]} (${currency})`} {...errorFor("price")}>
-                {(ids) => <Input {...ids} name="price" inputMode="decimal" defaultValue={item?.price ?? ""} required className="type-figures" />}
-              </Field>
-              <Field label={optional(w["catalog.field.wasPrice"])} hint={w["catalog.field.wasPriceHint"]} {...errorFor("wasPrice")}>
-                {(ids) => <Input {...ids} name="wasPrice" inputMode="decimal" defaultValue={item?.wasPrice ?? ""} className="type-figures" />}
-              </Field>
+              {hasPrices ? (
+                <>
+                  <Field label={`${w["catalog.field.price"]} (${currency})`} {...errorFor("price")}>
+                    {(ids) => <Input {...ids} name="price" inputMode="decimal" defaultValue={item?.price ?? ""} required className="type-figures" />}
+                  </Field>
+                  <Field label={optional(w["catalog.field.wasPrice"])} hint={w["catalog.field.wasPriceHint"]} {...errorFor("wasPrice")}>
+                    {(ids) => <Input {...ids} name="wasPrice" inputMode="decimal" defaultValue={item?.wasPrice ?? ""} className="type-figures" />}
+                  </Field>
+                </>
+              ) : null}
               {canSeeCosts ? (
                 <Field label={optional(w["catalog.field.cost"])} hint={w["catalog.field.costHint"]} className="sm:col-span-2 sm:max-w-[calc(50%-0.625rem)]" {...errorFor("cost")}>
                   {(ids) => <Input {...ids} name="cost" inputMode="decimal" defaultValue={item?.cost ?? ""} className="type-figures" />}
@@ -265,7 +274,7 @@ export default function AdminItemPage() {
                 min: w["catalog.options.min"],
                 max: w["catalog.options.max"],
                 choice: w["catalog.options.choice"],
-                price: w["catalog.options.price"],
+                price: hasPrices ? w["catalog.options.price"] : null,
                 default: w["catalog.options.default"],
                 available: w["catalog.options.available"],
                 addGroup: w["catalog.options.addGroup"],
@@ -288,9 +297,11 @@ export default function AdminItemPage() {
                 {(ids) => <Input {...ids} name="tags" defaultValue={item?.tags.join(", ") ?? ""} maxLength={500} />}
               </Field>
               <Field label={w["catalog.field.brand"]}>{(ids) => <Input {...ids} name="brand" defaultValue={item?.brand ?? ""} maxLength={80} />}</Field>
-              <Field label={w["catalog.field.unit"]} hint={w["catalog.field.unitHint"]}>
-                {(ids) => <Input {...ids} name="unitLabel" defaultValue={item?.unitLabel ?? ""} maxLength={40} />}
-              </Field>
+              {hasPrices ? (
+                <Field label={w["catalog.field.unit"]} hint={w["catalog.field.unitHint"]}>
+                  {(ids) => <Input {...ids} name="unitLabel" defaultValue={item?.unitLabel ?? ""} maxLength={40} />}
+                </Field>
+              ) : null}
               <Field label={w["catalog.field.sku"]} {...errorFor("sku")}>
                 {(ids) => <Input {...ids} name="sku" defaultValue={item?.sku ?? ""} maxLength={60} />}
               </Field>
@@ -304,9 +315,11 @@ export default function AdminItemPage() {
                   {(ids) => <Input {...ids} name="slug" defaultValue={item?.slug ?? ""} maxLength={80} />}
                 </Field>
               ) : null}
-              <Field label={w["catalog.field.maxPerOrder"]} {...errorFor("maxPerOrder")}>
-                {(ids) => <Input {...ids} name="maxPerOrder" type="number" min={1} defaultValue={item?.maxPerOrder ?? ""} />}
-              </Field>
+              {isSold ? (
+                <Field label={w["catalog.field.maxPerOrder"]} {...errorFor("maxPerOrder")}>
+                  {(ids) => <Input {...ids} name="maxPerOrder" type="number" min={1} defaultValue={item?.maxPerOrder ?? ""} />}
+                </Field>
+              ) : null}
               <Field label={w["catalog.field.position"]} hint={w["catalog.field.positionHint"]}>
                 {(ids) => <Input {...ids} name="position" type="number" defaultValue={item?.position ?? ""} />}
               </Field>
@@ -333,7 +346,7 @@ export default function AdminItemPage() {
                 )}
               </Field>
               <Switch name="isVisible" value="1" label={w["catalog.field.visible"]} defaultChecked={item?.isVisible ?? true} />
-              <Switch name="isOrderable" value="1" label={w["catalog.field.orderable"]} hint={w["catalog.field.orderableHint"]} defaultChecked={item?.isOrderable ?? true} />
+              {isSold ? <Switch name="isOrderable" value="1" label={w["catalog.field.orderable"]} hint={w["catalog.field.orderableHint"]} defaultChecked={item?.isOrderable ?? true} /> : null}
               <Switch name="isFeatured" value="1" label={w["catalog.field.featured"]} hint={w["catalog.field.featuredHint"]} defaultChecked={item?.isFeatured ?? false} />
               <Switch name="isSoldOut" value="1" label={w["catalog.field.soldOut"]} hint={w["catalog.field.soldOutHint"]} defaultChecked={item?.isSoldOut ?? false} />
               {isNew ? null : <Switch name="isArchived" value="1" label={w["catalog.field.archived"]} hint={w["catalog.field.archivedHint"]} defaultChecked={item?.isArchived ?? false} />}

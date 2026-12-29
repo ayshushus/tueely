@@ -20,7 +20,7 @@
  * The two sites may run different versions, since a new one goes on the test
  * site first. Only the tables and columns both have are copied.
  */
-import { CORE_CONTENT, siteEnv, type ContentTable, type ResolvedSetting, type ResolvedSite } from "../core/index.js";
+import { contentName, CORE_CONTENT, siteEnv, type ContentTable, type ResolvedSetting, type ResolvedSite } from "../core/index.js";
 import { activityStatement } from "./activity.js";
 import type { TueelyServerContext } from "./context.js";
 import type { Database, Statement } from "./database.js";
@@ -360,9 +360,7 @@ function hasOtherOrder({ about, columns, real, test }: Table): boolean {
 }
 
 function nameOf(site: ResolvedSite, about: ContentTable, row: Row): string {
-  if (!about.name) return site.t(about.title!);
-  const said = about.name.map((column) => String(row[column] ?? "").replace(/\s+/g, " ").trim()).find(Boolean) ?? "";
-  return said.length > 90 ? `${said.slice(0, 88).trimEnd()}…` : said || site.t("core.testSite.untitled");
+  return about.name ? contentName(about, row) || site.t("core.testSite.untitled") : site.t(about.title!);
 }
 
 function pageOf(site: ResolvedSite, { page }: ContentTable, row: Row): string | null {

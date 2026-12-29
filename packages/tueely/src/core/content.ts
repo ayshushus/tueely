@@ -7,6 +7,9 @@
  * A module says which of its tables are which in `content` and `stays`. A
  * test checks that every table in its migrations is one or the other.
  */
+import { markdownText } from "./markdown.js";
+import type { PageEditor } from "./module.js";
+
 export interface ContentTable {
   /** "blog_posts". */
   readonly table: string;
@@ -38,6 +41,22 @@ export interface ContentTable {
   readonly only?: string;
   /** A row's own page on the site, for a look at it first: a route, and the parameter that its slug fills in. */
   readonly page?: { readonly route: string; readonly param: string };
+  /**
+   * Where a row is changed in the admin, so that "Find a page" finds it by its
+   * name: a page with `:id` in its path, or the list it's in. `id` is the
+   * column for the address, when it isn't the row's own.
+   */
+  readonly edit?: Pick<PageEditor, "route" | "permission"> & { readonly id?: string };
   /** SQL to run before rows on the real site are replaced, to keep what was there. ?1 is their keys, as JSON. */
   readonly before?: string;
+}
+
+/** What a row is called, in a list: the first of its `name` columns with something in it. A column called "text" is formatted text, so only its words count. */
+export function contentName({ name = [] }: Pick<ContentTable, "name">, row: Readonly<Record<string, unknown>>, longest = 90): string {
+  for (const column of name) {
+    const written = String(row[column] ?? "");
+    const said = (column === "text" ? markdownText(written) : written).replace(/\s+/g, " ").trim();
+    if (said) return said.length > longest ? `${said.slice(0, longest - 1).trimEnd()}…` : said;
+  }
+  return "";
 }

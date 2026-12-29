@@ -95,21 +95,23 @@ export function ordering(options: OrderingOptions = {}) {
       route: "ordering.board",
       label: "ordering.admin.board",
       description: "ordering.admin.boardAbout",
+      also: "ordering.board.also",
       permission: "ordering.orders",
       group: "day",
       icon: "orders",
       countLabel: "ordering.admin.newOrders",
       count: countOf("SELECT COUNT(*) AS count FROM ordering_orders WHERE status = 'new' AND channel = 'online'"),
     },
-    { route: "ordering.history", label: "ordering.admin.history", description: "ordering.admin.historyAbout", permission: "ordering.history", group: "sell", icon: "history" },
-    { route: "ordering.sales", label: "ordering.admin.sales", description: "ordering.admin.salesAbout", permission: "ordering.sales", group: "sell", icon: "chart" },
+    { route: "ordering.history", label: "ordering.admin.history", description: "ordering.admin.historyAbout", also: "ordering.history.also", permission: "ordering.history", group: "sell", icon: "history" },
+    { route: "ordering.sales", label: "ordering.admin.sales", description: "ordering.admin.salesAbout", also: "ordering.sales.also", permission: "ordering.sales", group: "sell", icon: "chart" },
     ...(options.delivery
       ? [
-          { route: "ordering.delivery", label: "ordering.admin.delivery", description: "ordering.admin.deliveryAbout", permission: "ordering.delivery", group: "manage" as const, icon: "delivery" as const },
+          { route: "ordering.delivery", label: "ordering.admin.delivery", description: "ordering.admin.deliveryAbout", also: "ordering.delivery.also", permission: "ordering.delivery", group: "manage" as const, icon: "delivery" as const },
           {
             route: "ordering.driver",
             label: "ordering.driver.title",
             description: "ordering.driver.about",
+            also: "ordering.driver.also",
             permission: "ordering.deliver",
             group: "day" as const,
             icon: "delivery" as const,
@@ -119,15 +121,16 @@ export function ordering(options: OrderingOptions = {}) {
         ]
       : []),
     ...(options.shipping
-      ? [{ route: "ordering.shipping", label: "ordering.admin.shipping", description: "ordering.admin.shippingAbout", permission: "ordering.shipping", group: "manage" as const, icon: "parcel" as const }]
+      ? [{ route: "ordering.shipping", label: "ordering.admin.shipping", description: "ordering.admin.shippingAbout", also: "ordering.shipping.also", permission: "ordering.shipping", group: "manage" as const, icon: "parcel" as const }]
       : []),
     ...(options.till
       ? [
-          { route: "ordering.till", label: "ordering.till.title", description: "ordering.till.about", permission: "ordering.till", group: "day" as const, icon: "till" as const },
+          { route: "ordering.till", label: "ordering.till.title", description: "ordering.till.about", also: "ordering.till.also", permission: "ordering.till", group: "day" as const, icon: "till" as const },
           {
             route: "ordering.approvals",
             label: "ordering.approvals.title",
             description: "ordering.approvals.about",
+            also: "ordering.approvals.also",
             permission: "ordering.approvals",
             group: "day" as const,
             icon: "question" as const,
@@ -521,14 +524,19 @@ export const ORDERING_VOCABULARY = {
   "ordering.admin.newOrders": "New orders",
   "ordering.admin.board": "Orders",
   "ordering.admin.boardAbout": "New orders, what's being made, and what's ready.",
+  "ordering.board.also": "orders, kitchen, tickets, online orders, pause, busy",
   "ordering.admin.history": "Order history",
   "ordering.admin.historyAbout": "Every order, with search and a spreadsheet to download.",
+  "ordering.history.also": "past orders, receipts, customers, search",
   "ordering.admin.sales": "Sales",
   "ordering.admin.salesAbout": "Takings by day, best sellers, busy hours and the cash-up.",
+  "ordering.sales.also": "takings, revenue, income, figures, cash-up, reports, tips, best sellers",
   "ordering.admin.delivery": "Delivery",
   "ordering.admin.deliveryAbout": "Where deliveries start from, and a test of any address.",
+  "ordering.delivery.also": "zones, distance, fees, drivers, map",
   "ordering.admin.shipping": "Shipping",
   "ordering.admin.shippingAbout": "Where orders can be sent, what that costs, and what can go.",
+  "ordering.shipping.also": "post, postage, parcels, zones, rates",
 
   "ordering.board.new": "New",
   "ordering.board.making": "Being made",
@@ -738,6 +746,7 @@ export const ORDERING_VOCABULARY = {
 
   "ordering.driver.title": "Deliveries",
   "ordering.driver.about": "The driver's list: what to take where.",
+  "ordering.driver.also": "driver, deliveries, route",
   "ordering.driver.toDeliver": "To deliver",
   "ordering.driver.none": "No deliveries right now.",
   "ordering.driver.start": "On my way",
@@ -751,6 +760,7 @@ export const ORDERING_VOCABULARY = {
 
   "ordering.approvals.title": "Approvals",
   "ordering.approvals.about": "Discounts and refunds someone at the till would like to give. They wait for your answer.",
+  "ordering.approvals.also": "discounts, refunds, manager, allow",
   "ordering.approvals.waiting": "Asked for at the till",
   "ordering.approvals.none": "Nobody is waiting for you right now. When somebody at the till asks, it's here within a few seconds.",
   "ordering.approvals.discount": "{name} would like to give {amount} off",
@@ -761,6 +771,7 @@ export const ORDERING_VOCABULARY = {
 
   "ordering.till.title": "Till",
   "ordering.till.about": "Sell over the counter, take payment for orders, and refunds.",
+  "ordering.till.also": "point of sale, POS, counter, cash, card, register, refunds, sell",
   "ordering.till.search": "Search or scan a barcode",
   "ordering.till.categories": "Categories",
   "ordering.till.all": "All",
@@ -882,7 +893,7 @@ export const ORDERING_VOCABULARY = {
   "ordering.setting.scheduleDaysHint": "0 for today only.",
   "ordering.setting.lastOrderMinutes": "Stop taking orders this long before closing",
   "ordering.setting.taxRate": "Sales tax",
-  "ordering.setting.taxRateHint": "0 for none. Items in categories marked without tax aren't taxed.",
+  "ordering.setting.taxRateHint": "0 for none. [catalog.items] in [catalog.categories] marked without tax aren't taxed.",
   "ordering.setting.taxLabel": "The tax's name on orders and receipts",
   "ordering.setting.taxIncluded": "Prices already include the tax (VAT)",
   "ordering.setting.taxDelivery": "Tax the delivery fee",

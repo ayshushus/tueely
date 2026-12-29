@@ -7,6 +7,7 @@ export function appointments(): PresetDefinition {
   return definePreset({
     name: "appointments",
     businessType: "LocalBusiness",
+    names: { ...SIDE_SHOP.names, "bookings.booking": ["appointment", "appointments"] },
     vocabulary: {
       ...SIDE_SHOP.vocabulary,
       "catalog.intro": "What we use ourselves, to take home.",
@@ -14,8 +15,6 @@ export function appointments(): PresetDefinition {
       "bookings.title": "Book",
       "bookings.action": "Book a time",
       "bookings.intro": "Choose what you're coming for and a time that suits you. We'll get back to you to confirm.",
-      "bookings.admin.title": "Appointments",
-      "bookings.admin.today": "Today's appointments",
       "enquiries.quote.title": "Get a quote",
       "enquiries.quote.intro": "Tell us what needs doing and when, and we'll send you a price.",
       "website.home.featured": "To take home",

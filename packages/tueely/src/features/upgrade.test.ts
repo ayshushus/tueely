@@ -89,7 +89,7 @@ const GONE_WORDS: readonly string[] = [];
 
 /** Words only staff read. The admin's screens may be redrawn, and say things better. */
 const FOR_STAFF =
-  /^(core\.(activity|admin|business|editor|look|permission|role|setting|signIn|signOut|team)|core\.hours\.\w+|\w+\.(about|admin|field|option|options|permission|setting|stock)|bookings\.status|ordering\.(action|board|deliveryPage|detail|driver|history|online|problem|receipt|refund|sales|till)|services\.kind|website\.(person|sections))\b/;
+  /^(core\.(activity|admin|business|editor|look|permission|role|setting|signIn|signOut|team)|core\.hours\.\w+|\w+\.(about|activity|admin|field|option|options|permission|setting|stock)|bookings\.(section|status)|ordering\.(action|board|deliveryPage|detail|driver|history|online|problem|receipt|refund|sales|till)|services\.kind|website\.(person|sections))\b/;
 
 const require = createRequire(import.meta.url);
 const releasedRoot = dirname(require.resolve("tueely-released/package.json"));

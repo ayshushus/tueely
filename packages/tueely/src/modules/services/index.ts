@@ -50,7 +50,7 @@ export function services() {
       standIn: 3,
       isReady: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM services_items WHERE is_visible = 1 LIMIT 1").first()) !== null,
     },
-    adminNav: [{ route: "services.admin", label: "services.title", description: "services.admin.about", permission: "services.edit", group: "sell", icon: "service" }],
+    adminNav: [{ route: "services.admin", label: "services.title", description: "services.admin.about", also: "services.admin.also", permission: "services.edit", group: "sell", icon: "service" }],
     setup: [
       {
         label: "services.setup",
@@ -65,9 +65,10 @@ export function services() {
     },
     migrations: "migrations/services",
     content: [
-      { table: "services_groups", title: "services.admin.groups", name: ["name"] },
-      { table: "services_items", title: "services.title", name: ["name"], needs: { group_id: "services_groups" }, unique: ["slug"], page: { route: "services.item", param: "service" } },
+      { table: "services_groups", title: "services.content.groups", name: ["name"], edit: { route: "services.admin", permission: "services.edit" } },
+      { table: "services_items", title: "services.title", name: ["name"], needs: { group_id: "services_groups" }, unique: ["slug"], page: { route: "services.item", param: "service" }, edit: { route: "services.adminItem", permission: "services.edit" } },
     ],
+    names: { "services.service": ["service", "services"] },
     vocabulary: SERVICES_VOCABULARY,
     sitemapPaths: async (db, href) => {
       const { results } = await db.prepare("SELECT slug, name FROM services_items WHERE is_visible = 1 ORDER BY position").all<{ slug: string; name: string }>();
@@ -77,14 +78,14 @@ export function services() {
 }
 
 export const SERVICES_VOCABULARY = {
-  "services.title": "Services",
+  "services.title": "[services.services]",
   "services.action": "See what we do",
   "services.about": "What you do, with prices and how long each takes: appointments, classes, camps. People can book one or sign up for it.",
   "services.intro": "What we do, what it costs and how long it takes.",
-  "services.empty": "Our services will be listed here soon.",
+  "services.empty": "Our [services.services] will be listed here soon.",
   "services.other": "Everything else",
   "services.more": "Also from us",
-  "services.back": "All services",
+  "services.back": "All [services.services]",
   "services.book": "Book this",
   "services.ask": "Ask for a price",
   "services.contact": "Get in touch",
@@ -129,22 +130,25 @@ export const SERVICES_VOCABULARY = {
   "services.week.from": "The week of {date}",
   "services.week.today": "Today",
 
-  "services.permission.edit": "Change services and their prices",
+  "services.permission.edit": "Change [services.services] and their prices",
   "services.setup": "List what you do",
-  "services.setting.layout": "How services are listed",
+  "services.setting.layout": "How [services.services] are listed",
   "services.setting.layout.list": "Like a price list",
   "services.setting.layout.cards": "As cards with photos",
-  "services.setting.showWeek": "Show the week under the list, once two services have days and times",
+  "services.setting.showWeek": "Show the week under the list, once two [services.services] have days and times",
 
   "services.admin.about": "What you do, what it costs and how long it takes.",
-  "services.admin.add": "Add a service",
+
+  "services.admin.also": "services, programs, programmes, courses, classes, camps, lessons, treatments, private dining, groups, timetable, schedule, prices, registration",
+  "services.admin.add": "Add [a services.service]",
   "services.admin.none": "Nothing here yet. Add the first thing people ask you for.",
   "services.admin.groups": "Headings",
-  "services.admin.groupsHint": "Group your services under headings. Leave this empty to list them all together.",
+  "services.content.groups": "Headings for [services.services]",
+  "services.admin.groupsHint": "Group your [services.services] under headings. Leave this empty to list them all together.",
   "services.admin.groupName": "Heading",
   "services.admin.groupDescription": "A line under it (optional)",
   "services.admin.addGroup": "Add a heading",
-  "services.admin.deleteGroup": "Delete {name}? Its services stay, under no heading.",
+  "services.admin.deleteGroup": "Delete {name}? Its [services.services] stay, under no heading.",
   "services.admin.noGroup": "No heading",
   "services.admin.hidden": "Hidden",
   "services.admin.featured": "On the home page",
@@ -192,7 +196,7 @@ export const SERVICES_VOCABULARY = {
   "services.field.buttonHrefHint": "A page here, such as \"{example}\", or a full address starting with https://.",
   "services.field.buttonLabel": "What the button says (optional)",
   "services.field.bookable": "People can book it",
-  "services.field.bookableHint": "It's on the booking page. When its own button leads somewhere else, it has both.",
+  "services.field.bookableHint": "They can choose it when they ask for a time. When its own button leads somewhere else, it has both.",
   "services.field.featured": "Show it on the home page",
   "services.field.visible": "Show it on the website",
   "services.field.photo": "Photo",
@@ -219,11 +223,11 @@ export const SERVICES_VOCABULARY = {
   "services.problem.price": "Write the price, such as 45 or 45.00.",
   "services.problem.dates": "The last day comes before the first.",
   "services.problem.button": "Write an address that starts with / or https://.",
-  "services.problem.notFound": "That service has been deleted.",
+  "services.problem.notFound": "That [services.service] has been deleted.",
   "services.problem.group": "Give the heading a name.",
 
-  "services.activity.saved": "Changed the service {name}",
-  "services.activity.added": "Added the service {name}",
-  "services.activity.deleted": "Deleted the service {name}",
-  "services.activity.groups": "Changed the headings for services",
+  "services.activity.saved": "Changed the [services.service] {name}",
+  "services.activity.added": "Added the [services.service] {name}",
+  "services.activity.deleted": "Deleted the [services.service] {name}",
+  "services.activity.groups": "Changed the headings for [services.services]",
 } as const;

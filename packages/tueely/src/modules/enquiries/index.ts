@@ -50,6 +50,7 @@ export function enquiries(options: EnquiriesOptions = {}) {
         route: "enquiries.inbox",
         label: "enquiries.admin.title",
         description: "enquiries.admin.about",
+        also: "enquiries.admin.also",
         permission: "enquiries.manage",
         group: "day",
         icon: "message",
@@ -109,6 +110,7 @@ export const ENQUIRIES_VOCABULARY = {
 
   "enquiries.admin.title": "Messages",
   "enquiries.admin.about": "Messages and requests for a quote from the website.",
+  "enquiries.admin.also": "messages, contact, questions, quotes, enquiries, inbox",
   "enquiries.admin.intro": "Messages from the website. Reply by phone or email, then mark them here. Nothing is sent automatically.",
   "enquiries.admin.introMail": "Messages from the website. Reply by phone or email, then mark them here. People who leave an email get your automatic reply at once.",
   "enquiries.admin.toAnswer": "Messages to answer",

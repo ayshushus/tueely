@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SiteConfig } from "../core/index.js";
 import { renderPage, rows, signedIn, testContext, testDatabase } from "../testing/index.js";
 import { fullRows } from "./charts.js";
-import { listPages, type AdminLink } from "./data.js";
-import { findPages } from "./finder.js";
+import { listPages } from "./data.js";
 import { readDayTimes, writeDayTimes } from "./hours-field.js";
 import { LockedProvider } from "./locked.js";
 import { ADMIN_LAYOUT_ID } from "./parts.js";
@@ -22,26 +21,6 @@ describe("fullRows", () => {
       expect(total(/^col-span-(\d+)/) % 12, `${count} on a phone`).toBe(0);
       expect(total(/lg:col-span-(\d+)/) % 12, `${count} on a computer`).toBe(0);
     }
-  });
-});
-
-describe("the page finder", () => {
-  const link = (label: string, groupLabel: string, description = "") => ({ label, groupLabel, description, href: `/${label}` }) as unknown as AdminLink & { groupLabel: string };
-  const links = [link("Orders", "Sell", "New orders as they come in"), link("Order history", "Sell"), link("Opening hours", "Settings", "When you take orders"), link("Reorder photos", "Website")];
-  const found = (typed: string) => findPages(links, typed).map((entry) => entry.label);
-
-  it("puts pages that start with what was typed first, then those that have it, then what they're about", () => {
-    expect(found("order")).toEqual(["Orders", "Order history", "Reorder photos", "Opening hours"]);
-  });
-  it("needs every word, in any order and in the group's name too", () => {
-    expect(found("history sell")).toEqual(["Order history"]);
-    expect(found("history website")).toEqual([]);
-    expect(found("  ")).toHaveLength(4);
-  });
-  it("doesn't mind which apostrophe, or a missing accent", () => {
-    const pages = [link("What’s on", "Website"), link("Café", "Website")];
-    expect(findPages(pages, "what's").map((entry) => entry.label)).toEqual(["What’s on"]);
-    expect(findPages(pages, "cafe").map((entry) => entry.label)).toEqual(["Café"]);
   });
 });
 

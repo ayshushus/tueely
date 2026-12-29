@@ -18,6 +18,7 @@ export type {
 } from "./config.js";
 export { describeContact, formatAddress, mapSearchUrl, phoneHref } from "./contact.js";
 export type { Address, ContactInfo, ContactView } from "./contact.js";
+export { contentName } from "./content.js";
 export type { ContentTable } from "./content.js";
 export { ADMIN_PATH, CORE_CONTENT, CORE_STAYS, CORE_VOCABULARY, NOT_FOUND_FILE, SITE_PAGE_FILE, SITE_PAGE_IN_FRAME_FILE, TEST_SITE_ROUTE } from "./core-module.js";
 export { toCsv } from "./csv.js";
@@ -67,7 +68,7 @@ export { aloneLink, beginningOf, excerptOf, inlineText, markdownHtml, markdownTe
 export type { Block, Inline, PhotoInText } from "./markdown.js";
 export { currencyDigits, minorToDecimal } from "./money.js";
 export { ADMIN_GROUPS, defineModule, editorId, tablePrefix } from "./module.js";
-export type { AdminGroup, AdminNavLink, ListedPage, ModuleAction, ModuleDefinition, ModuleNavLink, ModuleRoute, NavPlace, PageEditor, PageVisit, RouteArea, SettingDefinition, SetupStep } from "./module.js";
+export type { AdminGroup, AdminNavLink, AdminTab, ListedPage, ModuleAction, ModuleDefinition, ModuleNavLink, ModuleRoute, NavPlace, PageEditor, PageVisit, RouteArea, SettingDefinition, SetupStep } from "./module.js";
 export {
   ADJUSTABLE_ROLES,
   canManageRole,
@@ -114,4 +115,6 @@ export {
   zonedTime,
 } from "./time.js";
 export { createTranslator, mergeVocabulary } from "./vocabulary.js";
+export { articleFor, manyOf, siteWords } from "./names.js";
+export type { Name, Names, WordLayer } from "./names.js";
 export type { Translate, Vocabulary } from "./vocabulary.js";

@@ -114,7 +114,7 @@ describe("what's different", () => {
       { in: "Pages", id: "website_pages:p1", name: "About us", state: "changed", isTaken: false, href: "https://test.demo.example/about" },
       { in: "Pages", id: "website_pages:p2", name: "Help", state: "older", isTaken: false, href: "https://test.demo.example/help" },
       { in: "Pages", id: "website_pages:p4", name: "Autumn term", state: "new", isTaken: false, href: "https://test.demo.example/autumn" },
-      { in: "Questions", id: "website_faqs:q1", name: "Is there parking?", state: "new", isTaken: false, href: null },
+      { in: "Questions and answers", id: "website_faqs:q1", name: "Is there parking?", state: "new", isTaken: false, href: null },
     ]);
   });
 

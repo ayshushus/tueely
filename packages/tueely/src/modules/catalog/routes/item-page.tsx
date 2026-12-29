@@ -30,7 +30,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     groups: groups.map((group) => ({
       id: group.id,
       name: group.name,
-      options: group.options.filter((option) => option.isAvailable).map((option) => ({ id: option.id, name: option.name, extra: option.priceMinor !== 0 ? `+${formatPrice(option.priceMinor, currency, locale)}` : null })),
+      options: group.options.filter((option) => option.isAvailable).map((option) => ({ id: option.id, name: option.name, extra: showPrices && option.priceMinor !== 0 ? `+${formatPrice(option.priceMinor, currency, locale)}` : null })),
     })),
     back: category && site.hasRoute("catalog.category")
       ? { href: site.href("catalog.category", { category: category.slug ?? category.id }), label: site.t("catalog.back", { title: category.name }) }

@@ -37,6 +37,7 @@ export function jobs() {
         route: "jobs.admin",
         label: "jobs.title",
         description: "jobs.admin.about",
+        also: "jobs.admin.also",
         permission: "jobs.edit",
         group: "people",
         icon: "briefcase",
@@ -49,12 +50,13 @@ export function jobs() {
       { key: "jobs.received", to: "business", label: "jobs.mail.received", subject: "jobs.mail.receivedSubject", button: "jobs.mail.open" },
       { key: "jobs.reply", to: "visitor", label: "jobs.mail.received", subject: "jobs.mail.replySubject", text: "jobs.mail.replyText" },
     ],
+    adminTabs: [{ route: "jobs.applications", label: "jobs.admin.applications", also: "jobs.admin.applicationsAlso", permission: "jobs.applications" }],
     editors: {
       "jobs.index": { route: "jobs.admin", permission: "jobs.edit" },
       "jobs.job": { route: "jobs.adminJob", permission: "jobs.edit", find: editorId("jobs_openings", "job") },
     },
     migrations: "migrations/jobs",
-    content: [{ table: "jobs_openings", title: "jobs.admin.openings", name: ["title"], unique: ["slug"], page: { route: "jobs.job", param: "job" } }],
+    content: [{ table: "jobs_openings", title: "jobs.admin.openings", name: ["title"], unique: ["slug"], page: { route: "jobs.job", param: "job" }, edit: { route: "jobs.adminJob", permission: "jobs.edit" } }],
     stays: ["jobs_applications"],
     vocabulary: JOBS_VOCABULARY,
     sitemapPaths: async (db, href) => {
@@ -121,8 +123,11 @@ export const JOBS_VOCABULARY = {
   "jobs.setting.askCvHint": "A PDF, a Word document or a photo. Only people who may read applications can open it.",
 
   "jobs.admin.about": "What's open, and who applied.",
+
+  "jobs.admin.also": "jobs, careers, vacancies, openings, hiring, join our team",
   "jobs.admin.openings": "Jobs",
   "jobs.admin.applications": "Applications",
+  "jobs.admin.applicationsAlso": "applicants, CVs, resumes, who applied",
   "jobs.admin.newApplications": "New applications",
   "jobs.admin.add": "Add a job",
   "jobs.admin.none": "No jobs yet. Add one and it's on your website once you open it.",

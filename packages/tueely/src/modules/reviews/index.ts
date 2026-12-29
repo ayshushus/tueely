@@ -35,6 +35,7 @@ export function reviews() {
         route: "reviews.admin",
         label: "reviews.title",
         description: "reviews.admin.about",
+        also: "reviews.admin.also",
         permission: "reviews.manage",
         group: "website",
         icon: "star",
@@ -45,7 +46,7 @@ export function reviews() {
     mails: [{ key: "reviews.received", to: "business", label: "reviews.mail.received", subject: "reviews.mail.receivedSubject", button: "reviews.mail.open" }],
     editors: { "reviews.index": { route: "reviews.admin", permission: "reviews.manage" } },
     migrations: "migrations/reviews",
-    content: [{ table: "reviews_reviews", title: "reviews.title", name: ["name"], only: "status = 'shown'", stays: ["email"] }],
+    content: [{ table: "reviews_reviews", title: "reviews.title", name: ["name"], only: "status = 'shown'", stays: ["email"], edit: { route: "reviews.admin", permission: "reviews.manage" } }],
     vocabulary: REVIEWS_VOCABULARY,
   });
 }
@@ -85,6 +86,8 @@ export const REVIEWS_VOCABULARY = {
   "reviews.setting.openHint": "Switch off to keep the page but not the form.",
 
   "reviews.admin.about": "Read what people wrote, choose what goes up, and answer it.",
+
+  "reviews.admin.also": "reviews, testimonials, ratings, feedback, comments",
   "reviews.admin.toRead": "Reviews to read",
   "reviews.admin.view.new": "To read",
   "reviews.admin.view.shown": "On the site",

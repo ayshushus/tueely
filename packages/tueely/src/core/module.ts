@@ -8,6 +8,7 @@ import type { ModuleMail } from "./mail.js";
 import type { PermissionDefinition } from "./permissions.js";
 import type { SettingInput } from "./settings.js";
 import type { SiteEnv } from "./stage.js";
+import type { Names } from "./names.js";
 import type { Translate, Vocabulary } from "./vocabulary.js";
 
 export interface SettingDefinition<T = unknown> {
@@ -120,6 +121,12 @@ export interface AdminNavLink {
   readonly label: string;
   /** Wording key for one line about it on the admin home page. */
   readonly description?: string;
+  /**
+   * Wording key for what else people look for it by: "shop, products, prices".
+   * "Find a page" knows these, what it's called here and what it's usually
+   * called, so it finds it whatever a site renames.
+   */
+  readonly also?: string;
   /** The permission someone needs to see the link. The page checks it again. */
   readonly permission: string;
   /** Default "sell". See AdminGroup. */
@@ -133,12 +140,17 @@ export interface AdminNavLink {
   readonly countPermission?: string;
 }
 
+/** A page of the admin that isn't in its menu, such as a tab of another: "Find a page" finds it. */
+export type AdminTab = Pick<AdminNavLink, "route" | "label" | "description" | "also" | "permission">;
+
 /** Where one of a module's public pages is changed. */
 export interface PageEditor {
   /** ID of an admin page: the module's own, or one of core's, such as "core.business". */
   readonly route: string;
   /** The permission it needs. The page checks it again. */
   readonly permission: string;
+  /** Wording key for what the public page is called, for "Find a page". Default: its link in the module's `nav`. */
+  readonly title?: string;
   /** For a page from the database: the `id` in its editor's address, from what's in its own. See editorId. */
   readonly find?: (db: Database, params: Readonly<Record<string, string>>) => Promise<string | null>;
 }
@@ -181,6 +193,13 @@ export interface ModuleDefinition<Options = unknown> {
   readonly startsOff?: boolean;
   /** Settings the owner can change. Namespaced with the module name. E.g. "catalog.showSoldOut". */
   readonly settings?: Readonly<Record<string, SettingDefinition>>;
+  /**
+   * The things it's about, one and many: { "catalog.item": ["item", "items"] }.
+   * A text writes "Add [a catalog.item]" or "All [catalog.items]", and follows
+   * when a preset or a site calls them something else. A module that mentions
+   * another's name has it here too, for a site without the other.
+   */
+  readonly names?: Names;
   /** Default wording, in generic terms. Presets and sites rename. */
   readonly vocabulary?: Vocabulary;
   /** What staff can be allowed to do, by key: "catalog.edit". Namespaced with the module name. */
@@ -193,6 +212,8 @@ export interface ModuleDefinition<Options = unknown> {
   readonly action?: ModuleAction;
   /** Links the module adds to the admin, when the site has one. */
   readonly adminNav?: readonly AdminNavLink[];
+  /** Its other admin pages, such as tabs, for "Find a page". */
+  readonly adminTabs?: readonly AdminTab[];
   /**
    * Where its public pages are changed, by their route's ID, so that staff
    * can go from a page on the site to its editor, and the admin can list
@@ -298,7 +319,8 @@ export function defineModule<const Options>(definition: ModuleDefinition<Options
       throw new Error(`The editor of "${id}" in module "${name}" needs one of the module's admin pages and permissions, or core's.`);
     }
   }
-  for (const link of definition.adminNav ?? []) {
+  const links: readonly (AdminTab & Pick<AdminNavLink, "countPermission">)[] = [...(definition.adminNav ?? []), ...(definition.adminTabs ?? [])];
+  for (const link of links) {
     const area = routes.get(link.route)?.area;
     if (area !== "admin" && area !== "staff") {
       throw new Error(`Admin link in module "${name}" points to route "${link.route}", which isn't one of the module's admin or staff pages.`);

@@ -24,7 +24,7 @@ export function giving() {
     ],
     nav: [{ route: "giving.index", label: "giving.title", place: "footer" }],
     action: { route: "giving.index", label: "giving.title", isReady: hasSomething },
-    adminNav: [{ route: "giving.admin", label: "giving.title", description: "giving.admin.about", permission: "giving.edit", group: "website", icon: "heart" }],
+    adminNav: [{ route: "giving.admin", label: "giving.title", description: "giving.admin.about", also: "giving.admin.also", permission: "giving.edit", group: "website", icon: "heart" }],
     setup: [
       {
         label: "giving.setup",
@@ -71,6 +71,8 @@ export const GIVING_VOCABULARY = {
   "giving.permission.edit": "Change how people can give, and the goals",
 
   "giving.admin.about": "How people can give or help, what it's for, and how far along you are.",
+
+  "giving.admin.also": "donate, donations, donors, give, giving, support, sponsor, fundraising, goals, PayPal, e-Transfer, cheque, bank",
   "giving.admin.see": "See it on the site",
   "giving.admin.words": "The words",
   "giving.admin.intro": "Under the title",

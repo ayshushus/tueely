@@ -82,6 +82,8 @@ export async function adminFrame(context: Readonly<RouterContextProvider>, reque
     signOut: site.href("core.signOut"),
     upload: site.href("core.upload"),
     uploadFile: site.href("core.uploadFile"),
+    /** Where "Find a page" looks. */
+    find: site.href("core.find"),
     /** Where <EditingLock> says a page is open. */
     editing: site.href("core.editing"),
     /** The Look page: left out of the menu on a site that doesn't draw the look. See useDrawsLook. */

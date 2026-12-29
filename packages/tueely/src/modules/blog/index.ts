@@ -69,6 +69,7 @@ export function blog() {
         route: "blog.admin",
         label: "blog.admin.title",
         description: "blog.admin.about",
+        also: "blog.admin.also",
         permission: "blog.write",
         group: "website",
         icon: "write",
@@ -86,6 +87,7 @@ export function blog() {
         done: async ({ db }) => (await db.prepare("SELECT 1 AS found FROM blog_posts LIMIT 1").first()) !== null,
       },
     ],
+    adminTabs: [{ route: "blog.adminTopics", label: "blog.admin.topics", description: "blog.admin.topicsAbout", also: "blog.admin.topicsAlso", permission: "blog.manage" }],
     editors: {
       "blog.index": { route: "blog.admin", permission: "blog.write" },
       "blog.topic": { route: "blog.adminTopics", permission: "blog.manage" },
@@ -93,7 +95,7 @@ export function blog() {
     },
     migrations: "migrations/blog",
     content: [
-      { table: "blog_topics", title: "blog.admin.topics", name: ["name"], unique: ["slug"], page: { route: "blog.topic", param: "topic" } },
+      { table: "blog_topics", title: "blog.content.topics", name: ["name"], unique: ["slug"], page: { route: "blog.topic", param: "topic" }, edit: { route: "blog.adminTopics", permission: "blog.manage" } },
       {
         table: "blog_posts",
         title: "blog.admin.title",
@@ -103,6 +105,8 @@ export function blog() {
         stays: ["staff_id"],
         counts: "version",
         page: { route: "blog.post", param: "post" },
+        // A writer sees only their own posts and the published ones, so only an editor finds any by its title.
+        edit: { route: "blog.adminPost", permission: "blog.edit" },
         before: `INSERT INTO blog_versions (id, post_id, version, title, excerpt, body, saved_by, saved_at)
           SELECT lower(hex(randomblob(12))), id, version, title, excerpt, body, updated_by, updated_at FROM blog_posts WHERE id IN (SELECT value FROM json_each(?1))`,
       },
@@ -178,6 +182,7 @@ export const BLOG_VOCABULARY = {
 
   "blog.admin.title": "Posts",
   "blog.admin.about": "Write posts, see what's waiting for review, and choose when each goes up.",
+  "blog.admin.also": "blog, posts, articles, news, journal, write, drafts, topics",
   "blog.admin.toReview": "Posts to review",
   "blog.admin.add": "Write a post",
   "blog.admin.view.all": "All",
@@ -192,6 +197,8 @@ export const BLOG_VOCABULARY = {
   "blog.admin.search": "Search posts",
   "blog.admin.find": "Search",
   "blog.admin.topics": "Topics",
+  "blog.admin.topicsAlso": "categories, tags, subjects",
+  "blog.content.topics": "Topics for posts",
   "blog.admin.topicsAbout": "What your posts are about. Each topic has its own page, and readers can choose one.",
   "blog.admin.back": "Posts",
   "blog.admin.changed": "Changed {when} by {name}",

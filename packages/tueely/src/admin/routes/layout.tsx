@@ -5,7 +5,7 @@ import { Form, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation,
 import { IconButton, IconExternalLink, IconHome, IconMenu, IconSignOut, NamedIcon, rememberStaff, Sheet, SiteLogo, STAFF_PAGE } from "../../ui/index.js";
 import type { Logo } from "../../core/index.js";
 import { adminFrame, type AdminFrameData } from "../data.js";
-import { Finder, FinderButton } from "../finder.js";
+import { Finder, FinderButton, FinderIcon } from "../finder.js";
 import { useAdminFrame } from "../parts.js";
 
 export const handle = STAFF_PAGE;
@@ -63,10 +63,13 @@ export default function AdminLayout() {
           </Link>
           {frame.testSite ? <TestSite label={frame.testSite} className="shrink-0" /> : null}
         </div>
-        <IconButton aria-label={words.menu} popoverTarget="admin-menu" className="relative">
-          <IconMenu className="size-6" />
-          {waiting ? <span className="absolute right-2 top-2 size-2.5 rounded-full bg-primary ring-2 ring-ink" /> : null}
-        </IconButton>
+        <div className="flex shrink-0">
+          <FinderIcon label={words.find} />
+          <IconButton aria-label={words.menu} popoverTarget="admin-menu" className="relative">
+            <IconMenu className="size-6" />
+            {waiting ? <span className="absolute right-2 top-2 size-2.5 rounded-full bg-primary ring-2 ring-ink" /> : null}
+          </IconButton>
+        </div>
       </header>
       <Sheet id="admin-menu" title={siteName} closeLabel={words.close} className={`${dark} bg-ink! text-ink-foreground! *:border-ink-foreground/15!`}>
         <nav aria-label={words.menu} className="px-3 pb-4 pt-3">

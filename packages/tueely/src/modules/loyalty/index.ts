@@ -33,7 +33,7 @@ export function loyalty() {
       { id: "loyalty.admin", path: "admin/rewards", file: page("admin-cards"), area: "admin" },
     ],
     nav: [{ route: "loyalty.join", label: "loyalty.title", place: "footer" }],
-    adminNav: [{ route: "loyalty.admin", label: "loyalty.title", description: "loyalty.admin.about", permission: "loyalty.stamp", group: "people", icon: "gift" }],
+    adminNav: [{ route: "loyalty.admin", label: "loyalty.title", description: "loyalty.admin.about", also: "loyalty.admin.also", permission: "loyalty.stamp", group: "people", icon: "gift" }],
     dashboard: [{ permission: "loyalty.stamp", load: async (context) => (await import("./dashboard.js")).loyaltyDashboard(context) }],
     setup: [
       {
@@ -112,6 +112,8 @@ export const LOYALTY_VOCABULARY = {
   "loyalty.setup": "Choose what a full reward card gets",
 
   "loyalty.admin.about": "Find someone's card, stamp it, and give them their reward.",
+
+  "loyalty.admin.also": "loyalty, stamps, cards, points, rewards",
   "loyalty.admin.search": "Card code, phone or name",
   "loyalty.admin.find": "Find",
   "loyalty.admin.recent": "Used lately",

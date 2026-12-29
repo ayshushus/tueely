@@ -67,6 +67,7 @@ export function channels() {
         route: "channels.admin",
         label: "channels.admin.title",
         description: "channels.admin.about",
+        also: "channels.admin.also",
         permission: "channels.edit",
         group: "website",
         icon: "channels",
@@ -81,8 +82,8 @@ export function channels() {
       "channels.page": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
       "channels.post": { route: "channels.adminPage", permission: "channels.edit", find: editorId("channels_pages", "page") },
       // The times are with the channel they're of.
-      "channels.live": { route: "channels.adminPage", permission: "channels.edit", find: async (db) => (await db.prepare(HAS_LIVE).first<{ id: string }>())?.id ?? null },
-      "channels.quotes": { route: "channels.adminPage", permission: "channels.edit", find: async (db) => (await db.prepare(HAS_QUOTES).first<{ id: string }>())?.id ?? null },
+      "channels.live": { route: "channels.adminPage", permission: "channels.edit", title: "channels.live.title", find: async (db) => (await db.prepare(HAS_LIVE).first<{ id: string }>())?.id ?? null },
+      "channels.quotes": { route: "channels.adminPage", permission: "channels.edit", title: "channels.quotes.title", find: async (db) => (await db.prepare(HAS_QUOTES).first<{ id: string }>())?.id ?? null },
       "channels.quote": {
         route: "channels.adminPage",
         permission: "channels.edit",
@@ -91,9 +92,9 @@ export function channels() {
     },
     migrations: "migrations/channels",
     content: [
-      { table: "channels_pages", title: "channels.admin.title", name: ["title"], needs: { parent_id: "channels_pages" }, unique: ["slug"], page: { route: "channels.page", param: "page" } },
+      { table: "channels_pages", title: "channels.admin.title", name: ["title"], needs: { parent_id: "channels_pages" }, unique: ["slug"], page: { route: "channels.page", param: "page" }, edit: { route: "channels.adminPage", permission: "channels.edit" } },
       { table: "channels_times", key: ["page_id", "weekday", "starts_at", "title"], partOf: { column: "page_id", table: "channels_pages" } },
-      { table: "channels_posts", title: "channels.admin.allPosts", name: ["title", "text"], needs: { page_id: "channels_pages" }, unique: ["page_id, slug"], same: "source", stays: ["plays"] },
+      { table: "channels_posts", title: "channels.admin.allPosts", name: ["title", "text"], needs: { page_id: "channels_pages" }, unique: ["page_id, slug"], same: "source", stays: ["plays"], edit: { route: "channels.adminPage", permission: "channels.edit", id: "page_id" } },
       { table: "channels_files", partOf: { column: "post_id", table: "channels_posts" }, unique: ["source"] },
       { table: "channels_listed", key: ["list_id", "post_id"], ties: true, needs: { list_id: "channels_pages", post_id: "channels_posts" } },
     ],
@@ -256,6 +257,7 @@ export const CHANNELS_VOCABULARY = {
 
   "channels.admin.title": "Channels",
   "channels.admin.about": "What you post on Telegram and YouTube, on your site by itself.",
+  "channels.admin.also": "live, live classes, streams, recordings, audio, video, playlists, lessons, lectures, Telegram, YouTube, reminders, quotes, schedule",
   "channels.admin.waitingLabel": "Waiting for you",
   "channels.admin.waitingCount": "{count} waiting",
   "channels.admin.none": "Nothing here yet. Connect a channel below, and it gets a page on your site.",

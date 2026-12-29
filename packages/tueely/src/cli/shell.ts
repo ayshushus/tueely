@@ -121,7 +121,13 @@ import ${config};
 
 export default {
   publicDir: "../../public",
-  plugins: [cloudflare({ viteEnvironment: { name: "ssr" }, persistState: { path: "../state" } }), tailwindcss(), tueely(), reactRouter()],
+  plugins: [
+    // No port for a debugger: the test site and the real one, started together, would ask for the same one.
+    cloudflare({ viteEnvironment: { name: "ssr" }, persistState: { path: "../state" }, inspectorPort: false }),
+    tailwindcss(),
+    tueely(),
+    reactRouter(),
+  ],
 };
 `,
     // Without Google's secrets, something stands in for it on this computer.

@@ -21,7 +21,8 @@ import type { AdminNavLink, ModuleDefinition, ModuleRoute, NavPlace, RouteArea, 
 import { ADJUSTABLE_ROLES, STAFF_ROLES, type AdjustableRole, type PermissionDefinition, type StaffRole } from "./permissions.js";
 import type { PresetDefinition } from "./preset.js";
 import type { SiteEnv } from "./stage.js";
-import { createTranslator, mergeVocabulary, type Translate, type Vocabulary } from "./vocabulary.js";
+import { siteWords, type Names } from "./names.js";
+import { createTranslator, type Translate, type Vocabulary } from "./vocabulary.js";
 
 export interface SiteInfo {
   /** The business name, shown in the header and page titles. */
@@ -95,6 +96,12 @@ export interface SiteConfig {
   readonly site: SiteInfo;
   readonly preset?: PresetDefinition;
   readonly modules: readonly ModuleDefinition[];
+  /**
+   * What the business calls its things, one and many, as in the middle of a
+   * sentence: { "catalog.item": ["book", "books"] }. Every text that mentions
+   * them follows, on the site and in the admin.
+   */
+  readonly names?: Names;
   /** The site's own wording, which wins over the preset and module defaults. */
   readonly vocabulary?: Vocabulary;
   /** The site's own URL paths for module routes, which win over the preset's. */
@@ -263,6 +270,7 @@ function resolve(config: SiteConfig, env: SiteEnv, off: ReadonlySet<string>, who
   }
 
   const modules = sortByRequires(byName).map((mod) => withIcon(mod, config.preset?.icons?.[mod.name]));
+  checkNames(config);
   const admin = resolveAdmin(config.admin);
 
   const settings = new Map<string, ResolvedSetting>();
@@ -294,7 +302,7 @@ function resolve(config: SiteConfig, env: SiteEnv, off: ReadonlySet<string>, who
   const roles: readonly StaffRole[] = admin ? STAFF_ROLES.filter((role) => role === "owner" || (admin.roles ? admin.roles.includes(role) : useful.has(role))) : [];
 
   const t = createTranslator(
-    mergeVocabulary(CORE_VOCABULARY, ...modules.map((mod) => mod.vocabulary), config.preset?.vocabulary, config.vocabulary),
+    siteWords([{ vocabulary: CORE_VOCABULARY }, ...modules, config.preset ?? {}, config]),
   );
 
   const paths: Record<string, string> = { ...config.preset?.paths, ...config.paths };
@@ -443,6 +451,17 @@ function isAt(path: string, routes: readonly ResolvedRoute[]): boolean {
     if (!path.startsWith("/") || /^([:*]|$)/.test(resolvedPath)) return false;
     return own.at(-1) === "*" ? own.slice(0, -1).every((part, index) => part === parts[index]) : own.length === parts.length && own.every((part, index) => part.startsWith(":") || part === parts[index]);
   });
+}
+
+/** Checks that each name the site gives is one of its features', and has a word for one and for many. */
+function checkNames({ modules, names = {} }: SiteConfig): void {
+  const known = new Set(modules.flatMap((mod) => Object.keys(mod.names ?? {})));
+  for (const [key, name] of Object.entries(names)) {
+    if (!known.has(key)) throw new Error(`Nothing here is called "${key}". What can be named: ${[...known].sort().join(", ") || "nothing, with these features"}.`);
+    if (!Array.isArray(name) || name.length !== 2 || !name.every((word) => typeof word === "string" && word.trim() !== "")) {
+      throw new Error(`Give "${key}" a word for one and a word for many, like ["dish", "dishes"].`);
+    }
+  }
 }
 
 /** The named modules that are in the config, with every module that requires one of them. */

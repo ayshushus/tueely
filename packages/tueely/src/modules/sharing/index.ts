@@ -25,13 +25,13 @@ export function sharing() {
       { id: "sharing.adminItem", path: "admin/flyers/:id", file: page("admin-flyer"), area: "admin" },
     ],
     nav: [{ route: "sharing.index", label: "sharing.title", place: "footer" }],
-    adminNav: [{ route: "sharing.admin", label: "sharing.title", description: "sharing.admin.about", permission: "sharing.edit", group: "website", icon: "share" }],
+    adminNav: [{ route: "sharing.admin", label: "sharing.title", description: "sharing.admin.about", also: "sharing.admin.also", permission: "sharing.edit", group: "website", icon: "share" }],
     editors: {
       "sharing.index": { route: "sharing.admin", permission: "sharing.edit" },
       "sharing.item": { route: "sharing.adminItem", permission: "sharing.edit", find: editorId("sharing_items", "flyer") },
     },
     migrations: "migrations/sharing",
-    content: [{ table: "sharing_items", title: "sharing.title", name: ["title"], unique: ["slug"], stays: ["sends"], page: { route: "sharing.item", param: "flyer" } }],
+    content: [{ table: "sharing_items", title: "sharing.title", name: ["title"], unique: ["slug"], stays: ["sends"], page: { route: "sharing.item", param: "flyer" }, edit: { route: "sharing.adminItem", permission: "sharing.edit" } }],
     vocabulary: SHARING_VOCABULARY,
     sitemapPaths: async (db, href) => {
       // A day behind at most, wherever the business is: the page itself knows exactly.
@@ -63,6 +63,8 @@ export const SHARING_VOCABULARY = {
   "sharing.permission.edit": "Put up and change flyers",
 
   "sharing.admin.about": "What people can send to friends or print, and how often they do.",
+
+  "sharing.admin.also": "flyers, share, posters, leaflets, cards, print, send to friends",
   "sharing.admin.add": "New flyer",
   "sharing.admin.none": "Nothing here yet. Add a flyer, a poster or a card: any picture people might send to someone.",
   "sharing.admin.hidden": "Hidden",

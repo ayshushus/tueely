@@ -5,7 +5,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { createStaticHandler, createStaticRouter, RouterContextProvider, StaticRouterProvider } from "react-router";
-import { resolveSite, siteEnv, storedRole, type Database, type QueryResult, type RunResult, type SiteConfig, type StaffRole, type Statement } from "../core/index.js";
+import { featuresOff, resolveSite, siteEnv, storedRole, type Database, type QueryResult, type RunResult, type SiteConfig, type StaffRole, type Statement } from "../core/index.js";
 import { PACKAGE_ROOT } from "../node/package-root.js";
 import { createSettings, signInWithGoogleAccount, tueelyContext, type MediaBucket, type TueelyServerContext } from "../server/index.js";
 
@@ -155,7 +155,8 @@ export function testContext(
   config: SiteConfig,
   { db, env = {}, mode = "production" }: { db?: Database; env?: Record<string, unknown>; mode?: string } = {},
 ): { context: RouterContextProvider; tueely: TueelyServerContext; waited: Promise<unknown>[] } {
-  const site = resolveSite(config, { env: siteEnv(env) });
+  // As on a new site: what starts off is off. See everyFeature().
+  const site = resolveSite(config, { env: siteEnv(env) }).without(featuresOff(config.modules, null));
   const database = db ?? testDatabase().db;
   const waited: Promise<unknown>[] = [];
   const tueely: TueelyServerContext = {
