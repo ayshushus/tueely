@@ -35,7 +35,7 @@ export type { RateLimit } from "./rate-limit.js";
 export { freeSlug, moveRow, placeRow, sqlContains } from "./rows.js";
 export { createSettings } from "./settings.js";
 export type { Settings } from "./settings.js";
-export { isRealSiteOpen, otherSiteAddress } from "./other-site.js";
+export { isRealSiteOpen, openRealSite, otherSiteAddress } from "./other-site.js";
 export { getStaff, isOpenSite, isSameOrigin, publicName, readCookie, requireStaff, safeNext, shortAddress, signInOnOwnComputer, signInWay, signInWithGoogleAccount, signOut, staffSecrets } from "./staff.js";
 export { editorOf, editors } from "./editors.js";
 export type { GoogleAccount, SignInProblem, SignInResult, StaffMember, StaffSecrets } from "./staff.js";

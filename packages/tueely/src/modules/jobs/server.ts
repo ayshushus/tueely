@@ -180,7 +180,7 @@ export interface ApplicationInput {
   /** A document, or a photo of one. */
   readonly cv?: File | null;
 }
-export type ApplicationProblem = "name" | "email" | "message" | "link" | `cv.${"type" | "size"}`;
+export type ApplicationProblem = "name" | "email" | "message" | "link" | `cv.${"type" | "size" | "full"}`;
 
 /** Keeps an application for a job, or with `job` null from someone without one in mind. */
 export async function apply(

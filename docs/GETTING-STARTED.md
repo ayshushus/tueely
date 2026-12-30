@@ -151,7 +151,7 @@ pnpm tueely wrangler login   # once on each computer
 pnpm tueely deploy
 ```
 
-The first time, this makes a Worker, a database and a file store, all called `tueely-example`, gives the database its tables, and connects the address. After that it brings the database up to date before the new version goes online.
+The first time, this makes a Worker, a database and a file store, all called `tueely-example`, gives the database its tables, and connects the address. The database and the files are kept in the part of the world that the config's `timezone` is in, for good, so check that it's right. After that it brings the database up to date before the new version goes online.
 
 - **With a `testUrl`** the site is at that address. Its domain has to be on the same Cloudflare account, which then makes the DNS record and the certificate.
 - **Without one** it's at `https://tueely-example.<your subdomain>.workers.dev`.
@@ -249,7 +249,7 @@ Never edit the package's code for one site: a change every site could use belong
 
 | Option | What it does |
 | --- | --- |
-| `site` | The business: `name`, `tagline`, `description`, `url` (the real site), `testUrl` (the test site), `logo`, `logoStyle` (how the logo goes on the brand colour: `"tile"`, `"white"` or `"plain"`), `logoHasName` (`true` when the name is in it), `pageTops` (`"plain"` for pages that start on white instead of the brand colour), `icon` (a square picture for the browser's tab, when the logo is a wide one), `image` (the picture in link previews, 1200 × 630), `themeColor` (the brand colour, for the browser bar on phones and, without a logo, its tab), `locale`, `currency`, `timezone`, `contact` (a phone number shows the way it's written here, and dials from anywhere), `links` (Instagram and the like), `hours`, `businessType` (for search engines, such as `"Bakery"`) |
+| `site` | The business: `name`, `tagline`, `description`, `url` (the real site), `testUrl` (the test site), `secondUrl` ([another address of the real one](DEV-AND-PROD.md#setting-them-up)), `logo`, `logoStyle` (how the logo goes on the brand colour: `"tile"`, `"white"` or `"plain"`), `logoHasName` (`true` when the name is in it), `pageTops` (`"plain"` for pages that start on white instead of the brand colour), `icon` (a square picture for the browser's tab, when the logo is a wide one), `image` (the picture in link previews, 1200 × 630), `themeColor` (the brand colour, for the browser bar on phones and, without a logo, its tab), `locale`, `currency`, `timezone`, `contact` (a phone number shows the way it's written here, and dials from anywhere), `links` (Instagram and the like), `hours`, `businessType` (for search engines, such as `"Bakery"`) |
 | `preset` | `restaurant()`, `retail()`, `appointments()` or `school()`, from `tueely/presets`: the words and addresses for a kind of business |
 | `modules` | The features the site has. [`everyFeature()`](FEATURES.md#choosing-features) gives it all of them, for the owner to switch on and off. |
 | `admin` | `true` for the admin, or `{ openTestSite: false, roles: ["manager", "editor"] }`: only the team gets into the test site, and the roles this business can give ([more](ADMIN.md#roles-and-permissions)). Off by default. |
@@ -268,7 +268,7 @@ Never edit the package's code for one site: a change every site could use belong
 | --- | --- |
 | `tueely dev` | Runs the test site on this computer. `--port` for another port, `--sample` for made-up content when it's new. |
 | `tueely preview` | The same, built the way it is online |
-| `tueely deploy` | Puts the test site online, with its database and storage. `--no-address` leaves it at one of Cloudflare's for now, [while its own shows an old site](DEV-AND-PROD.md#opening-the-real-site). |
+| `tueely deploy` | Puts the test site online, with its database and storage. `--no-address` leaves its own address alone for now, [while that shows an old site](DEV-AND-PROD.md#opening-the-real-site). |
 | `tueely wrangler …` | Asks Cloudflare something about it: `tueely wrangler secret list`, `tueely wrangler tail` |
 | `tueely build` | Only builds it |
 | `tueely new` | Makes a client's folder. In a repository with a `clients/` folder, it goes in there. |

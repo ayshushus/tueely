@@ -147,7 +147,7 @@ pnpm changeset                  # describe your change for the changelog (needed
 | `packages/tueely/migrations/<module>` | Numbered SQL per module |
 | `packages/tueely/theme.css`, `themes`, `fonts` | The design tokens, the ready-made looks, and the typefaces |
 | `scripts/` | `check-boundaries`, `new-module`, `approve-staged`, `bayon-accents` |
-| `docs/` | [Getting started](docs/GETTING-STARTED.md), [the test site and the real site](docs/DEV-AND-PROD.md), [the features](docs/FEATURES.md), [the website and its look](docs/WEBSITE.md), [the blog](docs/BLOG.md), [channels from Telegram and YouTube](docs/CHANNELS.md), [pictures of posts](docs/PICTURES.md), [the admin and sign-in](docs/ADMIN.md), [email](docs/EMAIL.md), [ordering](docs/ORDERING.md), [a site with an app folder of its own](docs/OWN-APP.md), [how it fits together](docs/ARCHITECTURE.md), [migrations and upgrades](docs/MIGRATIONS.md), [how releases work](docs/RELEASING.md) |
+| `docs/` | [Getting started](docs/GETTING-STARTED.md), [the test site and the real site](docs/DEV-AND-PROD.md), [the features](docs/FEATURES.md), [the website and its look](docs/WEBSITE.md), [the blog](docs/BLOG.md), [channels from Telegram and YouTube](docs/CHANNELS.md), [pictures of posts](docs/PICTURES.md), [the admin and sign-in](docs/ADMIN.md), [email](docs/EMAIL.md), [ordering](docs/ORDERING.md), [a site with an app folder of its own](docs/OWN-APP.md), [what it costs](docs/COSTS.md), [how it fits together](docs/ARCHITECTURE.md), [migrations and upgrades](docs/MIGRATIONS.md), [how releases work](docs/RELEASING.md) |
 
 ## Licence
 

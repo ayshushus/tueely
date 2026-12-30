@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { SiteConfig, SiteEnv } from "../core/index.js";
+import { PACKAGE_ROOT } from "../node/package-root.js";
 import { LOCAL_STATE, SHELL_FOLDER, shellFiles, shellFolder } from "./shell.js";
 
 export interface Client {
@@ -148,6 +149,9 @@ export interface RunOptions {
   readonly env?: Readonly<Record<string, string>>;
 }
 
+/** The version of the package that a client's site is built with: the one installed in its folder. */
+export const { version: VERSION } = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")) as { version: string };
+
 export interface Ran {
   readonly code: number;
   readonly out: string;
@@ -188,5 +192,5 @@ export const vite = (client: Client, env: SiteEnv, args: readonly string[]) => r
 export const wrangler = (client: Client, env: SiteEnv, args: readonly string[], options?: RunOptions) =>
   run(programOf(client.root, "wrangler", "wrangler"), [...args, "--config", `${shellFolder(env)}/wrangler.json`, ...(args.includes("--local") ? ["--persist-to", LOCAL_STATE] : [])], client.root, options);
 
-/** Puts a built site online. It reads what the build wrote, so it runs in the site's own folder. */
-export const deployBuilt = (client: Client, env: SiteEnv) => run(programOf(client.root, "wrangler", "wrangler"), ["deploy"], join(client.root, shellFolder(env)));
+/** Puts a built site online, with a note of the package's version for `wrangler deployments`. It reads what the build wrote, so it runs in the site's own folder. */
+export const deployBuilt = (client: Client, env: SiteEnv) => run(programOf(client.root, "wrangler", "wrangler"), ["deploy", "--message", `tueely ${VERSION}`], join(client.root, shellFolder(env)));

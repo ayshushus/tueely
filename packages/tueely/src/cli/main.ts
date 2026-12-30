@@ -2,15 +2,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { resolveSite, type ResolvedSite, type SiteEnv } from "../core/index.js";
-import { PACKAGE_ROOT } from "../node/package-root.js";
 import { sampleSql } from "../samples/index.js";
-import { clientName, prepare, wrangler, type Client } from "./client.js";
+import { clientName, prepare, VERSION, wrangler, type Client } from "./client.js";
 import { helpText, parseCommand, type ParsedCommand } from "./commands.js";
 import { findConfig, loadConfig } from "./load-config.js";
 import { newClient } from "./new-client.js";
 import { build, copyMigrations, deploy, dev, plannedMigrations, preview, type SiteOptions } from "./site.js";
-
-const { version } = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")) as { version: string };
 
 try {
   await run(parseCommand(process.argv.slice(2)));
@@ -28,12 +25,12 @@ async function run({ command, env, options, words }: ParsedCommand) {
     case "help":
     case "--help":
     case "-h":
-      console.log(helpText(version));
+      console.log(helpText(VERSION));
       return;
     case "version":
     case "--version":
     case "-v":
-      console.log(version);
+      console.log(VERSION);
       return;
     case "dev":
       return serve(dev);
@@ -50,13 +47,13 @@ async function run({ command, env, options, words }: ParsedCommand) {
       return;
     }
     case "new":
-      return newClient(process.cwd(), words, options, version);
+      return newClient(process.cwd(), words, options, VERSION);
     case "migrations":
       return migrations(options["check"] === true);
     case "sample":
       return sample(typeof options["out"] === "string" ? options["out"] : null, options["replace"] === true);
     default:
-      console.error(`Unknown command "${command}".\n\n${helpText(version)}`);
+      console.error(`Unknown command "${command}".\n\n${helpText(VERSION)}`);
       process.exitCode = 1;
   }
 }

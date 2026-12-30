@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, resolveSite, type SiteEnv } from "../core/index.js";
 import { createModules } from "../features/index.js";
-import { isRealSiteOpen, otherSiteAddress } from "./other-site.js";
+import { isRealSiteOpen, openRealSite, otherSiteAddress } from "./other-site.js";
 
 const config = defineConfig({ site: { name: "Demo", url: "https://demo.example", testUrl: "https://test.demo.example" }, modules: createModules(["website"]), admin: true });
 const on = (env: SiteEnv, own = false, given = config) => ({ site: resolveSite(given, { env }), mode: "production", env: own ? { LOCAL_SIGN_IN: "yes" } : {} });
@@ -52,6 +52,20 @@ describe("whether the real site is there yet", () => {
 
   it("isn't while the address leads nowhere, or to what was there before", async () => {
     for (const answer of [says(200), says(404), says(530), leadsTo("/login"), leadsTo("https://www.demo.example/admin"), fails("TypeError")]) expect(await answers(answer)).toBe(false);
+  });
+
+  it("can be at its second address first, until its own leads to it", async () => {
+    const two = defineConfig({ ...config, site: { ...config.site, secondUrl: "https://demo.main.example" } });
+    const here = new Request("https://test.demo.example/admin");
+    const at = (...open: string[]) => vi.stubGlobal("fetch", async (address: string) => (open.includes(new URL(address).origin) ? leadsTo("/admin/sign-in")() : says(200)()));
+    at("https://demo.main.example");
+    expect(await openRealSite(on("dev", false, two), here)).toBe("https://demo.main.example");
+    expect(await openRealSite(on("dev"), here)).toBeNull();
+    at("https://demo.example", "https://demo.main.example");
+    expect(await openRealSite(on("dev", false, two), here)).toBe("https://demo.example");
+    // On somebody's own computer the real site is on that computer, or nowhere.
+    at("https://demo.main.example");
+    expect(await openRealSite(on("dev", true, two), new Request("http://localhost:5173/admin"))).toBeNull();
   });
 
   it("is taken to be when that can't be told", async () => {

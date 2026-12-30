@@ -389,6 +389,7 @@ export const CORE_VOCABULARY = {
   "core.attach.hint": "A PDF, a Word document or a photo, up to {size} MB.",
   "core.attach.type": "Send a PDF, a Word document or a photo.",
   "core.attach.size": "That file is too big. It can be up to {size} MB.",
+  "core.attach.full": "No more files can be sent here today. Leave it out, or try again tomorrow.",
 
   // The box posts and pages are written in
   "core.editor.tools": "Formatting",

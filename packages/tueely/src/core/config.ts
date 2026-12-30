@@ -46,6 +46,8 @@ export interface SiteInfo {
   readonly url?: string;
   /** The address of the test site, e.g. "https://test.example.com". Each of the two leads to the other. See docs/DEV-AND-PROD.md in tueely/tueely. */
   readonly testUrl?: string;
+  /** Another address of the real site, e.g. "https://example.main.tuee.ly": to get it ready before `url` leads to it, and to reach it when something is wrong with that domain. Search engines leave it out. */
+  readonly secondUrl?: string;
   /** BCP 47 locale, e.g. "en-CA". */
   readonly locale?: string;
   /** ISO 4217 code, e.g. "CAD". */
@@ -539,6 +541,12 @@ function checkSiteInfo(site: ResolvedSiteInfo): void {
   }
   if (site.url !== undefined && site.testUrl !== undefined && new URL(site.url).host === new URL(site.testUrl).host) {
     throw new Error(`site.url and site.testUrl are two sites, so they need two addresses, not "${site.url}" for both. A site that's only for testing has testUrl alone.`);
+  }
+  if (site.secondUrl !== undefined) {
+    if (!isWebAddress(site.secondUrl)) throw new Error(`site.secondUrl must be a full address, like "https://example.main.tuee.ly", not "${site.secondUrl}".`);
+    if (site.url === undefined) throw new Error("site.secondUrl is a second address for the real site, so it needs the first one too: site.url.");
+    const bare = (address: string | undefined) => address && new URL(address).host.replace(/^www\./, "");
+    if ([site.url, site.testUrl].some((address) => bare(address) === bare(site.secondUrl))) throw new Error(`site.secondUrl has to be another address than site.url and site.testUrl, not "${site.secondUrl}".`);
   }
   if (site.businessType !== undefined && !/^[A-Z][A-Za-z]+$/.test(site.businessType)) {
     throw new Error(`site.businessType must be a schema.org type such as "Restaurant", "Bakery" or "Store", not "${site.businessType}".`);

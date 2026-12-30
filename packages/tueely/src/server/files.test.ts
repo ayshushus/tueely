@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as staffFile from "../admin/routes/file.js";
 import * as uploadRoute from "../admin/routes/upload-file.js";
 import { rows, signedIn, testBucket, testContext, testDatabase } from "../testing/index.js";
-import { deleteFile, deleteFiles, fileAddress, fileType, finishUpload, putPart, readFileField, readRange, saveFile, serveFile, startUpload, UPLOAD_PART } from "./files.js";
+import { deleteFile, deleteFiles, fileAddress, fileType, finishUpload, MOST_ATTACHED, putPart, readFileField, readRange, saveAttachment, saveFile, serveFile, startUpload, UPLOAD_PART } from "./files.js";
 
 const text = (value: string) => new TextEncoder().encode(value);
 const mp3 = (size: number) => {
@@ -153,6 +153,21 @@ describe("deleting files", () => {
     await deleteFile(tueely, saved.file.id);
     expect(rows(sqlite, "SELECT id FROM core_files")).toEqual([]);
     expect(objects.size).toBe(0);
+  });
+});
+
+describe("files from visitors", () => {
+  it("are at most so much in a day, whoever sends them", async () => {
+    const { db, sqlite, tueely } = setUp({ MEDIA: testBucket().media });
+    const send = () => saveAttachment(tueely, new File([text("%PDF-1.7 form")], "form.pdf"), "core.team");
+    const sent = (size: number, hours: number, permission: string | null) => sqlite.prepare("INSERT INTO core_files (id, name, content_type, size, permission, is_kept, created_at) VALUES (?, 'a.pdf', 'application/pdf', ?, ?, 1, ?)").run(crypto.randomUUID(), size, permission, new Date(Date.now() - hours * 3_600_000).toISOString());
+    // What staff put up doesn't count, and neither does yesterday's.
+    sent(MOST_ATTACHED.bucket, 1, null);
+    sent(MOST_ATTACHED.bucket, 25, "core.team");
+    expect((await send()).ok).toBe(true);
+    sent(MOST_ATTACHED.bucket - 10, 1, "core.team");
+    expect(await send()).toEqual({ ok: false, problem: "full" });
+    expect((await db.prepare("SELECT count(*) AS n FROM core_files").first<{ n: number }>())!.n).toBe(4);
   });
 });
 

@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { CORE_VOCABULARY, dateFormat } from "../../core/index.js";
-import { compareSites, formInteger, formText, getTueely, isRealSiteOpen, lastCopied, otherSiteAddress, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
+import { compareSites, formInteger, formText, getTueely, lastCopied, openRealSite, otherSiteAddress, refreshTest, requireStaff, takeFromTest, testSide, type CopyGroup } from "../../server/index.js";
 import { Badge, Button, buttonClass, IconArrowUpRight, IconButton, IconCheck, IconChevronDown, Notice } from "../../ui/index.js";
 import { ActionNotice, AdminErrorBoundary, AdminPage, AdminSection, EmptyState, fillWords, wordsUnder } from "../parts.js";
 
@@ -16,11 +16,14 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const tueely = getTueely(context);
   const { site } = tueely;
   const isTest = site.env === "dev";
-  const other = otherSiteAddress(tueely, request)!;
+  const usual = otherSiteAddress(tueely, request)!;
+  /** Before the real site opens, its address leads nowhere, or to what the business had before. It can have a second one by then. */
+  const open = isTest ? await openRealSite(tueely, request) : usual;
+  const other = open ?? usual;
   const here = new URL(request.url).origin;
   /** The site's own address, wherever it was opened: before it has it, or on somebody's own computer. */
   const own = isTest ? site.site.testUrl : site.site.url;
-  const [ownName, otherName] = [bare(own ?? here), bare(site.otherUrl!)];
+  const [ownName, otherName] = [bare(own ?? here), bare(other === usual ? site.otherUrl! : other)];
   const date = dateFormat(site.site.locale, { dateStyle: "medium", timeStyle: "short", timeZone: site.site.timezone });
   const last = await lastCopied(tueely);
   const line = (key: "core.testSite.last" | "core.testSite.lastHere", copied: { at: string; by: string } | null) => (copied ? site.t(key, { when: date.format(new Date(copied.at)), name: copied.by }) : null);
@@ -40,8 +43,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   return {
     title: site.t("core.admin.testSite"),
     isTest,
-    /** Before the real site opens, its address leads nowhere, or to what the business had before. */
-    isOpen: !isTest || (await isRealSiteOpen(tueely, other)),
+    isOpen: open !== null,
     real: { address: isTest ? other : here, name: isTest ? otherName : ownName },
     test: { address: isTest ? here : other, name: isTest ? ownName : otherName },
     /** This same page on the other site. */

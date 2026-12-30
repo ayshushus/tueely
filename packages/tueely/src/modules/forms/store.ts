@@ -236,7 +236,7 @@ export interface Choosable {
   readonly label: string;
 }
 
-export type AnswerProblem = "required" | "email" | "phone" | "number" | "date" | "choice" | "agree" | `file.${Extract<FileProblem, "type" | "size">}`;
+export type AnswerProblem = "required" | "email" | "phone" | "number" | "date" | "choice" | "agree" | `file.${Extract<FileProblem, "type" | "size" | "full">}`;
 
 /** A question's field in the form. */
 export const fieldName = (question: Pick<Question, "id">) => `q-${question.id}`;

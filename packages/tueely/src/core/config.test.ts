@@ -322,6 +322,15 @@ describe("resolveSite: admin", () => {
     expect(site.href("club.tonight")).toBe("/tonight");
   });
 
+  it("takes a second address for the real site, that's nobody else's", () => {
+    const at = (site: Partial<SiteConfig["site"]>) => () => resolveSite({ site: { name: "T", url: "https://shop.example", testUrl: "https://shop.host.example", ...site }, modules: [] });
+    expect(at({ secondUrl: "https://shop.main.host.example" })().site.secondUrl).toBe("https://shop.main.host.example");
+    expect(at({ secondUrl: "shop.main.host.example" })).toThrow("must be a full address");
+    expect(() => resolveSite({ site: { name: "T", secondUrl: "https://shop.main.host.example" }, modules: [] })).toThrow("site.url");
+    // The address with www. is the site's already.
+    for (const taken of ["https://shop.example", "https://www.shop.example", "https://shop.host.example"]) expect(at({ secondUrl: taken })).toThrow("another address than");
+  });
+
   it("knows which of a business's two sites it is, and where the other one is", () => {
     const at = (site: Partial<SiteConfig["site"]>, env?: "dev" | "prod") => resolveSite({ site: { name: "T", ...site }, modules: [], admin: true }, env ? { env } : {});
     const both = { url: "https://shop.example", testUrl: "https://test.shop.example" };

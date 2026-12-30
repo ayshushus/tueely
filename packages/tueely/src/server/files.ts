@@ -200,20 +200,32 @@ export async function saveFile(tueely: TueelyServerContext, file: File, { permis
   return { ok: true, file: stored };
 }
 
+/** How much visitors can attach in a day, all of them together: many more forms than any business gets, and less than a script could fill a storage with that somebody pays for. */
+export const MOST_ATTACHED = { bucket: 1_000_000_000, database: 100_000_000 };
+
+async function hasRoomToday(tueely: TueelyServerContext, size: number, now = Date.now()): Promise<boolean> {
+  const row = await tueely.db
+    .prepare("SELECT coalesce(sum(size), 0) AS bytes FROM core_files WHERE permission IS NOT NULL AND created_at > ?")
+    .bind(new Date(now - 86_400_000).toISOString())
+    .first<{ bytes: number }>();
+  return Number(row?.bytes ?? 0) + size <= (mediaBucket(tueely) ? MOST_ATTACHED.bucket : MOST_ATTACHED.database);
+}
+
 /** The largest file this site can take from a visitor. */
 export const attachmentLimit = (tueely: TueelyServerContext) => (mediaBucket(tueely) ? MAX_ATTACHMENT : MAX_UPLOAD_D1);
 
 /** What a form says about attaching a file here: what fits, and what was wrong with one that didn't. */
-export function attachmentWords(tueely: TueelyServerContext): { readonly hint: string; readonly type: string; readonly size: string } {
+export function attachmentWords(tueely: TueelyServerContext): { readonly hint: string; readonly type: string; readonly size: string; readonly full: string } {
   const { t, site } = tueely.site;
   const size = numberFormat(site.locale, { maximumFractionDigits: 1 }).format(attachmentLimit(tueely) / 1_000_000);
-  return { hint: t("core.attach.hint", { size }), type: t("core.attach.type"), size: t("core.attach.size", { size }) };
+  return { hint: t("core.attach.hint", { size }), type: t("core.attach.type"), size: t("core.attach.size", { size }), full: t("core.attach.full") };
 }
 
 /** Keeps a file a visitor attached: a document, or a photo of one. Only staff with the permission can open it. */
-export async function saveAttachment(tueely: TueelyServerContext, file: File, permission: string): Promise<{ readonly ok: true; readonly file: StoredFile } | { readonly ok: false; readonly problem: "type" | "size" }> {
+export async function saveAttachment(tueely: TueelyServerContext, file: File, permission: string): Promise<{ readonly ok: true; readonly file: StoredFile } | { readonly ok: false; readonly problem: "type" | "size" | "full" }> {
+  if (!(await hasRoomToday(tueely, file.size))) return { ok: false, problem: "full" };
   const saved = await saveFile(tueely, file, { permission, kinds: ["document", "photo"], max: attachmentLimit(tueely) });
-  return saved.ok ? saved : { ok: false, problem: saved.problem === "type" ? "type" : "size" };
+  return saved.ok ? saved : { ok: false, problem: saved.problem === "type" || saved.problem === "full" ? saved.problem : "size" };
 }
 
 /** Whether big files can be uploaded: a site without a bucket only takes small ones. */

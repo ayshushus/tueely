@@ -96,7 +96,7 @@ export async function takeAnswer(context: Readonly<RouterContextProvider>, reque
 
   const services = await offered(tueely, form.questions);
   const attached = attachmentWords(tueely);
-  const say = (problem: AnswerProblem) => (problem === "file.type" ? attached.type : problem === "file.size" ? attached.size : site.t(`forms.problem.${problem}`));
+  const say = (problem: AnswerProblem) => (problem === "file.type" || problem === "file.size" || problem === "file.full" ? attached[problem.slice(5) as "type" | "size" | "full"] : site.t(`forms.problem.${problem}`));
   const checked = checkAnswers(site, visible(form.questions, services), data, services);
   if (Object.keys(checked.problems).length > 0) {
     return no(

@@ -219,6 +219,12 @@ describe("createTueelyHandler: a site that isn't for search engines yet", () => 
     expect(await said(alone, true, theirs)).toEqual([null, SHOWN[1]!.replace("https://demo.example", theirs)]);
   });
 
+  it("leaves out its second address, which shows the same site", async () => {
+    const two = { ...config, site: { ...config.site, secondUrl: "https://demo.main.example" } };
+    expect(await said(two, true, "https://demo.main.example")).toEqual(LEFT_OUT);
+    expect(await said(two, true)).toEqual(SHOWN);
+  });
+
   it("goes by the config while there's no table to read", async () => {
     const robots = async (site: typeof config, bindings: object) => (await worker({ config: site }).fetch(new Request("https://demo.example/robots.txt"), bindings, ctx)).text();
     for (const bindings of [env, {}]) {

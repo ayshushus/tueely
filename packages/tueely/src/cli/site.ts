@@ -2,10 +2,11 @@
 // asked for the real one with --prod.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { resolveSite, unusedKeys, type SiteEnv } from "../core/index.js";
 import { answers, deployBuilt, inTurn, prepare, reactRouter, vite, wrangler, type Client, type Ran } from "./client.js";
 import { migrationSources, planMigrations, writeMigrations, type MigrationPlan } from "./migrations.js";
-import { cloudflareName, LOCAL_STATE, SHELL_FOLDER } from "./shell.js";
+import { cloudflareName, LOCAL_STATE, placeFor, SHELL_FOLDER } from "./shell.js";
 
 /** Where each site is on this computer, so that both can be open at once. The real one is always looked for at the port after the test site's: see server/other-site.ts. */
 export const PORTS: Readonly<Record<SiteEnv, number>> = { dev: 5173, prod: 5174 };
@@ -110,7 +111,7 @@ export async function dev(client: Client, options: SiteOptions): Promise<void> {
 }
 
 export interface DeployOptions {
-  /** Whether it goes to the address in the config. Without it, it's at one of Cloudflare's: for a real site that isn't ready to take over an address in use. */
+  /** Whether it goes to the address in the config. Without it, it's at its second address, or at one of Cloudflare's: for a real site that isn't ready to take over an address in use. */
   readonly hasAddress?: boolean;
 }
 
@@ -135,22 +136,48 @@ export async function deploy(client: Client, env: SiteEnv, options: DeployOption
   }
   await build(client, env, options);
 
-  const listed = await wrangler(client, env, ["d1", "list", "--json"], { quiet: true });
-  must(listed);
-  const databases = JSON.parse(listed.out.slice(listed.out.indexOf("["))) as { name: string }[];
-  const isNew = !databases.some(({ name }) => name === cloudflareName(client.name, env));
-  const migrate = async () => must(await wrangler(client, env, ["d1", "migrations", "apply", "DB", "--remote"]));
-  // Tables first, so new code never meets old ones. The first time there's no database until the site is there.
-  if (!isNew) await migrate();
+  const { testUrl, secondUrl, timezone } = resolveSite(client.config).site;
+  // The real site reads the test site's too.
+  await makeHomes(client, env, env === "prod" && testUrl ? ["prod", "dev"] : [env], placeFor(timezone));
+  // Tables first, so new code never meets old ones.
+  must(await wrangler(client, env, ["d1", "migrations", "apply", "DB", "--remote"]));
   must(await deployBuilt(client, env));
-  if (isNew) await migrate();
-  if (options.hasAddress === false) console.log("\nIt's at the workers.dev address above for now. To sign in there, add that one to Google's list too. Deploy without --no-address to give it its own.");
+  if (options.hasAddress === false) {
+    const where = env === "prod" && secondUrl ? secondUrl : "the workers.dev address above";
+    console.log(`\nIt's at ${where} for now. To sign in there, add that one to Google's list too. Deploy without --no-address to give it its own.`);
+  }
 
   const missing = await missingSecrets(client, env);
   if (missing.length > 0) {
     console.log(`\nNobody can sign in to ${kind(env)}'s admin yet. Set these once. Each asks for its value:`);
     for (const name of missing) console.log(`  tueely wrangler secret put ${name}${env === "prod" ? " --prod" : ""}`);
     console.log("What they are and where they come from: docs/ADMIN.md in tueely/tueely.");
+  }
+}
+
+/**
+ * Makes the databases and storages that some sites don't have yet, near the
+ * people they're for. The deploy would make them too, but near whoever runs
+ * it, and there they'd stay.
+ */
+async function makeHomes(client: Client, env: SiteEnv, sites: readonly SiteEnv[], place: string): Promise<void> {
+  const ask = async (words: readonly string[]) => {
+    const ran = await wrangler(client, env, words, { quiet: true });
+    must(ran);
+    return stripVTControlCharacters(ran.out);
+  };
+  const databases = await ask(["d1", "list", "--json"]);
+  const storages = await ask(["r2", "bucket", "list"]);
+  const there = {
+    d1: (JSON.parse(databases.slice(databases.indexOf("["))) as { name: string }[]).map(({ name }) => name),
+    "r2 bucket": [...storages.matchAll(/^name:\s+(\S+)/gm)].map(([, name]) => name),
+  };
+  for (const name of sites.map((site) => cloudflareName(client.name, site))) {
+    for (const [what, names] of Object.entries(there)) {
+      if (names.includes(name)) continue;
+      console.log(`Making ${name}'s ${what === "d1" ? "database" : "storage"} (${place}).`);
+      await ask([...what.split(" "), "create", name, "--location", place, "--update-config=false"]);
+    }
   }
 }
 

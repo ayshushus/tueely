@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, type SiteConfig } from "../core/index.js";
 import { everyFeature } from "../features/index.js";
-import { clientName, prepare, wrangler, type Client } from "./client.js";
-import { addressesOf, shellFiles, workerConfig } from "./shell.js";
+import { clientName, prepare, VERSION, wrangler, type Client } from "./client.js";
+import { addressesOf, placeFor, shellFiles, workerConfig } from "./shell.js";
 import { deploy, dev } from "./site.js";
 
 const both = { url: "https://lantern.example", testUrl: "https://test.lantern.example" };
@@ -84,6 +84,19 @@ describe("where a client's two sites run", () => {
     expect(at("dev", configFor({}))).toBeUndefined();
     expect(workerConfig({ client: "lantern", config: configFor(), env: "prod", hasAddress: false })).not.toHaveProperty("routes");
     expect(addressesOf("https://www.lantern.example")).toEqual(["www.lantern.example", "lantern.example"]);
+  });
+
+  it("is at its second address too, and there alone while its own is another site's", () => {
+    const config = configFor({ ...both, secondUrl: "https://lantern.main.example" });
+    const at = (env: "dev" | "prod", hasAddress = true) => (workerConfig({ client: "lantern", config, env, hasAddress }) as ReturnType<typeof of>).routes?.map(({ pattern }) => pattern);
+    expect(at("prod")).toEqual(["lantern.example", "www.lantern.example", "lantern.main.example"]);
+    expect(at("prod", false)).toEqual(["lantern.main.example"]);
+    expect(at("dev")).toEqual(["test.lantern.example"]);
+  });
+
+  it("keeps what's in it near the people it's for", () => {
+    const places = { "America/Toronto": "enam", "America/Vancouver": "wnam", "Pacific/Honolulu": "wnam", "America/Sao_Paulo": "enam", "Europe/London": "weur", "Africa/Lagos": "weur", "Asia/Riyadh": "eeur", "Asia/Kolkata": "apac", "Australia/Perth": "oc", "Pacific/Auckland": "oc", UTC: "weur" };
+    expect(Object.fromEntries(Object.keys(places).map((zone) => [zone, placeFor(zone)]))).toEqual(places);
   });
 
   it("sends email only when the config says from where", () => {
@@ -186,6 +199,8 @@ describe("running a site on this computer", () => {
 
 describe("putting a site online", () => {
   const steps = (asked: () => string[]) => asked().map((line) => line.replace(/ --config \S+.*/, ""));
+  /** What wrangler lists, when these are there. */
+  const there = (databases: readonly string[], storages = databases) => ({ "wrangler d1 list": JSON.stringify(databases.map((name) => ({ name }))), "wrangler r2 bucket list": `Listing buckets...\n${storages.map((name) => `name:           ${name}\ncreation_date:  2026-12-01T00:00:00.000Z\n`).join("\n")}` });
   const copied = async (which: () => string[]) => {
     // As it is after trying it on one's own computer.
     await dev(client(), { env: "dev" });
@@ -194,27 +209,55 @@ describe("putting a site online", () => {
   };
 
   it("gives the database its new tables before the new code is there", async () => {
-    const asked = await copied(programs({ "wrangler d1 list": '[{"name":"tueely-lantern"}]', "wrangler secret list": '[{"name":"GOOGLE_CLIENT_ID"},{"name":"GOOGLE_CLIENT_SECRET"}]' }));
+    const asked = await copied(programs({ ...there(["tueely-lantern"]), "wrangler secret list": '[{"name":"GOOGLE_CLIENT_ID"},{"name":"GOOGLE_CLIENT_SECRET"}]' }));
     await deploy(client(), "dev");
-    expect(steps(asked)).toEqual(["react-router build", "wrangler d1 list --json", "wrangler d1 migrations apply DB --remote", "wrangler deploy", "wrangler secret list --format json"]);
+    expect(steps(asked)).toEqual(["react-router build", "wrangler d1 list --json", "wrangler r2 bucket list", "wrangler d1 migrations apply DB --remote", `wrangler deploy --message tueely ${VERSION}`, "wrangler secret list --format json"]);
   });
 
-  it("makes the database with the site the first time", async () => {
-    const asked = await copied(programs({ "wrangler d1 list": '[{"name":"tueely-lantern"}]', "wrangler secret list": "[]" }));
+  it("makes the database and the storage first, near the business, the first time", async () => {
+    const asked = await copied(programs({ ...there(["tueely-lantern"]), "wrangler secret list": "[]" }));
     const said = vi.mocked(console.log);
     await deploy(client(), "prod");
-    expect(steps(asked)).toEqual(["react-router build", "wrangler d1 list --json", "wrangler deploy", "wrangler d1 migrations apply DB --remote", "wrangler secret list --format json"]);
+    expect(steps(asked)).toEqual([
+      "react-router build",
+      "wrangler d1 list --json",
+      "wrangler r2 bucket list",
+      "wrangler d1 create tueely-lantern-prod --location enam --update-config=false",
+      "wrangler r2 bucket create tueely-lantern-prod --location enam --update-config=false",
+      "wrangler d1 migrations apply DB --remote",
+      `wrangler deploy --message tueely ${VERSION}`,
+      "wrangler secret list --format json",
+    ]);
     // Whoever puts it online is told what's still missing.
     const all = said.mock.calls.flat().join("\n");
     for (const name of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_EMAILS"]) expect(all).toContain(`tueely wrangler secret put ${name} --prod`);
   });
 
+  it("makes only what isn't there: a storage for a site from before it had one, and the test site's when the real one is first", async () => {
+    const made = (asked: () => string[]) => steps(asked).filter((step) => step.includes(" create ")).map((step) => step.replace(/ --location.*/, ""));
+    const older = await copied(programs({ ...there(["tueely-lantern"], []), "wrangler secret list": "[]" }));
+    await deploy(client(), "dev");
+    expect(made(older)).toEqual(["wrangler r2 bucket create tueely-lantern"]);
+    const none = await copied(programs({ ...there([]), "wrangler secret list": "[]" }));
+    await deploy(client(), "prod");
+    expect(made(none)).toEqual(["wrangler d1 create tueely-lantern-prod", "wrangler r2 bucket create tueely-lantern-prod", "wrangler d1 create tueely-lantern", "wrangler r2 bucket create tueely-lantern"]);
+  });
+
+  it("goes no further on an account without storage", async () => {
+    const asked = await copied(programs({ "wrangler d1 list": "[]", "wrangler r2 bucket list": "fails: Please enable R2 through the Cloudflare Dashboard." }));
+    await expect(deploy(client(), "dev")).rejects.toThrow("enable R2");
+    expect(steps(asked)).toHaveLength(3);
+  });
+
   it("leaves an address that's in use alone until it's asked to take it", async () => {
-    await copied(programs({ "wrangler d1 list": '[{"name":"tueely-lantern-prod"}]', "wrangler secret list": "[]" }));
+    await copied(programs({ ...there(["tueely-lantern", "tueely-lantern-prod"]), "wrangler secret list": "[]" }));
     const routes = () => (JSON.parse(read(".tueely/prod/wrangler.json")) as { routes?: object[] }).routes;
     await deploy(client(), "prod", { hasAddress: false });
     expect(routes()).toBeUndefined();
     expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain("workers.dev address above for now");
+    await deploy(client(configFor({ ...both, secondUrl: "https://lantern.main.example" })), "prod", { hasAddress: false });
+    expect(routes()).toEqual([{ pattern: "lantern.main.example", custom_domain: true }]);
+    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).toContain("It's at https://lantern.main.example for now");
     await deploy(client(), "prod");
     expect(routes()).toEqual([{ pattern: "lantern.example", custom_domain: true }, { pattern: "www.lantern.example", custom_domain: true }]);
   });
@@ -226,7 +269,7 @@ describe("putting a site online", () => {
   });
 
   it("goes no further when the tables can't be made", async () => {
-    const asked = await copied(programs({ "wrangler d1 list": '[{"name":"tueely-lantern"}]', "wrangler d1 migrations apply DB --remote": "fails: not signed in" }));
+    const asked = await copied(programs({ ...there(["tueely-lantern"]), "wrangler d1 migrations apply DB --remote": "fails: not signed in" }));
     await expect(deploy(client(), "dev")).rejects.toThrow();
     expect(steps(asked)).not.toContain("wrangler deploy");
   });

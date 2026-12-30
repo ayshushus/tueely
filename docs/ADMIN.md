@@ -202,5 +202,6 @@ Other files go to the same two places: a flyer's PDF, recordings from a computer
 | --- | --- | --- |
 | A file from staff | Up to 1 GB, sent in parts | Up to 1.5 MB |
 | A file someone attaches | Up to 10 MB | Up to 1.5 MB |
+| All that people attach in a day | Up to 1 GB | Up to 100 MB |
 
 Sound, PDF and Word files and photos are accepted, checked by their contents. A file someone attached opens only for staff who may read what came with it, and one that nothing on the site uses is deleted after two days.

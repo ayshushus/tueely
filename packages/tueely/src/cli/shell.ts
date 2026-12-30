@@ -6,7 +6,7 @@
 //
 // Each of the client's two sites gets a folder of its own under .tueely/,
 // so both can be built, and run on one computer, side by side.
-import type { SiteConfig, SiteEnv } from "../core/index.js";
+import { dateFormat, type SiteConfig, type SiteEnv } from "../core/index.js";
 
 /** Everything the command writes or keeps for a client, in its folder. Git ignores it by itself. */
 export const SHELL_FOLDER = ".tueely";
@@ -28,12 +28,31 @@ export function addressesOf(url: string | undefined): string[] {
   return host.split(".").length === 2 ? [host, `www.${host}`] : [host];
 }
 
+/** Cloudflare's names for parts of the world, by how far their usual time is from UTC, in hours. */
+const PLACES: readonly (readonly [upTo: number, place: string])[] = [[-7, "wnam"], [-2, "enam"], [1, "weur"], [4.5, "eeur"], [9.5, "apac"], [Infinity, "oc"]];
+
+/**
+ * The part of the world to keep a business's database and files in, from
+ * its time zone: near the people it's for. Cloudflare's own choice is near
+ * whoever happens to put it online, and it can't be moved afterwards.
+ */
+export function placeFor(timezone: string): string {
+  if (timezone.startsWith("Australia/")) return "oc";
+  const hours = [0, 6].map((month) => {
+    const name = dateFormat("en", { timeZone: timezone, timeZoneName: "longOffset" }).formatToParts(Date.UTC(2026, month, 1)).find(({ type }) => type === "timeZoneName")?.value;
+    const [, sign, hour, minute] = /([+-])(\d\d):(\d\d)/.exec(name ?? "") ?? [];
+    return hour ? (sign === "-" ? -1 : 1) * (Number(hour) + Number(minute) / 60) : 0;
+  });
+  // The lower one is without summer time, north and south.
+  return PLACES.find(([upTo]) => Math.min(...hours) <= upTo)![1];
+}
+
 export interface ShellInput {
   /** The client's short name: "lantern". */
   readonly client: string;
   readonly config: SiteConfig;
   readonly env: SiteEnv;
-  /** Whether the site goes to the address in its config. Without one, Cloudflare gives it one of its own. Default true. */
+  /** Whether the site goes to the address in its config. Otherwise it's at its second one or, without that, at one that Cloudflare gives it. Default true. */
   readonly hasAddress?: boolean;
   /** The client's folder, with forward slashes. */
   readonly root: string;
@@ -48,7 +67,7 @@ export interface ShellInput {
 /** Where a site runs, as wrangler and Cloudflare's Vite plugin read it. The database and the storage are found by name, or made by the first deploy. */
 export function workerConfig({ client, config, env, hasAddress = true }: Pick<ShellInput, "client" | "config" | "env" | "hasAddress">): Record<string, unknown> {
   const name = cloudflareName(client, env);
-  const addresses = hasAddress ? addressesOf(env === "prod" ? config.site.url : config.site.testUrl) : [];
+  const addresses = [...(hasAddress ? addressesOf(env === "prod" ? config.site.url : config.site.testUrl) : []), ...(env === "prod" ? addressesOf(config.site.secondUrl) : [])];
   // The real site can reach the test site, to copy between them. The test site can't reach the real one.
   const reachesTest = env === "prod" && config.site.testUrl !== undefined;
   const test = cloudflareName(client, "dev");
@@ -60,6 +79,8 @@ export function workerConfig({ client, config, env, hasAddress = true }: Pick<Sh
     compatibility_date: COMPATIBILITY_DATE,
     compatibility_flags: ["nodejs_compat"],
     observability: { enabled: true },
+    // Near the database when that's quicker: a page asks it a few things one after another.
+    placement: { mode: "smart" },
     upload_source_maps: true,
     vars: { SITE_ENV: env },
     ...(addresses.length > 0 ? { routes: addresses.map((pattern) => ({ pattern, custom_domain: true })) } : {}),

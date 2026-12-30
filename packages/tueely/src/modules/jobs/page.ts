@@ -31,7 +31,7 @@ export async function takeApplication(context: Readonly<RouterContextProvider>, 
   const result = await apply(tueely, job, input);
   if (!result.ok) {
     const { problem } = result;
-    if (problem === "cv.type" || problem === "cv.size") return { ok: false, field: "cv", message: attachmentWords(tueely)[problem === "cv.type" ? "type" : "size"] };
+    if (problem === "cv.type" || problem === "cv.size" || problem === "cv.full") return { ok: false, field: "cv", message: attachmentWords(tueely)[problem.slice(3) as "type" | "size" | "full"] };
     return { ok: false, field: problem, message: site.t(`jobs.problem.${problem}`) };
   }
   sendMail(tueely, "jobs.received", {

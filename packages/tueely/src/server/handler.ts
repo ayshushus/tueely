@@ -136,11 +136,14 @@ async function activeSite(site: ResolvedSite, settings: Settings): Promise<Resol
 
 /**
  * Whether search engines may show the site. The test site never, and nor
- * does a real one that isn't ready yet, or that's still at the address
- * Cloudflare gives every Worker, while its own shows something else.
+ * does a real one that isn't ready yet, or one that's opened at another
+ * address than its own: its second one, or the one Cloudflare gives every
+ * Worker.
  */
 async function isShownInSearch(site: ResolvedSite, settings: Settings | null, request: Request): Promise<boolean> {
-  if (site.env === "dev" || (site.site.url && new URL(request.url).hostname.endsWith(".workers.dev"))) return false;
+  const { url, secondUrl } = site.site;
+  const { hostname } = new URL(request.url);
+  if (site.env === "dev" || (url && hostname.endsWith(".workers.dev")) || (secondUrl && hostname === new URL(secondUrl).hostname)) return false;
   const usual = site.settingDefault("core.showInSearch");
   return (await (settings?.get("core.showInSearch") ?? Promise.resolve(usual)).catch(() => usual)) !== false;
 }

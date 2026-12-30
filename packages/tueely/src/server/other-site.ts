@@ -25,6 +25,17 @@ export function otherSiteAddress(tueely: Pick<TueelyServerContext, "site" | "mod
   return `${protocol}//${hostname}:${Number(port || 80) + (env === "dev" ? 1 : -1)}`;
 }
 
+/**
+ * Where the real site can be opened, for its test site: at its own address
+ * or, until that leads to it, at its second one. null while it's at neither.
+ */
+export async function openRealSite(tueely: Pick<TueelyServerContext, "site" | "mode" | "env">, request: Request): Promise<string | null> {
+  const address = otherSiteAddress(tueely, request);
+  const { secondUrl } = tueely.site.site;
+  for (const at of [address, isOwnComputer(tueely, request) ? null : secondUrl]) if (at && (await isRealSiteOpen(tueely, at))) return at;
+  return null;
+}
+
 /** Longer than a site takes to wake up, and not so long that whoever asked gives up. */
 const LONGEST_ANSWER = 4000;
 

@@ -20,6 +20,7 @@ export interface NewClient {
   readonly name: string;
   readonly url: string | null;
   readonly testUrl: string | null;
+  readonly secondUrl: string | null;
   readonly preset: string;
   readonly look: string;
   readonly features: readonly FeatureName[];
@@ -54,12 +55,12 @@ export function readNewClient(id: string | undefined, options: Readonly<Record<s
     .map((feature) => feature.trim())
     .filter(Boolean);
   for (const feature of features) oneOf("feature", feature, FEATURE_NAMES);
-  return { id, packageName, name, url: address("url"), testUrl: address("test-url"), preset, look: oneOf("look", text("look") || "marigold", looks()), features: features.length > 0 ? features.filter(isFeature) : STARTS_WITH[preset]! };
+  return { id, packageName, name, url: address("url"), testUrl: address("test-url"), secondUrl: address("second-url"), preset, look: oneOf("look", text("look") || "marigold", looks()), features: features.length > 0 ? features.filter(isFeature) : STARTS_WITH[preset]! };
 }
 
 /** The files of a client's folder, by path. */
 export function clientFiles(client: NewClient, { version, packages }: { readonly version: string; readonly packages: Readonly<Record<string, string>> }): Readonly<Record<string, string>> {
-  const { id, name, url, testUrl, preset, look, features } = client;
+  const { id, name, url, testUrl, secondUrl, preset, look, features } = client;
   const quoted = (value: string) => JSON.stringify(value);
   const colour = /--color-primary: (#[0-9a-f]{6});/i.exec(readFileSync(join(PACKAGE_ROOT, "themes", `${look}.css`), "utf8"))?.[1] ?? "";
   const site = (address: string | null, missing: string) => (address ? `${address} (Worker, database and storage: \`${missing}\`)` : "no address yet");
@@ -102,6 +103,8 @@ export default defineConfig({
     // Its two sites. The real one is for everybody. The test one is to try things on, with a database of its own.
     ${url ? `url: ${quoted(url)},` : '// url: "https://their-domain.example",'}
     ${testUrl ? `testUrl: ${quoted(testUrl)},` : '// testUrl: "https://test.their-domain.example",'}
+    // Another address of the real one: to get it ready before theirs leads to it.
+    ${secondUrl ? `secondUrl: ${quoted(secondUrl)},` : '// secondUrl: "https://their-name.main.example",'}
 
     // In public/. Until there is one, the name is set in the site's own type.
     // logo: "/logo.svg",
@@ -253,7 +256,7 @@ export function newClient(cwd: string, words: readonly string[], options: Readon
   }
   mkdirSync(join(root, "public"), { recursive: true });
 
-  const online = [...addressesOf(client.testUrl ?? undefined), ...addressesOf(client.url ?? undefined)];
+  const online = [...addressesOf(client.testUrl ?? undefined), ...addressesOf(client.url ?? undefined), ...addressesOf(client.secondUrl ?? undefined)];
   console.log(`Made ${root} for ${client.name}.
 
   1. In that folder: pnpm install, then pnpm tueely dev
