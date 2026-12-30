@@ -28,15 +28,17 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const asked = Math.max(1, Math.trunc(Number(query.get("page") ?? "1")) || 1);
   const isNarrowed = only !== null || tag !== null || text !== "";
 
-  const [{ kinds, tags }, today, sources, pictureOf] = await Promise.all([
+  const [{ kinds, tags }, today, sources, pictureOf, { posts: listed, total }] = await Promise.all([
     countPosts(db, only ?? "quotes"),
     isNarrowed ? null : sayingForToday(db, site),
     listSources(db),
     visitorPictures(context, request),
+    // One more than fits, for when the first of them is on top.
+    listPosts(db, only, { look: "quotes", sort: "newest", tag, text, limit: SIZE + 1, offset: (asked - 1) * SIZE }),
   ]);
   // On top isn't on the wall as well. The newest is the first of them, so the others move up.
   const onTop = today?.isNewest ? 1 : 0;
-  const { posts, total } = await listPosts(db, only, { look: "quotes", sort: "newest", tag, text, limit: SIZE, offset: (asked - 1) * SIZE + onTop });
+  const posts = listed.slice(onTop, onTop + SIZE);
   const last = Math.max(1, Math.ceil((total - onTop) / SIZE));
   if (asked > last) throw new Response(site.t("channels.notFound"), { status: 404 });
 

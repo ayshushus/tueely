@@ -27,7 +27,11 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const count = pages.reduce((sum, page) => sum + page.count, 0);
   const [{ posts }, live, playlists] = await Promise.all([listPosts(db, null, { sort: "newest", text, limit: text ? FOUND : LATEST, news: !text }), currentLive(db, site, pages), text ? [] : listPlaylists(db)]);
   const shelfOf = (page: ChannelPage) => playlists.filter((list) => list.parent?.id === page.id);
-  const shown = text ? [] : await shelfViews(db, site, [...pages.filter((page) => shelfOf(page).length === 0), ...pages.flatMap((page) => shelfOf(page).slice(0, SHELF))]);
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  const [shown, newest] = await Promise.all([
+    text ? [] : shelfViews(db, site, [...pages.filter((page) => shelfOf(page).length === 0), ...pages.flatMap((page) => shelfOf(page).slice(0, SHELF))]),
+    postViews(db, site, posts, (post) => byId.get(post.pageId)),
+  ]);
   const viewOf = (page: ChannelPage) => shown.find((view) => view.id === page.id)!;
   const isOn = (href: string) => live.some((entry) => entry.isOn && entry.page.href === href);
   // In the owner's order: pages side by side, and one with playlists on a shelf of its own.
@@ -42,11 +46,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
       else parts.push({ tiles: [tile] });
     }
   }
-  const byId = new Map(pages.map((page) => [page.id, page]));
   return {
     meta: getPageMeta(context, request, { title: site.t("channels.title"), description: site.t("channels.intro") }),
     text,
-    posts: await postViews(db, site, posts, (post) => byId.get(post.pageId)),
+    posts: newest,
     live: text ? [] : live.slice(0, 3),
     parts,
     hasSearch: count > MANY,

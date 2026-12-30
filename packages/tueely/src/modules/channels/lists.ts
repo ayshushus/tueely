@@ -186,16 +186,18 @@ export type ListOfPost = Pick<ChannelPage, "id" | "slug" | "title" | "series">;
 /** The playlists each of some recordings is in, in the owner's order. Without `all`, only those that are for everyone. */
 export async function playlistsOf(db: Database, posts: readonly string[], { all = false }: { readonly all?: boolean } = {}): Promise<ReadonlyMap<string, readonly ListOfPost[]>> {
   const found = new Map<string, ListOfPost[]>();
-  for (const ids of inParts(posts)) {
-    const { results } = await db
-      .prepare(
-        `SELECT l.post_id, p.id, p.slug, p.title, p.series FROM channels_listed l JOIN channels_pages p ON p.id = l.list_id
-         WHERE l.how != 'out'${all ? "" : " AND p.shown = 'all'"} AND l.post_id IN (${ids.map(() => "?").join(", ")}) ORDER BY p.position, p.created_at`,
-      )
-      .bind(...ids)
-      .all<ListOfPost & { post_id: string }>();
-    for (const { post_id: post, ...list } of results) found.set(post, [...(found.get(post) ?? []), list]);
-  }
+  const parts = await Promise.all(
+    Array.from(inParts(posts), (ids) =>
+      db
+        .prepare(
+          `SELECT l.post_id, p.id, p.slug, p.title, p.series FROM channels_listed l JOIN channels_pages p ON p.id = l.list_id
+           WHERE l.how != 'out'${all ? "" : " AND p.shown = 'all'"} AND l.post_id IN (${ids.map(() => "?").join(", ")}) ORDER BY p.position, p.created_at`,
+        )
+        .bind(...ids)
+        .all<ListOfPost & { post_id: string }>(),
+    ),
+  );
+  for (const { results } of parts) for (const { post_id: post, ...list } of results) found.set(post, [...(found.get(post) ?? []), list]);
   return found;
 }
 

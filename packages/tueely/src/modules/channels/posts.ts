@@ -372,36 +372,49 @@ export async function listPosts(db: Database, page: PageOfPosts | null, query: P
     values.push(word, word, word, word);
   }
   const where = wheres.join(" AND ");
-  const [rows, count] = await Promise.all([
-    db.prepare(`SELECT * FROM ${from} WHERE ${where} ORDER BY ${ORDERS[sort]} LIMIT ? OFFSET ?`).bind(...values, limit, offset).all<PostRow>(),
+  const listed = `FROM ${from} WHERE ${where} ORDER BY ${ORDERS[sort]} LIMIT ? OFFSET ?`;
+  // All at once, the files too: the database can be far from where the page is made, so what's waited for is the trips.
+  const [rows, files, count] = await Promise.all([
+    db.prepare(`SELECT * ${listed}`).bind(...values, limit, offset).all<PostRow>(),
+    db.prepare(`${FILES} (SELECT id ${listed}) ${FILE_ORDER}`).bind(...values, limit, offset).all<FileRow>(),
     db.prepare(`SELECT COUNT(*) AS count FROM ${from} WHERE ${where}`).bind(...values).first<{ count: number }>(),
   ]);
-  return { posts: await withFiles(db, rows.results), total: Number(count?.count ?? 0) };
+  return { posts: withFiles(rows.results, files.results), total: Number(count?.count ?? 0) };
 }
 
-async function withFiles(db: Database, rows: readonly PostRow[]): Promise<ChannelPost[]> {
-  const files = new Map<string, ChannelFile[]>();
+const FILES = "SELECT * FROM channels_files WHERE post_id IN";
+const FILE_ORDER = "ORDER BY position, source, id";
+
+/** The files of some posts. */
+async function filesOf(db: Database, posts: readonly string[]): Promise<FileRow[]> {
   // D1 takes a hundred values at a time.
-  for (let at = 0; at < rows.length; at += 90) {
-    const ids = rows.slice(at, at + 90).map((row) => row.id);
-    const { results } = await db.prepare(`SELECT * FROM channels_files WHERE post_id IN (${ids.map(() => "?").join(", ")}) ORDER BY position, source, id`).bind(...ids).all<FileRow>();
-    for (const row of results) files.set(row.post_id, [...(files.get(row.post_id) ?? []), toFile(row)]);
-  }
-  return rows.map((row) => toPost(row, files.get(row.id) ?? []));
+  const parts = Array.from({ length: Math.ceil(posts.length / 90) }, (_, index) => posts.slice(index * 90, (index + 1) * 90));
+  const found = await Promise.all(parts.map((ids) => db.prepare(`${FILES} (${ids.map(() => "?").join(", ")}) ${FILE_ORDER}`).bind(...ids).all<FileRow>()));
+  return found.flatMap(({ results }) => results);
+}
+
+function withFiles(rows: readonly PostRow[], files: readonly FileRow[]): ChannelPost[] {
+  const byPost = new Map<string, ChannelFile[]>();
+  for (const row of files) byPost.set(row.post_id, [...(byPost.get(row.post_id) ?? []), toFile(row)]);
+  return rows.map((row) => toPost(row, byPost.get(row.id) ?? []));
 }
 
 type PostAt = { readonly id: string } | { readonly source: string } | { readonly page: Pick<ChannelPage, "id" | "parent">; readonly slug: string } | { /** Of the pages for everyone that look like this. */ readonly look: ChannelLook; readonly slug: string };
 
 export async function getPost(db: Database, by: PostAt): Promise<ChannelPost | null> {
-  const row =
+  const [from, ...values] =
     "id" in by
-      ? await db.prepare("SELECT * FROM channels_posts WHERE id = ?").bind(by.id).first<PostRow>()
+      ? ["channels_posts WHERE id = ?", by.id]
       : "source" in by
-        ? await db.prepare("SELECT * FROM channels_posts WHERE source = ?").bind(by.source).first<PostRow>()
+        ? ["channels_posts WHERE source = ?", by.source]
         : "look" in by
-          ? await db.prepare(`SELECT * FROM channels_posts WHERE slug = ? AND page_id IN ${pagesOf(by.look)} ORDER BY is_visible DESC, posted_at DESC LIMIT 1`).bind(by.slug).first<PostRow>()
-          : await db.prepare(`SELECT * FROM ${postsOn(by.page)} WHERE on_id = ? AND slug = ?`).bind(by.page.id, by.slug).first<PostRow>();
-  return row ? (await withFiles(db, [row]))[0]! : null;
+          ? [`channels_posts WHERE slug = ? AND page_id IN ${pagesOf(by.look)} ORDER BY is_visible DESC, posted_at DESC LIMIT 1`, by.slug]
+          : [`${postsOn(by.page)} WHERE on_id = ? AND slug = ?`, by.page.id, by.slug];
+  const [row, files] = await Promise.all([
+    db.prepare(`SELECT * FROM ${from}`).bind(...values).first<PostRow>(),
+    db.prepare(`${FILES} (SELECT id FROM ${from}) ${FILE_ORDER}`).bind(...values).all<FileRow>(),
+  ]);
+  return row ? withFiles([row], files.results)[0]! : null;
 }
 
 /** The posts right before and after one, as the page lists them. */
@@ -437,7 +450,7 @@ const PLAYS_HERE = "is_visible = 1 AND kind = 'sound' AND EXISTS (SELECT 1 FROM 
 /** The recordings of a page that play here, in the page's order: what plays one after another. */
 export async function listSounds(db: Database, page: PageOfPosts, { limit = 2000 }: { readonly limit?: number } = {}): Promise<readonly ChannelPost[]> {
   const { results } = await db.prepare(`SELECT * FROM ${postsOn(page)} o WHERE on_id = ? AND ${PLAYS_HERE} ORDER BY ${ORDERS[page.sort]} LIMIT ?`).bind(page.id, limit).all<PostRow>();
-  return withFiles(db, results);
+  return withFiles(results, await filesOf(db, results.map((row) => row.id)));
 }
 
 /** What plays first on each of some pages and playlists, in one look: for a shelf of them. */
@@ -452,7 +465,7 @@ export async function firstSounds(db: Database, on: readonly Pick<ChannelPage, "
       )
       .bind(...ids)
       .all<PostRow & { on_id: string }>();
-    const posts = await withFiles(db, results);
+    const posts = withFiles(results, await filesOf(db, results.map((row) => row.id)));
     for (const [index, row] of results.entries()) first.set(row.on_id, posts[index]!);
   }
   return first;
@@ -465,8 +478,8 @@ export async function soundsAfter(db: Database, page: PageOfPosts, post: Pick<Ch
   const at = ids.indexOf(post.id);
   const next = [...ids.slice(at + 1), ...ids.slice(0, Math.max(0, at))].slice(0, limit);
   if (next.length === 0) return [];
-  const rows = await db.prepare(`SELECT * FROM channels_posts WHERE id IN (${next.map(() => "?").join(", ")})`).bind(...next).all<PostRow>();
-  return (await withFiles(db, rows.results)).sort((a, b) => next.indexOf(a.id) - next.indexOf(b.id));
+  const [rows, files] = await Promise.all([db.prepare(`SELECT * FROM channels_posts WHERE id IN (${next.map(() => "?").join(", ")})`).bind(...next).all<PostRow>(), filesOf(db, next)]);
+  return withFiles(rows.results, files).sort((a, b) => next.indexOf(a.id) - next.indexOf(b.id));
 }
 
 /** What to call a post: its title, its first words, or what it is and when it was posted. */

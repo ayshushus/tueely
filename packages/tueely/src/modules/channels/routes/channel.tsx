@@ -61,7 +61,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
   if (asked > pages) throw new Response(site.t("channels.notFound"), { status: 404 });
 
   const view = pageView(site, page);
-  const [shown, start] = await Promise.all([postViews(db, site, posts, () => page), postViews(db, site, first, () => page)]);
+  const [shown, start, shelf] = await Promise.all([postViews(db, site, posts, () => page), postViews(db, site, first, () => page), playlists.length > 0 ? shelfViews(db, site, playlists) : null]);
   const tracks = playable(hasAll ? shown : start);
   const feed = site.href("channels.feed", { page: page.slug });
   const origin = siteOrigin(site, request.url);
@@ -81,7 +81,7 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
     from: (asked - 1) * size + 1,
     // Lessons have a number of their own.
     numbered: page.sort !== "newest" && tab === "sound" && !isNarrowed && posts.length > 1 && page.series === "",
-    shelf: playlists.length > 0 ? { title: site.t("channels.playlists"), pages: await shelfViews(db, site, playlists), after: site.t(page.sort === "newest" ? "channels.newest" : "channels.show.all") } : null,
+    shelf: shelf ? { title: site.t("channels.playlists"), pages: shelf, after: site.t(page.sort === "newest" ? "channels.newest" : "channels.show.all") } : null,
     live: week?.live ?? [],
     upcoming: week && week.live.length === 0 ? nextOf(site, page, week) : null,
     join: joinView(site, page, sources),
